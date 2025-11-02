@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pending Approval - HomeFindr</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .status-card {
+            background: white;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 30px;
+            margin: 20px 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .status-icon {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+        .status-message {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #ffc107;
+        }
+        .user-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h1>🏠 HomeFindr - Owner Registration</h1>
+            <p>Your owner account is pending approval</p>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            ✅ <span th:text="${success}"></span>
+        </div>
+        <div th:if="${error}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            ❌ <span th:text="${error}"></span>
+        </div>
+
+        <!-- Status Card -->
+        <div class="status-card">
+            <div class="status-icon">⏳</div>
+            <h2>Account Pending Approval</h2>
+            <p>Your owner registration is currently under review by our admin team.</p>
+            
+            <div class="status-message">
+                <strong th:text="${message}">Wait for the admin to confirm your account</strong>
+            </div>
+
+            <p>We'll notify you once your account has been approved. This process usually takes 24-48 hours.</p>
+        </div>
+
+        <!-- User Information -->
+      <!-- Add this to the user info section -->
+            <div class="user-info">
+                <h3>👤 Your Information</h3>
+                <p><strong>Full Name:</strong> <span th:text="${user.fullName}"></span></p>
+                <p><strong>Email:</strong> <span th:text="${user.email}"></span></p>
+                <p><strong>Status:</strong> <span style="color: #ffc107;">⏳ PENDING_OWNER</span></p>
+                <p><strong>License Uploaded:</strong> 
+                    <span th:if="${user.licenseImage}" style="color: #28a745;">✅ Yes</span>
+                    <span th:unless="${user.licenseImage}" style="color: #dc3545;">❌ No</span>
+                </p>
+                <p><strong>Agreement Accepted:</strong> 
+                    <span style="color: #28a745;">✅ Yes</span>
+                </p>
+                <p><strong>Commission Rate:</strong> <span style="color: #007bff;">15%</span></p>
+                <p><strong>Payout Period:</strong> <span>14 days after check-in</span></p>
+            </div>
+        
+        <!-- Action Buttons -->
+        <div class="actions">
+            <a th:href="@{/pending/license}" class="btn btn-warning">
+                📄 View/Update License
+            </a>
+            <a th:href="@{/logout}" class="btn btn-primary">
+                🚪 Logout
+            </a>
+        </div>
+
+        <!-- Help Section -->
+        <div style="margin-top: 40px; padding: 20px; background: #e7f3ff; border-radius: 8px;">
+            <h4>💡 Need Help?</h4>
+            <p>If you need to update your license document or have any questions, please:</p>
+            <ul>
+                <li>Use the "View/Update License" button above to manage your license document</li>
+                <li>Contact support if you need to make other changes to your application</li>
+                <li>Check back here for status updates on your approval</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

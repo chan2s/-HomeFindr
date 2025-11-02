@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - HomeFindr</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 10px;
+            width: 80%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            position: relative;
+        }
+        .modal-header {
+            background: #007bff;
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .close-btn:hover {
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+        }
+        .modal-body {
+            padding: 20px;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+        .modal-footer {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-radius: 0 0 10px 10px;
+            text-align: right;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #0056b3;
+        }
+        .btn-primary:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        .agreement-text {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            margin: 15px 0;
+            border: 1px solid #dee2e6;
+        }
+        .agreement-section {
+            margin-bottom: 20px;
+        }
+        .agreement-section h5 {
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+        .checkbox-container {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 5px;
+            border: 1px solid #b3d9ff;
+        }
+        .checkbox-container input[type="checkbox"] {
+            margin-top: 3px;
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Register</h2>
+        
+        <!-- Error/Success Messages -->
+        <div th:if="${param.error}" style="color:red; background: #ffe6e6; padding: 10px; border-radius: 5px; margin: 10px 0;">
+            ❌ <span th:text="${param.error}">There was an error with your registration. Please try again.</span>
+        </div>
+        <div th:if="${message}" style="color:green; background: #e6ffe6; padding: 10px; border-radius: 5px; margin: 10px 0;">
+            ✅ <span th:text="${message}"></span>
+        </div>
+        
+        <!-- Registration Form -->
+        <form id="registerForm" method="post" th:action="@{/register}" enctype="multipart/form-data" style="max-width: 500px; margin: 0 auto;">
+            <div style="margin-bottom: 15px;">
+                <label for="fullName" style="display: block; margin-bottom: 5px;"><strong>Full Name:</strong></label>
+                <input type="text" id="fullName" name="fullName" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="email" style="display: block; margin-bottom: 5px;"><strong>Email:</strong></label>
+                <input type="email" id="email" name="email" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label for="password" style="display: block; margin-bottom: 5px;"><strong>Password:</strong></label>
+                <input type="password" id="password" name="password" required minlength="6" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <small style="color: #666;">Must be at least 6 characters long</small>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label for="licenseImage" style="display: block; margin-bottom: 5px;"><strong>Real Estate License (Optional):</strong></label>
+                <input type="file" id="licenseImage" name="licenseImage" accept="image/*" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <small style="color: #666;">Upload your license to register as a property owner and earn money</small>
+            </div>
+            
+            <!-- Hidden agreement acceptance field -->
+            <input type="hidden" id="acceptAgreement" name="acceptAgreement" value="false">
+            
+            <button type="submit" id="submitBtn" style="width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer;">
+                Register
+            </button>
+        </form>
+
+        <p style="text-align: center; margin-top: 20px;">Already have an account? <a th:href="@{/login}">Login here</a></p>
+    </div>
+
+    <!-- Owner Agreement Modal -->
+    <div id="agreementModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 style="margin: 0;">🏠 Owner Agreement</h2>
+                    <p style="margin: 5px 0 0 0; opacity: 0.9;">Please review and accept the terms to become a property owner</p>
+                </div>
+                <button class="close-btn" id="closeModal">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="agreement-text">
+                    <div class="agreement-section">
+                        <h5>💰 COMMISSION STRUCTURE</h5>
+                        <ul>
+                            <li><strong>Platform Commission:</strong> 15% per successful booking</li>
+                            <li><strong>Owner Receives:</strong> 85% per successful booking</li>
+                            <li><strong>Payout Schedule:</strong> Within 14 days after guest check-in</li>
+                            <li><strong>Payment Processing:</strong> Handled securely by the platform</li>
+                        </ul>
+                    </div>
+
+                    <div class="agreement-section">
+                        <h5>✅ OWNER RESPONSIBILITIES</h5>
+                        <ul>
+                            <li>Provide accurate property descriptions and photos</li>
+                            <li>Maintain property quality and cleanliness standards</li>
+                            <li>Respond to guest inquiries within 24 hours</li>
+                            <li>Keep availability calendar updated regularly</li>
+                            <li>Comply with local laws and safety regulations</li>
+                            <li>Provide quality guest experiences</li>
+                        </ul>
+                    </div>
+
+                    <div class="agreement-section">
+                        <h5>🛡️ PLATFORM SERVICES</h5>
+                        <ul>
+                            <li>Secure payment processing and fraud protection</li>
+                            <li>Guest verification and screening</li>
+                            <li>Marketing and property promotion</li>
+                            <li>24/7 customer support for guests</li>
+                            <li>Booking management and calendar sync</li>
+                        </ul>
+                    </div>
+
+                    <div class="agreement-section">
+                        <h5>📋 CANCELLATION POLICIES</h5>
+                        <ul>
+                            <li><strong>Flexible:</strong> Full refund 1 day before check-in</li>
+                            <li><strong>Moderate:</strong> Full refund 5 days before check-in</li>
+                            <li><strong>Strict:</strong> 50% refund up to 1 week before check-in</li>
+                        </ul>
+                    </div>
+
+                    <p style="background: #fff3cd; padding: 10px; border-radius: 4px; border-left: 4px solid #ffc107;">
+                        <strong>⚠️ Important:</strong> By accepting this agreement, you acknowledge that you've read, understood, and agree to all terms and conditions above.
+                    </p>
+                </div>
+
+                <div class="checkbox-container">
+                    <input type="checkbox" id="agreeCheckbox">
+                    <div>
+                        <strong>I accept the Owner Agreement</strong><br>
+                        <small>I agree to pay 15% commission on all bookings and comply with all platform rules and responsibilities. I understand that I will be registered as a PENDING OWNER until my license is verified.</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" id="cancelBtn" class="btn btn-danger">❌ Cancel Registration</button>
+                <div>
+                    <!-- <button type="button" id="declineBtn" class="btn btn-secondary">Continue as Guest</button> -->
+                    <button type="button" id="acceptBtn" class="btn btn-primary" disabled>✅ Accept & Register as Owner</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('registerForm');
+            const modal = document.getElementById('agreementModal');
+            const agreeCheckbox = document.getElementById('agreeCheckbox');
+            const acceptBtn = document.getElementById('acceptBtn');
+            const declineBtn = document.getElementById('declineBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            const closeModal = document.getElementById('closeModal');
+            const acceptAgreementField = document.getElementById('acceptAgreement');
+            const licenseImageInput = document.getElementById('licenseImage');
+
+            // Function to close modal and reset form
+            function closeModalAndReset() {
+                modal.style.display = 'none';
+                agreeCheckbox.checked = false;
+                acceptBtn.disabled = true;
+            }
+
+            // Function to submit as guest (no license)
+            function submitAsGuest() {
+                licenseImageInput.value = ''; // Clear the file input
+                acceptAgreementField.value = 'false';
+                form.submit();
+            }
+
+            // Intercept form submission
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const licenseFile = licenseImageInput.files[0];
+                
+                // Check if license image was uploaded
+                if (licenseFile) {
+                    // Show modal for agreement
+                    console.log('License uploaded - showing agreement modal');
+                    modal.style.display = 'block';
+                } else {
+                    // No license image - submit directly as GUEST
+                    console.log('No license - submitting as guest');
+                    acceptAgreementField.value = 'false';
+                    form.submit();
+                }
+            });
+
+            // Enable/disable accept button based on checkbox
+            agreeCheckbox.addEventListener('change', function() {
+                acceptBtn.disabled = !this.checked;
+                console.log('Agreement checkbox:', this.checked);
+            });
+
+            // Accept agreement and submit as PENDING_OWNER
+            acceptBtn.addEventListener('click', function() {
+                if (agreeCheckbox.checked) {
+                    console.log('User accepted agreement - registering as PENDING_OWNER');
+                    acceptAgreementField.value = 'true';
+                    closeModalAndReset();
+                    form.submit();
+                }
+            });
+
+            // Decline agreement - register as GUEST instead
+            declineBtn.addEventListener('click', function() {
+                console.log('User declined agreement - registering as GUEST');
+                if (confirm('Are you sure? You will be registered as a regular guest without property owner privileges.')) {
+                    submitAsGuest();
+                }
+            });
+
+            // Cancel registration completely
+            cancelBtn.addEventListener('click', function() {
+                console.log('User canceled registration');
+                if (confirm('Cancel registration? All entered information will be lost.')) {
+                    closeModalAndReset();
+                    form.reset();
+                }
+            });
+
+            // Close modal with X button
+            closeModal.addEventListener('click', function() {
+                console.log('Modal closed by X button');
+                closeModalAndReset();
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    console.log('Modal closed by clicking outside');
+                    closeModalAndReset();
+                }
+            });
+
+            // Escape key to close modal
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.style.display === 'block') {
+                    console.log('Modal closed by Escape key');
+                    closeModalAndReset();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

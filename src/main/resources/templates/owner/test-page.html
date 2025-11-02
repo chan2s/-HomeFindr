@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Page</title>
+</head>
+<body>
+    <h1>Test Page</h1>
+    <p th:text="${message}">Test message</p>
+    
+    <div style="margin: 20px 0;">
+        <a href="/owner/properties" style="padding: 10px; background: blue; color: white; text-decoration: none;">Main Properties Page</a>
+        <a href="/owner/properties/minimal" style="padding: 10px; background: green; color: white; text-decoration: none;">Minimal Page</a>
+        <a href="/owner/dashboard" style="padding: 10px; background: gray; color: white; text-decoration: none;">Dashboard</a>
+    </div>
+    
+    <div style="background: #f0f0f0; padding: 15px; margin: 20px 0;">
+        <h3>If this page works, the controller is working.</h3>
+        <p>The issue is likely in the template or data.</p>
+    </div>
+</body>
+</html>

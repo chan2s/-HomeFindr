@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Emergency Page</title>
+</head>
+<body>
+    <h1>🚨 Emergency Page</h1>
+    <p th:text="${message}">Emergency message</p>
+    
+    <div style="background: #fff3cd; padding: 15px; margin: 20px 0; border: 1px solid #ffeaa7;">
+        <h3>This is the emergency fallback page.</h3>
+        <p>If you can see this, the absolute minimum is working.</p>
+    </div>
+    
+    <div>
+        <a href="/owner/properties" style="padding: 10px; background: blue; color: white; text-decoration: none;">Try Main Page</a>
+        <a href="/owner/dashboard" style="padding: 10px; background: gray; color: white; text-decoration: none;">Dashboard</a>
+        <a href="/logout" style="padding: 10px; background: red; color: white; text-decoration: none;">Logout</a>
+    </div>
+</body>
+</html>

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pending Owners - Admin</title>
+    <style>
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .search-section {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+        }
+        .search-box {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .search-input {
+            flex: 1;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .search-stats {
+            margin-top: 10px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .pending-card {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+        }
+        .pending-card:hover {
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+            transform: translateY(-2px);
+        }
+        .license-image {
+            max-width: 300px;
+            max-height: 200px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 5px;
+            margin: 10px 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin: 5px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .btn-approve {
+            background: #28a745;
+            color: white;
+        }
+        .btn-approve:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+        .btn-reject {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-reject:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+        .btn-view {
+            background: #007bff;
+            color: white;
+        }
+        .btn-view:hover {
+            background: #0056b3;
+            transform: translateY(-2px);
+        }
+        .nav-link {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            margin-right: 10px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .nav-link:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+        }
+        .user-info {
+            margin-bottom: 15px;
+        }
+        .user-info h3 {
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 1.3em;
+        }
+        .user-details {
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+            display: none;
+            background: white;
+            border-radius: 10px;
+            border: 2px dashed #dee2e6;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+            background: white;
+            border-radius: 10px;
+            border: 2px dashed #dee2e6;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 6px 15px;
+            background: #fff3cd;
+            color: #856404;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border: 1px solid #ffeaa7;
+        }
+        .license-section {
+            margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .modal-header {
+            margin-bottom: 20px;
+        }
+        .modal-header h3 {
+            color: #dc3545;
+            margin: 0;
+            font-size: 1.5em;
+        }
+        .modal-textarea {
+            width: 100%;
+            height: 120px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+        }
+        .modal-textarea:focus {
+            outline: none;
+            border-color: #dc3545;
+            box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.1);
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .btn-cancel {
+            padding: 10px 20px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-cancel:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
+        .btn-confirm-reject {
+            padding: 10px 20px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-confirm-reject:hover {
+            background: #c82333;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛠️ Pending Owner Approvals</h1>
+            <p>Review license documents and approve/reject owner registrations</p>
+            <div style="margin-top: 15px;">
+                <a th:href="@{/admin/dashboard}" class="nav-link">📊 Dashboard</a>
+                <a th:href="@{/admin/users}" class="nav-link">👥 All Users</a>
+            </div>
+        </div>
+
+        <!-- Search Section -->
+        <div class="search-section">
+            <div class="search-box">
+                <input type="text" id="searchInput" class="search-input" 
+                       placeholder="🔍 Search pending owners by name or email...">
+            </div>
+            <div class="search-stats">
+                <span id="resultCount">Showing <span th:text="${#lists.size(pendingOwners)}">0</span> pending owners</span>
+            </div>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" style="background: #d4edda; color: #155724; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #28a745;">
+            ✅ <span th:text="${success}"></span>
+        </div>
+        <div th:if="${error}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #dc3545;">
+            ❌ <span th:text="${error}"></span>
+        </div>
+
+        <!-- No Results Message -->
+        <div id="noResults" class="no-results">
+            <h3>🔍 No matching pending owners found</h3>
+            <p>Try adjusting your search terms</p>
+        </div>
+
+        <!-- Pending Owners List -->
+        <div id="pendingList">
+            <div th:each="user : ${pendingOwners}" class="pending-card" 
+                 th:data-name="${user.fullName}" th:data-email="${user.email}">
+                <div class="user-info">
+                    <h3>👤 <span th:text="${user.fullName}"></span></h3>
+                    <p class="user-details"><strong>Email:</strong> <span th:text="${user.email}"></span></p>
+                    <p class="user-details"><strong>User ID:</strong> <span th:text="${user.id}"></span></p>
+                    <p class="user-details"><strong>Status:</strong> <span class="status-badge">⏳ PENDING_OWNER</span></p>
+                </div>
+                
+                <!-- License Image -->
+                <div class="license-section" th:if="${user.licenseImage}">
+                    <p><strong>License Document:</strong> <span th:text="${user.licenseImage}"></span></p>
+                    <img th:src="@{/admin/pending/{id}/license(id=${user.id})}" 
+                         alt="License Image" 
+                         class="license-image"
+                         onerror="this.style.display='none';">
+                    <br>
+                    <a th:href="@{/admin/pending/{id}/license(id=${user.id})}" 
+                       class="btn btn-view" 
+                       target="_blank">
+                       🔍 View Full Size
+                    </a>
+                </div>
+                <div th:unless="${user.licenseImage}" style="color: #dc3545; padding: 10px; background: #f8d7da; border-radius: 5px;">
+                    ❌ No license image uploaded
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <form th:action="@{/admin/approve/{id}(id=${user.id})}" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-approve" 
+                                onclick="return confirm('Approve this owner? They will be able to list properties.')">
+                            ✅ Approve Owner
+                        </button>
+                    </form>
+                    
+                    <!-- Updated Reject Button with Modal -->
+                    <button type="button" class="btn btn-reject" 
+                            th:onclick="'showRejectionReason(' + ${user.id} + ')'">
+                        ❌ Reject Owner
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State (when no pending owners at all) -->
+        <div th:if="${#lists.isEmpty(pendingOwners)}" class="empty-state">
+            <h3>🎉 No Pending Owners</h3>
+            <p>There are no owner registration requests pending approval at the moment.</p>
+            <p>All clear! Check back later for new registration requests.</p>
+        </div>
+    </div>
+
+    <!-- Rejection Modal -->
+    <div id="rejectionModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>❌ Reject Owner Application</h3>
+            </div>
+            <p>Please provide a reason for rejection (optional):</p>
+            <textarea id="rejectionReason" class="modal-textarea" 
+                      placeholder="Reason for rejection..."></textarea>
+            <div class="modal-actions">
+                <button type="button" onclick="hideRejectionModal()" class="btn-cancel">
+                    Cancel
+                </button>
+                <button type="button" onclick="submitRejection()" class="btn-confirm-reject">
+                    Confirm Rejection
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRejectionUserId = null;
+
+        function showRejectionReason(userId) {
+            currentRejectionUserId = userId;
+            document.getElementById('rejectionModal').style.display = 'block';
+            document.getElementById('rejectionReason').focus();
+        }
+
+        function hideRejectionModal() {
+            document.getElementById('rejectionModal').style.display = 'none';
+            document.getElementById('rejectionReason').value = '';
+            currentRejectionUserId = null;
+        }
+
+        function submitRejection() {
+            const reason = document.getElementById('rejectionReason').value;
+            
+            // Create a form and submit it
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/admin/reject/' + currentRejectionUserId;
+            
+            // Add rejection reason as hidden input
+            const reasonInput = document.createElement('input');
+            reasonInput.type = 'hidden';
+            reasonInput.name = 'rejectionReason';
+            reasonInput.value = reason;
+            form.appendChild(reasonInput);
+            
+            // Add CSRF token if available
+            const csrfToken = document.querySelector('input[name="_csrf"]');
+            if (csrfToken) {
+                form.appendChild(csrfToken.cloneNode());
+            }
+            
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('rejectionModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                hideRejectionModal();
+            }
+        });
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                hideRejectionModal();
+            }
+        });
+
+        // Search functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchInput');
+            const pendingCards = document.querySelectorAll('.pending-card');
+            const noResults = document.getElementById('noResults');
+            const pendingList = document.getElementById('pendingList');
+            const resultCount = document.getElementById('resultCount');
+
+            function filterUsers() {
+                const searchTerm = searchInput.value.toLowerCase().trim();
+                let visibleCount = 0;
+
+                pendingCards.forEach(card => {
+                    const name = card.getAttribute('data-name').toLowerCase();
+                    const email = card.getAttribute('data-email').toLowerCase();
+                    
+                    if (name.includes(searchTerm) || email.includes(searchTerm)) {
+                        card.style.display = 'block';
+                        visibleCount++;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+
+                // Update result count
+                const totalCount = pendingCards.length;
+                resultCount.innerHTML = `Showing ${visibleCount} of ${totalCount} pending owner${totalCount !== 1 ? 's' : ''}`;
+
+                // Show/hide no results message
+                if (visibleCount === 0 && searchTerm !== '') {
+                    noResults.style.display = 'block';
+                    pendingList.style.display = 'none';
+                } else {
+                    noResults.style.display = 'none';
+                    pendingList.style.display = 'block';
+                }
+            }
+
+            // Initial filter to set up the count
+            filterUsers();
+
+            // Search functionality
+            searchInput.addEventListener('input', filterUsers);
+
+            // Clear search on escape key
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    this.value = '';
+                    filterUsers();
+                    this.focus();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

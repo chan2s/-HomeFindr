@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Add Property - HomeFindr</title>
+    <style>
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea, select { 
+            width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; 
+            font-size: 16px;
+        }
+        .image-preview { 
+            display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; 
+        }
+        .preview-img { 
+            width: 100px; height: 100px; object-fit: cover; border-radius: 5px; 
+            border: 2px solid #ddd;
+        }
+        .btn { 
+            padding: 12px 30px; background: #667eea; color: white; 
+            border: none; border-radius: 5px; cursor: pointer; font-size: 16px;
+            margin-right: 10px;
+        }
+        .btn-cancel { 
+            background: #6c757d; 
+        }
+        .btn-test { 
+            background: #28a745; 
+        }
+        .file-input {
+            padding: 10px;
+            border: 2px dashed #667eea;
+            border-radius: 5px;
+            background: #f8f9fa;
+            text-align: center;
+            cursor: pointer;
+        }
+        .file-input:hover {
+            background: #e9ecef;
+        }
+        .required::after {
+            content: " *";
+            color: red;
+        }
+        .debug-link {
+            text-align: center;
+            margin: 20px 0;
+            padding: 10px;
+            background: #fff3cd;
+            border-radius: 5px;
+            border: 1px solid #ffeaa7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 Add New Property</h1>
+        
+        <div class="debug-link">
+            <strong>Having issues?</strong> 
+            <a href="/owner/properties/test-add" style="color: #667eea; text-decoration: underline;">
+                Try the simplified test form
+            </a>
+        </div>
+        
+        <!-- Success/Error Messages -->
+        <div th:if="${param.success}" style="background: #d4edda; color: #155724; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            ✅ <span th:text="${param.success}"></span>
+        </div>
+        <div th:if="${param.error}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            ❌ <span th:text="${param.error}"></span>
+        </div>
+        
+        <!-- Display model errors -->
+        <div th:if="${error}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            ❌ <span th:text="${error}"></span>
+        </div>
+        
+        <form th:action="@{/owner/properties/add}" method="post" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title" class="required">Property Title</label>
+                <input type="text" id="title" name="title" required 
+                       placeholder="e.g., Beautiful Beachfront Villa"
+                       th:value="${param.title != null} ? ${param.title} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="description" class="required">Description</label>
+                <textarea id="description" name="description" rows="4" required
+                          placeholder="Describe your property..."
+                          th:text="${param.description != null} ? ${param.description} : ''"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="address">Full Address</label>
+                <textarea id="address" name="address" rows="3" 
+                          placeholder="Full street address..."
+                          th:text="${param.address != null} ? ${param.address} : ''"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="city" class="required">City</label>
+                <input type="text" id="city" name="city" required
+                       placeholder="e.g., Manila, Cebu, Davao"
+                       th:value="${param.city != null} ? ${param.city} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="location" class="required">Location/Area</label>
+                <input type="text" id="location" name="location" required
+                       placeholder="e.g., Makati, Bonifacio Global City"
+                       th:value="${param.location != null} ? ${param.location} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="pricePerNight" class="required">Price Per Night (₱)</label>
+                <input type="number" id="pricePerNight" name="pricePerNight" 
+                       step="0.01" min="0" placeholder="0.00" required
+                       th:value="${param.pricePerNight != null} ? ${param.pricePerNight} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="propertyType" class="required">Property Type</label>
+                <select id="propertyType" name="propertyType" required>
+                    <option value="">Select Property Type</option>
+                    <option value="APARTMENT">APARTMENT</option>
+                    <option value="HOUSE">HOUSE</option>
+                    <option value="HOTEL">HOTEL</option>
+                    <option value="RESORT">RESORT</option>
+                    <option value="VILLA">VILLA</option>
+                    <option value="BOARDING_HOUSE">BOARDING_HOUSE</option>
+                    <option value="BEACH_HOUSE">BEACH_HOUSE</option>
+                    <option value="MOUNTAIN_CABIN">MOUNTAIN_CABIN</option>
+                    <option value="CONDO">CONDO</option>
+                    <option value="GUESTHOUSE">GUESTHOUSE</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="bedrooms">Bedrooms</label>
+                <input type="number" id="bedrooms" name="bedrooms" 
+                       min="0" placeholder="0"
+                       th:value="${param.bedrooms != null} ? ${param.bedrooms} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="bathrooms">Bathrooms</label>
+                <input type="number" id="bathrooms" name="bathrooms" 
+                       min="0" placeholder="0"
+                       th:value="${param.bathrooms != null} ? ${param.bathrooms} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="maxGuests">Maximum Guests</label>
+                <input type="number" id="maxGuests" name="maxGuests" 
+                       min="1" placeholder="1"
+                       th:value="${param.maxGuests != null} ? ${param.maxGuests} : ''">
+            </div>
+
+            <div class="form-group">
+                <label for="images">Property Images</label>
+                <input type="file" id="images" name="images" multiple 
+                       accept="image/*" onchange="previewImages(this)"
+                       class="file-input">
+                <div class="image-preview" id="imagePreview"></div>
+                <small>You can select multiple images (JPEG, PNG, GIF). First image will be used as the main display image.</small>
+            </div>
+
+            <div style="margin-top: 30px;">
+                <button type="submit" class="btn">➕ Add Property</button>
+                <a th:href="@{/owner/properties}" class="btn btn-cancel">Cancel</a>
+                <a th:href="@{/owner/properties/test-add}" class="btn btn-test">Test Form</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        function previewImages(input) {
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '';
+            
+            if (input.files && input.files.length > 0) {
+                const fileCount = document.createElement('div');
+                fileCount.style.marginBottom = '10px';
+                fileCount.style.fontWeight = 'bold';
+                fileCount.style.color = '#667eea';
+                fileCount.textContent = `Selected ${input.files.length} image(s):`;
+                preview.appendChild(fileCount);
+                
+                Array.from(input.files).forEach(file => {
+                    if (file.type.startsWith('image/')) {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            const imgContainer = document.createElement('div');
+                            imgContainer.style.textAlign = 'center';
+                            
+                            const img = document.createElement('img');
+                            img.src = e.target.result;
+                            img.className = 'preview-img';
+                            
+                            const fileName = document.createElement('div');
+                            fileName.style.fontSize = '12px';
+                            fileName.style.marginTop = '5px';
+                            fileName.textContent = file.name.length > 12 ? 
+                                file.name.substring(0, 12) + '...' : file.name;
+                            
+                            imgContainer.appendChild(img);
+                            imgContainer.appendChild(fileName);
+                            preview.appendChild(imgContainer);
+                        }
+                        reader.readAsDataURL(file);
+                    }
+                });
+            }
+        }
+
+        // Set selected property type if coming back with error
+        document.addEventListener('DOMContentLoaded', function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const propertyType = urlParams.get('propertyType');
+            if (propertyType) {
+                const select = document.getElementById('propertyType');
+                select.value = propertyType;
+            }
+        });
+    </script>
+</body>
+</html>

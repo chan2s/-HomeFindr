@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - HomeFindr</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 28px;
+        }
+
+        .logout-btn {
+            background: #e74c3c;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .logout-btn:hover {
+            background: #c0392b;
+        }
+
+        .stats {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .stats h3 {
+            color: #667eea;
+            font-size: 36px;
+            margin-bottom: 5px;
+        }
+
+        .stats p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .no-data img {
+            width: 150px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        thead {
+            background: #667eea;
+            color: white;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .license-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 5px 15px;
+            border: 2px solid #667eea;
+            border-radius: 5px;
+            display: inline-block;
+            transition: all 0.3s;
+        }
+
+        .license-link:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+
+        .approve-btn {
+            background: #27ae60;
+            color: white;
+        }
+
+        .approve-btn:hover {
+            background: #229954;
+            transform: translateY(-2px);
+        }
+
+        .reject-btn {
+            background: #f39c12;
+            color: white;
+        }
+
+        .reject-btn:hover {
+            background: #e67e22;
+            transform: translateY(-2px);
+        }
+
+        .delete-btn {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .delete-btn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .user-email {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* Navigation Links */
+        .nav-links {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .nav-link {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .nav-link:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 HomeFindr Admin Dashboard</h1>
+            <form action="/logout" method="post" style="margin: 0;">
+                <button type="submit" class="logout-btn">Logout</button>
+            </form>
+        </div>
+
+        <!-- Navigation Links -->
+        <div class="nav-links">
+            <a th:href="@{/admin/dashboard}" class="nav-link">📊 Dashboard</a>
+            <a th:href="@{/admin/pending}" class="nav-link">🛠️ Detailed Pending View</a>
+            <a th:href="@{/admin/users}" class="nav-link">👥 All Users</a>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${message}" class="message success" th:text="${message}"></div>
+        <div th:if="${error}" class="message error" th:text="${error}"></div>
+
+        <!-- Statistics -->
+        <div class="stats">
+            <h3 th:text="${#lists.size(pendingOwners)}">0</h3>
+            <p>Pending Owner Applications</p>
+        </div>
+
+        <!-- Pending Owners Table -->
+        <div th:if="${#lists.isEmpty(pendingOwners)}" class="no-data">
+            <h3>🎉 No Pending Applications</h3>
+            <p>All owner applications have been processed!</p>
+        </div>
+
+        <table th:if="${!#lists.isEmpty(pendingOwners)}">
+            <thead>
+                <tr>
+                    <th>Applicant</th>
+                    <th>Status</th>
+                    <th>License Document</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="user : ${pendingOwners}">
+                    <td>
+                        <div class="user-info">
+                            <span class="user-name" th:text="${user.fullName}">John Doe</span>
+                            <span class="user-email" th:text="${user.email}">john@example.com</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge-pending">Pending Review</span>
+                    </td>
+                    <td>
+                        <div th:if="${user.licenseImage}">
+                            <a th:href="@{'/admin/pending/' + ${user.id} + '/license'}" 
+                               target="_blank" 
+                               class="license-link">
+                               📄 View License
+                            </a>
+                        </div>
+                        <div th:unless="${user.licenseImage}">
+                            <span style="color: #999; font-style: italic;">No license uploaded</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <form th:action="@{'/admin/approve/' + ${user.id}}" method="post" style="margin: 0;">
+                                <button type="submit" class="btn approve-btn" 
+                                        onclick="return confirm('Approve this owner? They will be able to list properties.')">
+                                    ✓ Approve
+                                </button>
+                            </form>
+                            <form th:action="@{'/admin/reject/' + ${user.id}}" method="post" style="margin: 0;">
+                                <button type="submit" class="btn reject-btn"
+                                        onclick="return confirm('Reject this owner? They will be set as GUEST.')">
+                                    ✗ Reject
+                                </button>
+                            </form>
+                            <form th:action="@{'/admin/delete/' + ${user.id}}" method="post" 
+                                  onsubmit="return confirm('Are you sure you want to permanently delete this user?');" 
+                                  style="margin: 0;">
+                                <button type="submit" class="btn delete-btn">🗑 Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

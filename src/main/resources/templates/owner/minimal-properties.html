@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>My Properties - Minimal</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .error { background: #ffcccc; padding: 10px; margin: 10px 0; }
+        .success { background: #ccffcc; padding: 10px; margin: 10px 0; }
+        .property { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+        .btn { padding: 10px; background: blue; color: white; text-decoration: none; margin: 5px; display: inline-block; }
+    </style>
+</head>
+<body>
+    <h1>My Properties - MINIMAL VIEW</h1>
+    
+    <!-- Error Message -->
+    <div th:if="${error}" class="error">
+        <strong>Error:</strong> <span th:text="${error}"></span>
+    </div>
+
+    <!-- User Info -->
+    <div style="background: #f0f0f0; padding: 10px; margin: 10px 0;">
+        <p><strong>User:</strong> <span th:text="${user != null ? user.email : 'NO USER'}"></span></p>
+        <p><strong>Properties count:</strong> <span th:text="${properties != null ? properties.size() : 0}"></span></p>
+    </div>
+
+    <!-- Navigation -->
+    <div>
+        <a href="/owner/properties/add" class="btn">Add Property</a>
+        <a href="/owner/dashboard" class="btn" style="background: gray;">Dashboard</a>
+        <a href="/owner/properties/test" class="btn" style="background: green;">Test Page</a>
+        <a href="/owner/properties/emergency" class="btn" style="background: red;">Emergency</a>
+    </div>
+
+    <!-- Properties List - SUPER SIMPLE -->
+    <div th:if="${properties != null and !properties.empty}">
+        <h2>Your Properties:</h2>
+        <div th:each="property : ${properties}">
+            <div class="property">
+                <h3 th:text="${property.title != null ? property.title : 'Untitled'}">Property Title</h3>
+                <p><strong>ID:</strong> <span th:text="${property.id}">N/A</span></p>
+                <p><strong>City:</strong> <span th:text="${property.city != null ? property.city : 'No city'}">City</span></p>
+                <p><strong>Price:</strong> ₱<span th:text="${property.pricePerNight != null ? property.pricePerNight : '0.00'}">0.00</span></p>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${properties == null or properties.empty}">
+        <h2>No Properties Found</h2>
+        <p>You haven't added any properties yet.</p>
+    </div>
+
+    <!-- Debug Info -->
+    <div style="margin-top: 30px; padding: 15px; background: #e0e0e0;">
+        <h3>Debug Information:</h3>
+        <p>This is the minimal properties page. If this works, the issue is in your main template.</p>
+        <p><a href="/owner/properties">Try Main Page</a> | <a href="/owner/properties/test">Test Page</a></p>
+    </div>
+</body>
+</html>

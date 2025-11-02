@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>My Properties - Simple</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; }
+        .success { background: #d4edda; color: #155724; padding: 15px; margin: 10px 0; border-radius: 4px; }
+        .error { background: #f8d7da; color: #721c24; padding: 15px; margin: 10px 0; border-radius: 4px; }
+        .debug-info { background: #e9ecef; padding: 15px; margin: 10px 0; border-radius: 4px; }
+        .property-card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 4px; }
+        .btn { padding: 10px 15px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; display: inline-block; margin: 5px; }
+        .btn-success { background: #28a745; }
+        .btn-danger { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 My Properties - SIMPLE VIEW</h1>
+        
+        <!-- Debug Information -->
+        <div class="debug-info">
+            <h3>🔧 Debug Information:</h3>
+            <p><strong>Properties list exists:</strong> <span th:text="${properties != null}">false</span></p>
+            <p><strong>Properties count:</strong> <span th:text="${properties != null ? properties.size() : 0}">0</span></p>
+            <p><strong>User exists:</strong> <span th:text="${user != null}">false</span></p>
+            <p><strong>User email:</strong> <span th:text="${user != null ? user.email : 'NO USER'}">NO USER</span></p>
+            <p><strong>User ID:</strong> <span th:text="${user != null ? user.id : 'NO ID'}">NO ID</span></p>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${param.success}" class="success">
+            ✅ <span th:text="${param.success}"></span>
+        </div>
+        <div th:if="${param.error}" class="error">
+            ❌ <span th:text="${param.error}"></span>
+        </div>
+        <div th:if="${error}" class="error">
+            ❌ <span th:text="${error}"></span>
+        </div>
+
+        <!-- Navigation -->
+        <div style="margin: 20px 0;">
+            <a th:href="@{/owner/properties/add}" class="btn">➕ Add Property</a>
+            <a th:href="@{/owner/properties}" class="btn btn-success">🔄 Reload Full Version</a>
+            <a th:href="@{/owner/dashboard}" class="btn">📊 Dashboard</a>
+            <a th:href="@{/owner/properties/debug/user-info}" class="btn" target="_blank">👤 Debug User Info</a>
+            <a th:href="@{/owner/properties/emergency}" class="btn">🚨 Emergency View</a>
+        </div>
+
+        <!-- Properties List -->
+        <div th:if="${properties != null and !properties.empty}">
+            <h2>📋 Your Properties (<span th:text="${properties.size()}"></span>)</h2>
+            
+            <div th:each="property, iterStat : ${properties}">
+                <div class="property-card">
+                    <h3>Property #<span th:text="${iterStat.index + 1}"></span></h3>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <p><strong>ID:</strong> <span th:text="${property.id}">N/A</span></p>
+                            <p><strong>Title:</strong> <span th:text="${property.title != null} ? ${property.title} : 'NO TITLE'">NO TITLE</span></p>
+                            <p><strong>Description:</strong> <span th:text="${property.description != null} ? ${#strings.abbreviate(property.description, 50)} : 'NO DESCRIPTION'">NO DESCRIPTION</span></p>
+                            <p><strong>City:</strong> <span th:text="${property.city != null} ? ${property.city} : 'NO CITY'">NO CITY</span></p>
+                            <p><strong>Location:</strong> <span th:text="${property.location != null} ? ${property.location} : 'NO LOCATION'">NO LOCATION</span></p>
+                        </div>
+                        <div>
+                            <p><strong>Price:</strong> ₱<span th:text="${property.pricePerNight != null} ? ${property.pricePerNight} : '0.00'">0.00</span> per night</p>
+                            <p><strong>Type:</strong> <span th:text="${property.propertyType != null} ? ${property.propertyType} : 'NO TYPE'">NO TYPE</span></p>
+                            <p><strong>Bedrooms:</strong> <span th:text="${property.bedrooms != null} ? ${property.bedrooms} : 'N/A'">N/A</span></p>
+                            <p><strong>Bathrooms:</strong> <span th:text="${property.bathrooms != null} ? ${property.bathrooms} : 'N/A'">N/A</span></p>
+                            <p><strong>Max Guests:</strong> <span th:text="${property.maxGuests != null} ? ${property.maxGuests} : 'N/A'">N/A</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Images Info -->
+                    <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                        <p><strong>Main Image:</strong> <span th:text="${property.mainImageUrl != null} ? ${property.mainImageUrl} : 'NO MAIN IMAGE'">NO MAIN IMAGE</span></p>
+                        <p><strong>All Images:</strong> <span th:text="${property.imageUrls != null} ? ${property.imageUrls} : 'NO IMAGES'">NO IMAGES</span></p>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div style="margin-top: 15px;">
+                        <a th:href="@{/owner/properties/edit/{id}(id=${property.id})}" class="btn">✏️ Edit</a>
+                        <form th:action="@{/owner/properties/delete/{id}(id=${property.id})}" method="post" style="display: inline;">
+                            <button type="submit" class="btn btn-danger" 
+                                    onclick="return confirm('Are you sure you want to delete this property?')">
+                                🗑️ Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <div th:if="${properties == null or properties.empty}">
+            <div style="text-align: center; padding: 40px;">
+                <h2>📭 No Properties Yet</h2>
+                <p>You haven't added any properties yet. Start by adding your first property to begin earning.</p>
+                <a th:href="@{/owner/properties/add}" class="btn btn-success">➕ Add Your First Property</a>
+            </div>
+        </div>
+
+        <!-- Footer Links -->
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;">
+            <h3>🔗 Debug Links:</h3>
+            <a th:href="@{/owner/properties/test}" class="btn" target="_blank">🧪 Test Controller</a>
+            <a th:href="@{/owner/properties/test-data}" class="btn" target="_blank">📊 Test Data</a>
+            <a th:href="@{/owner/properties/test-add}" class="btn">➕ Test Add Form</a>
+            <a th:href="@{/owner/properties/simple}" class="btn">🔧 Simple Version</a>
+            <a th:href="@{/owner/properties/emergency}" class="btn">🚨 Emergency View</a>
+            <a th:href="@{/owner/properties/debug/user-info}" class="btn" target="_blank">👤 User Debug</a>
+        </div>
+    </div>
+</body>
+</html>

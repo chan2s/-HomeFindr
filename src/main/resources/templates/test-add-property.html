@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Add Property - HomeFindr</title>
+    <style>
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea, select { 
+            width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px; 
+            font-size: 14px;
+        }
+        .btn { 
+            padding: 10px 20px; background: #667eea; color: white; 
+            border: none; border-radius: 5px; cursor: pointer; font-size: 14px;
+            margin-right: 10px;
+        }
+        .btn-cancel { 
+            background: #6c757d; 
+        }
+        .required::after {
+            content: " *";
+            color: red;
+        }
+        .debug-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test Add Property (Debug Form)</h1>
+        
+        <div class="debug-info">
+            <strong>Debug Information:</strong>
+            <p>This is a simplified form to test property creation without complex Thymeleaf binding.</p>
+            <p>Use this form to isolate binding issues.</p>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${param.success}" style="background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
+            ✅ <span th:text="${param.success}"></span>
+        </div>
+        <div th:if="${param.error}" style="background: #f8d7da; color: #721c24; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
+            ❌ <span th:text="${param.error}"></span>
+        </div>
+        
+        <!-- Simple Test Form -->
+        <form action="/owner/properties/add" method="post" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title" class="required">Property Title</label>
+                <input type="text" id="title" name="title" required 
+                       placeholder="e.g., Beautiful Beachfront Villa">
+            </div>
+
+            <div class="form-group">
+                <label for="description" class="required">Description</label>
+                <textarea id="description" name="description" rows="3" required
+                          placeholder="Describe your property..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="city" class="required">City</label>
+                <input type="text" id="city" name="city" required
+                       placeholder="e.g., Manila, Cebu, Davao">
+            </div>
+
+            <div class="form-group">
+                <label for="location" class="required">Location/Area</label>
+                <input type="text" id="location" name="location" required
+                       placeholder="e.g., Makati, Bonifacio Global City">
+            </div>
+
+            <div class="form-group">
+                <label for="pricePerNight" class="required">Price Per Night (₱)</label>
+                <input type="number" id="pricePerNight" name="pricePerNight" 
+                       step="0.01" min="0" placeholder="0.00" required
+                       value="1000.00">
+            </div>
+
+            <div class="form-group">
+                <label for="propertyType" class="required">Property Type</label>
+                <select id="propertyType" name="propertyType" required>
+                    <option value="">Select Property Type</option>
+                    <option value="APARTMENT">APARTMENT</option>
+                    <option value="HOUSE">HOUSE</option>
+                    <option value="HOTEL">HOTEL</option>
+                    <option value="RESORT">RESORT</option>
+                    <option value="VILLA">VILLA</option>
+                    <option value="BOARDING_HOUSE">BOARDING_HOUSE</option>
+                    <option value="BEACH_HOUSE">BEACH_HOUSE</option>
+                    <option value="MOUNTAIN_CABIN">MOUNTAIN_CABIN</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="address">Full Address (Optional)</label>
+                <textarea id="address" name="address" rows="2" 
+                          placeholder="Full street address..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="bedrooms">Bedrooms (Optional)</label>
+                <input type="number" id="bedrooms" name="bedrooms" 
+                       min="0" placeholder="0">
+            </div>
+
+            <div class="form-group">
+                <label for="bathrooms">Bathrooms (Optional)</label>
+                <input type="number" id="bathrooms" name="bathrooms" 
+                       min="0" placeholder="0">
+            </div>
+
+            <div class="form-group">
+                <label for="maxGuests">Maximum Guests (Optional)</label>
+                <input type="number" id="maxGuests" name="maxGuests" 
+                       min="1" placeholder="1">
+            </div>
+
+            <div class="form-group">
+                <label for="images">Property Images (Optional)</label>
+                <input type="file" id="images" name="images" multiple 
+                       accept="image/*">
+                <small>You can select multiple images (JPEG, PNG, GIF)</small>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <button type="submit" class="btn">🧪 Test Add Property</button>
+                <a href="/owner/properties" class="btn btn-cancel">Cancel</a>
+                <a href="/owner/properties/add" class="btn" style="background: #28a745;">Use Full Form</a>
+            </div>
+        </form>
+
+        <!-- Debug Form -->
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 2px dashed #ccc;">
+            <h3>🔧 Debug Form (Raw Data)</h3>
+            <form action="/owner/properties/debug-add" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" name="title" placeholder="Test Title">
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description" rows="2" placeholder="Test Description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>City</label>
+                    <input type="text" name="city" placeholder="Test City">
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <input type="text" name="location" placeholder="Test Location">
+                </div>
+                <div class="form-group">
+                    <label>Price</label>
+                    <input type="number" name="pricePerNight" step="0.01" value="500.00">
+                </div>
+                <div class="form-group">
+                    <label>Property Type</label>
+                    <input type="text" name="propertyType" placeholder="APARTMENT">
+                </div>
+                <div class="form-group">
+                    <label>Test Image</label>
+                    <input type="file" name="images">
+                </div>
+                <button type="submit" class="btn" style="background: #ffc107; color: black;">🔍 Debug Submit</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>
