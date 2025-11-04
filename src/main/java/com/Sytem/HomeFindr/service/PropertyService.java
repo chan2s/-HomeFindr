@@ -23,6 +23,7 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class PropertyService {
@@ -144,30 +145,54 @@ public class PropertyService {
         }
     }
 
-    // Get properties by owner - ADDED @Transactional
+    // ✅ UPDATED: Get properties by owner - SIMPLE and ERROR-RESILIENT
     @Transactional(readOnly = true)
     public List<Property> getPropertiesByOwner(User owner) {
         try {
-            logger.info("Getting properties for owner ID: {}", owner.getId());
-            List<Property> properties = propertyRepository.findByOwnerIdAndIsAvailableTrue(owner.getId());
+            if (owner == null || owner.getId() == null) {
+                logger.warn("Owner or owner ID is null, returning empty list");
+                return new ArrayList<>();
+            }
+
+            logger.info("Getting ALL properties for owner ID: {}", owner.getId());
+            List<Property> properties = propertyRepository.findByOwnerId(owner.getId());
+
+            // ✅ FIX: Ensure properties list is never null
+            if (properties == null) {
+                properties = new ArrayList<>();
+            }
+
             logger.info("Found {} properties for owner ID: {}", properties.size(), owner.getId());
             return properties;
         } catch (Exception e) {
-            logger.error("Error getting properties by owner {}:", owner.getId(), e);
-            return new ArrayList<>();
+            logger.error("Error getting properties by owner {}: {}", owner != null ? owner.getId() : "null",
+                    e.getMessage());
+            return new ArrayList<>(); // Always return empty list instead of throwing
         }
     }
 
-    // Get properties by owner ID
+    // ✅ UPDATED: Get properties by owner ID - SIMPLE and ERROR-RESILIENT
     @Transactional(readOnly = true)
     public List<Property> getPropertiesByOwner(Long ownerId) {
         try {
-            List<Property> properties = propertyRepository.findByOwnerIdAndIsAvailableTrue(ownerId);
+            if (ownerId == null) {
+                logger.warn("Owner ID is null, returning empty list");
+                return new ArrayList<>();
+            }
+
+            logger.info("Getting ALL properties for owner ID: {}", ownerId);
+            List<Property> properties = propertyRepository.findByOwnerId(ownerId);
+
+            // ✅ FIX: Ensure properties list is never null
+            if (properties == null) {
+                properties = new ArrayList<>();
+            }
+
             logger.info("Found {} properties for owner ID: {}", properties.size(), ownerId);
             return properties;
         } catch (Exception e) {
-            logger.error("Error getting properties by owner ID {}:", ownerId, e);
-            return new ArrayList<>();
+            logger.error("Error getting properties by owner ID {}: {}", ownerId, e.getMessage());
+            return new ArrayList<>(); // Always return empty list instead of throwing
         }
     }
 
@@ -188,7 +213,18 @@ public class PropertyService {
         }
     }
 
-    // Save property with images - FIXED VERSION
+    // Get property by ID - returns Optional
+    @Transactional(readOnly = true)
+    public Optional<Property> getPropertyByIdOptional(Long id) {
+        try {
+            return propertyRepository.findById(id);
+        } catch (Exception e) {
+            logger.error("Error getting property by ID {}:", id, e);
+            return Optional.empty();
+        }
+    }
+
+    // ✅ UPDATED: Save property with images - SIMPLIFIED VERSION
     @Transactional
     public Property saveProperty(Property property, MultipartFile[] images, User owner) throws IOException {
         logger.info("Starting property save process...");
@@ -258,12 +294,13 @@ public class PropertyService {
         }
     }
 
-    // Save image file - returns both URL and filename
+    // ✅ UPDATED: Save image file - BETTER ERROR HANDLING
     public Map<String, String> saveImageWithDetails(MultipartFile image) throws IOException {
         try {
             Path uploadPath = Paths.get(UPLOAD_DIR);
             if (!Files.exists(uploadPath)) {
                 Files.createDirectories(uploadPath);
+                logger.info("Created upload directory: {}", uploadPath.toAbsolutePath());
             }
 
             String originalFilename = image.getOriginalFilename();
@@ -436,10 +473,14 @@ public class PropertyService {
         }
     }
 
-    // Save property without images
+    // ✅ UPDATED: Save property without images - SIMPLE VERSION
     @Transactional
     public Property saveProperty(Property property) {
         try {
+            if (property == null) {
+                throw new IllegalArgumentException("Property cannot be null");
+            }
+
             Property saved = propertyRepository.save(property);
             logger.info("✅ Saved property with ID: {}", saved.getId());
             return saved;
@@ -532,7 +573,7 @@ public class PropertyService {
         }
     }
 
-    // FIXED: Add the missing method that was causing the error
+    // Advanced search with PropertyType enum
     @Transactional(readOnly = true)
     public List<Property> searchProperties(String location, BigDecimal minPrice, BigDecimal maxPrice,
             PropertyType propertyType) {
@@ -575,6 +616,44 @@ public class PropertyService {
 
         } catch (Exception e) {
             logger.error("Error in advanced search with enum:", e);
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ NEW: Simple method to check if service is working
+    public boolean isServiceWorking() {
+        try {
+            long count = propertyRepository.count();
+            logger.info("Property service is working. Total properties in DB: {}", count);
+            return true;
+        } catch (Exception e) {
+            logger.error("Property service check failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // ✅ NEW: Get properties with basic info only (for API)
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getPropertiesBasicInfo(User owner) {
+        try {
+            List<Property> properties = getPropertiesByOwner(owner);
+            List<Map<String, Object>> basicInfo = new ArrayList<>();
+
+            for (Property property : properties) {
+                Map<String, Object> info = new HashMap<>();
+                info.put("id", property.getId());
+                info.put("title", property.getTitle());
+                info.put("city", property.getCity());
+                info.put("location", property.getLocation());
+                info.put("pricePerNight", property.getPricePerNight());
+                info.put("mainImageUrl", property.getMainImageUrl());
+                info.put("available", property.getAvailable());
+                basicInfo.add(info);
+            }
+
+            return basicInfo;
+        } catch (Exception e) {
+            logger.error("Error getting basic property info: {}", e.getMessage());
             return new ArrayList<>();
         }
     }

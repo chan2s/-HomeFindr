@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Debug Images - HomeFindr</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        h1 {
+            color: #333;
+        }
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .error-box {
+            background: #ffebee;
+            border-left: 4px solid #f44336;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .property-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+        .property-card h3 {
+            margin-top: 0;
+            color: #1976D2;
+        }
+        .detail-row {
+            display: grid;
+            grid-template-columns: 150px 1fr;
+            gap: 10px;
+            margin: 5px 0;
+            padding: 5px;
+        }
+        .detail-label {
+            font-weight: bold;
+            color: #666;
+        }
+        .detail-value {
+            color: #333;
+            word-break: break-all;
+        }
+        .status-active {
+            color: green;
+            font-weight: bold;
+        }
+        .status-inactive {
+            color: orange;
+            font-weight: bold;
+        }
+        .file-exists-true {
+            color: green;
+        }
+        .file-exists-false {
+            color: red;
+            font-weight: bold;
+        }
+        .image-preview {
+            max-width: 300px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+        }
+        .back-button {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #2196F3;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .back-button:hover {
+            background: #1976D2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/owner/properties" class="back-button">← Back to Properties</a>
+        
+        <h1>🔍 Image Debug Information</h1>
+        
+        <div class="info-box" th:if="${user}">
+            <strong>Logged in as:</strong> <span th:text="${user.email}"></span><br>
+            <strong>Upload Directory:</strong> <span th:text="${uploadDir}"></span><br>
+            <strong>Total Properties Found:</strong> <span th:text="${propertiesCount}"></span>
+        </div>
+        
+        <div class="error-box" th:if="${error}">
+            <strong>Error:</strong> <span th:text="${error}"></span>
+        </div>
+        
+        <div th:if="${debugInfo != null and !debugInfo.empty}">
+            <h2>Properties Debug Info:</h2>
+            
+            <div th:each="info : ${debugInfo}" class="property-card">
+                <h3>Property #<span th:text="${info.id}"></span>: <span th:text="${info.title}"></span></h3>
+                
+                <div class="detail-row">
+                    <div class="detail-label">Status:</div>
+                    <div class="detail-value" 
+                         th:classappend="${info.status == 'ACTIVE'} ? 'status-active' : 'status-inactive'"
+                         th:text="${info.status}"></div>
+                </div>
+                
+                <div class="detail-row">
+                    <div class="detail-label">Main Image URL:</div>
+                    <div class="detail-value" th:text="${info.mainImage != null ? info.mainImage : 'NULL'}"></div>
+                </div>
+                
+                <div class="detail-row">
+                    <div class="detail-label">All Images:</div>
+                    <div class="detail-value" th:text="${info.allImages != null ? info.allImages : 'NULL'}"></div>
+                </div>
+                
+                <div class="detail-row">
+                    <div class="detail-label">File Exists:</div>
+                    <div class="detail-value"
+                         th:classappend="${info.fileExists == 'true'} ? 'file-exists-true' : 'file-exists-false'"
+                         th:text="${info.fileExists}"></div>
+                </div>
+                
+                <div class="detail-row">
+                    <div class="detail-label">File Path:</div>
+                    <div class="detail-value" th:text="${info.filePath}"></div>
+                </div>
+                
+                <!-- Try to display the image -->
+                <div th:if="${info.mainImage != null and info.mainImage != ''}">
+                    <div class="detail-label">Image Preview:</div>
+                    <img th:src="@{/properties/{img}(img=${info.mainImage})}" 
+                         alt="Property Image" 
+                         class="image-preview"
+                         onerror="this.style.border='2px solid red'; this.alt='❌ Image Failed to Load';">
+                </div>
+            </div>
+        </div>
+        
+        <div th:if="${debugInfo == null or debugInfo.empty}">
+            <div class="error-box">
+                <strong>No properties found in database</strong>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

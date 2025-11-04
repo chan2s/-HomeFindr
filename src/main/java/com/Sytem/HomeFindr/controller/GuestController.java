@@ -7,6 +7,7 @@ import com.Sytem.HomeFindr.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -14,6 +15,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,7 +33,10 @@ public class GuestController {
     @Autowired
     private UserService userService;
 
-    // Guest Dashboard - FIXED VERSION
+    @Value("${file.upload-dir}")
+    private String uploadDir;
+
+    // Guest Dashboard - FIXED IMAGE DISPLAY
     @GetMapping("/dashboard")
     public String guestDashboard(@AuthenticationPrincipal UserDetails userDetails, Model model) {
         try {
@@ -58,6 +65,34 @@ public class GuestController {
             // Get available properties
             List<Property> properties = propertyService.getAvailableProperties();
             logger.info("Loaded {} properties for dashboard", properties.size());
+
+            // FIX: Process image URLs for guest dashboard
+            for (Property property : properties) {
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    // Ensure the URL starts with /properties/ for web access
+                    if (!property.getMainImageUrl().startsWith("/properties/")) {
+                        String cleanFilename = property.getMainImageUrl();
+                        property.setMainImageUrl("/properties/" + cleanFilename);
+                        logger.info("🖼️ Fixed image URL for property {}: {}",
+                                property.getId(), property.getMainImageUrl());
+                    }
+
+                    // Verify the image file actually exists
+                    String filename = property.getMainImageUrl().replace("/properties/", "");
+                    Path filePath = Paths.get(uploadDir, "properties", filename);
+                    boolean fileExists = Files.exists(filePath);
+
+                    if (!fileExists) {
+                        logger.warn("⚠️ Image file not found for property {}: {}", property.getId(),
+                                filePath.toAbsolutePath());
+                        // Keep the URL anyway - let the HTML fallback handle it
+                    } else {
+                        logger.info("✅ Image file exists for property {}: {}", property.getId(), filename);
+                    }
+                } else {
+                    logger.warn("⚠️ Property {} has no main image URL", property.getId());
+                }
+            }
 
             model.addAttribute("properties", properties);
 
@@ -90,6 +125,15 @@ public class GuestController {
             List<Property> featuredProperties = propertyService.getFeaturedProperties();
             logger.info("Loaded {} featured properties", featuredProperties.size());
 
+            // FIX: Process image URLs for search page
+            for (Property property : featuredProperties) {
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    if (!property.getMainImageUrl().startsWith("/properties/")) {
+                        property.setMainImageUrl("/properties/" + property.getMainImageUrl());
+                    }
+                }
+            }
+
             model.addAttribute("featuredProperties", featuredProperties);
 
             return "guest/property-search";
@@ -100,7 +144,7 @@ public class GuestController {
         }
     }
 
-    // Handle property search with filters - FIXED VERSION (CALLS CORRECT METHOD)
+    // Handle property search with filters - FIXED VERSION
     @PostMapping("/search")
     public String handlePropertySearch(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -125,9 +169,18 @@ public class GuestController {
 
             model.addAttribute("user", user);
 
-            // FIXED: Call the correct search method with multiple parameters
+            // Call the correct search method with multiple parameters
             List<Property> properties = propertyService.searchProperties(location, minPrice, maxPrice, propertyType);
             logger.info("Found {} properties matching search criteria", properties.size());
+
+            // FIX: Process image URLs for search results
+            for (Property property : properties) {
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    if (!property.getMainImageUrl().startsWith("/properties/")) {
+                        property.setMainImageUrl("/properties/" + property.getMainImageUrl());
+                    }
+                }
+            }
 
             model.addAttribute("properties", properties);
             model.addAttribute("searchLocation", location);
@@ -165,6 +218,21 @@ public class GuestController {
                 return "redirect:/guest/search?error=Property not found";
             }
 
+            // FIX: Process image URLs for property details
+            if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                if (!property.getMainImageUrl().startsWith("/properties/")) {
+                    property.setMainImageUrl("/properties/" + property.getMainImageUrl());
+                }
+            }
+
+            // FIX: Process all image URLs if they exist
+            if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
+                List<String> fixedImageUrls = property.getImageUrlsAsList().stream()
+                        .map(url -> url.startsWith("/properties/") ? url : "/properties/" + url)
+                        .toList();
+                property.setImageUrlsFromList(fixedImageUrls);
+            }
+
             model.addAttribute("user", user);
             model.addAttribute("property", property);
 
@@ -174,6 +242,15 @@ public class GuestController {
                     .filter(p -> !p.getId().equals(id))
                     .limit(4)
                     .toList();
+
+            // FIX: Process image URLs for similar properties
+            for (Property similarProperty : similarProperties) {
+                if (similarProperty.getMainImageUrl() != null && !similarProperty.getMainImageUrl().isEmpty()) {
+                    if (!similarProperty.getMainImageUrl().startsWith("/properties/")) {
+                        similarProperty.setMainImageUrl("/properties/" + similarProperty.getMainImageUrl());
+                    }
+                }
+            }
 
             logger.info("Found {} similar properties", similarProperties.size());
             model.addAttribute("similarProperties", similarProperties);
@@ -316,6 +393,42 @@ public class GuestController {
         }
         Optional<User> userOptional = userService.findByEmail(userDetails.getUsername());
         return userOptional.orElse(null);
+    }
+
+    // Debug endpoint to check property images
+    @GetMapping("/debug/property-images")
+    @ResponseBody
+    public String debugPropertyImages() {
+        try {
+            List<Property> properties = propertyService.getAvailableProperties();
+            StringBuilder result = new StringBuilder();
+            result.append("=== PROPERTY IMAGES DEBUG ===\n");
+            result.append("Total properties: ").append(properties.size()).append("\n\n");
+
+            for (Property property : properties) {
+                result.append("Property ID: ").append(property.getId()).append("\n");
+                result.append("Title: ").append(property.getTitle()).append("\n");
+                result.append("Main Image URL in DB: ").append(property.getMainImageUrl()).append("\n");
+                result.append("Image URLs in DB: ").append(property.getImageUrls()).append("\n");
+
+                // Check if file actually exists
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    String filename = property.getMainImageUrl().replace("/properties/", "");
+                    Path filePath = Paths.get(uploadDir, "properties", filename);
+                    boolean exists = Files.exists(filePath);
+                    result.append("File exists: ").append(exists).append("\n");
+                    result.append("File path: ").append(filePath.toAbsolutePath()).append("\n");
+                    result.append("Web URL: /properties/").append(filename).append("\n");
+                } else {
+                    result.append("No main image URL\n");
+                }
+                result.append("---\n");
+            }
+
+            return result.toString();
+        } catch (Exception e) {
+            return "Error: " + e.getMessage();
+        }
     }
 
     // Debug endpoint to check user info

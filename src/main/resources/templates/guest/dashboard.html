@@ -430,9 +430,12 @@
                             <div class="property-price" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">₱0/night</div>
                         </div>
                         <div class="property-location">
-                            <i class="fas fa-map-marker-alt"></i>
-                            <span th:text="${property.city} + ', ' + ${property.province}">Location</span>
-                        </div>
+    <i class="fas fa-map-marker-alt"></i>
+    <span th:if="${property.province != null}" 
+          th:text="${property.city} + ', ' + ${property.province}">Location</span>
+    <span th:unless="${property.province != null}" 
+          th:text="${property.city}">Location</span>
+</div>
                         <a th:href="@{/guest/property/{id}(id=${property.id})}" class="view-details">View Details</a>
                     </div>
                 </div>

@@ -45,28 +45,6 @@ public class OwnerController {
         }
     }
 
-    // @GetMapping("/properties")
-    // public String manageProperties(Model model) {
-    // try {
-    // Authentication authentication =
-    // SecurityContextHolder.getContext().getAuthentication();
-    // String currentUsername = authentication.getName();
-
-    // User currentUser = userService.findByEmail(currentUsername)
-    // .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-    // model.addAttribute("user", currentUser);
-    // model.addAttribute("message", "Manage your properties");
-
-    // return "owner/properties";
-
-    // } catch (Exception e) {
-    // logger.error("Error loading properties page: {}", e.getMessage());
-    // model.addAttribute("error", "Error loading properties");
-    // return "owner/properties";
-    // }
-    // }
-
     @GetMapping("/earnings")
     public String viewEarnings(Model model) {
         try {
