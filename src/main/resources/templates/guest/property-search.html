@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Find Stays - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 70px;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .logo span {
+            color: #764ba2;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 30px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: #667eea;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-block;
+        }
+
+        .btn-logout {
+            background: transparent;
+            color: #ff4757;
+            border: 2px solid #ff4757;
+        }
+
+        .btn-logout:hover {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        /* Main Content */
+        .main-container {
+            max-width: 1200px;
+            margin: 100px auto 50px;
+            padding: 0 20px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #333;
+            font-weight: 700;
+        }
+
+        /* Search Filters */
+        .search-filters {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+        }
+
+        .filter-group input,
+        .filter-group select {
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .filter-group input:focus,
+        .filter-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            align-self: end;
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        /* Results Layout */
+        .results-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 30px;
+        }
+
+        /* Properties List */
+        .properties-list {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .results-count {
+            margin-bottom: 20px;
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .property-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+        }
+
+        .property-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .property-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .property-info {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .property-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 10px;
+        }
+
+        .property-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .property-price {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .property-location {
+            color: #666;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+
+        .property-location i {
+            color: #667eea;
+        }
+
+        .property-features {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .property-features span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .view-details {
+            display: inline-block;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            align-self: start;
+        }
+
+        .view-details:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        /* Map Container */
+        .map-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 120px;
+            height: 600px;
+        }
+
+        #search-map {
+            height: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .no-results i {
+            font-size: 4rem;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+
+        .no-results h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .results-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .map-container {
+                position: static;
+                height: 400px;
+            }
+
+            .property-card {
+                grid-template-columns: 1fr;
+            }
+
+            .property-image {
+                height: 200px;
+            }
+
+            .filters-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+            
+            <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}" class="active">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}">My Bookings</a></li>
+                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+
+            <div class="user-menu">
+                <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
+                <a th:href="@{/logout}" class="btn btn-logout">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">Find Your Perfect Stay</h1>
+        </div>
+
+        <!-- Search Filters -->
+        <div class="search-filters">
+            <form th:action="@{/guest/search}" method="post" class="filters-grid">
+                <div class="filter-group">
+                    <label for="location">Location</label>
+                    <input type="text" id="location" name="location" 
+                           th:value="${searchLocation}" 
+                           placeholder="City, Province, or Address (e.g. Manila, Quezon City)">
+                </div>
+                
+                <div class="filter-group">
+                    <label for="minPrice">Min Price</label>
+                    <input type="number" id="minPrice" name="minPrice" 
+                           th:value="${minPrice}"
+                           placeholder="₱0" min="0">
+                </div>
+                
+                <div class="filter-group">
+                    <label for="maxPrice">Max Price</label>
+                    <input type="number" id="maxPrice" name="maxPrice" 
+                           th:value="${maxPrice}"
+                           placeholder="₱10000" min="0">
+                </div>
+                
+                <div class="filter-group">
+                    <label for="propertyType">Property Type</label>
+                    <select id="propertyType" name="propertyType">
+                        <option value="">Any Type</option>
+                        <option value="APARTMENT" th:selected="${propertyType == 'APARTMENT'}">Apartment</option>
+                        <option value="HOUSE" th:selected="${propertyType == 'HOUSE'}">House</option>
+                        <option value="VILLA" th:selected="${propertyType == 'VILLA'}">Villa</option>
+                        <option value="CONDO" th:selected="${propertyType == 'CONDO'}">Condominium</option>
+                        <option value="HOTEL" th:selected="${propertyType == 'HOTEL'}">Hotel</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="search-btn">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </form>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-layout">
+            <!-- Properties List -->
+            <div class="properties-list">
+                <div class="results-count" th:if="${properties != null}">
+                    <span th:text="${#lists.size(properties)} + ' properties found'">0 properties found</span>
+                    <span th:if="${searchLocation}" th:text="' in ' + ${searchLocation}"></span>
+                </div>
+
+                <div th:each="property : ${properties}" class="property-card" 
+                            th:attr="data-property-id=${property.id},
+                                     data-latitude=${property.latitude},
+                                     data-longitude=${property.longitude},
+                                     data-bedrooms=${property.bedrooms},
+                                     data-bathrooms=${property.bathrooms},
+                                     data-address=${property.address}">
+                    
+                    <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                         th:src="@{${property.mainImageUrl.startsWith('/') ? property.mainImageUrl : '/properties/' + property.mainImageUrl}}" 
+                         th:alt="${property.title}" 
+                         class="property-image"
+                         onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                    <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                         src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                         th:alt="${property.title}" 
+                         class="property-image">
+                    <div class="property-info">
+                        <div>
+                            <div class="property-header">
+                                <h3 class="property-title" th:text="${property.title}">Property Title</h3>
+                                <div class="property-price" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                            </div>
+                            <div class="property-location">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span th:if="${property.province != null}" 
+                                      th:text="${property.city} + ', ' + ${property.province}">Location</span>
+                                <span th:unless="${property.province != null}" 
+                                      th:text="${property.city}">Location</span>
+                            </div>
+                            <div class="property-features">
+                                <span th:if="${property.bedrooms != null}">
+                                    <i class="fas fa-bed"></i>
+                                    <span th:text="${property.bedrooms}">2</span> beds
+                                </span>
+                                <span th:if="${property.bathrooms != null}">
+                                    <i class="fas fa-bath"></i>
+                                    <span th:text="${property.bathrooms}">2</span> baths
+                                </span>
+                                <span th:if="${property.maxGuests != null}">
+                                    <i class="fas fa-users"></i>
+                                    <span th:text="${property.maxGuests}">4</span> guests
+                                </span>
+                            </div>
+                        </div>
+                        <a th:href="@{/guest/property/{id}(id=${property.id})}" class="view-details">View Details</a>
+                    </div>
+                </div>
+
+                <!-- No Results Message -->
+                <div th:if="${properties != null and #lists.isEmpty(properties)}" class="no-results">
+                    <i class="fas fa-search"></i>
+                    <h3>No Properties Found</h3>
+                    <p>Try adjusting your search filters to find more properties.</p>
+                </div>
+
+                <!-- Featured Properties (when no search) -->
+                <div th:if="${properties == null and featuredProperties != null and not #lists.isEmpty(featuredProperties)}">
+                    <h2 style="margin-bottom: 20px; color: #333;">Featured Properties</h2>
+                    <div th:each="property : ${featuredProperties}" class="property-card"
+                         th:attr="data-property-id=${property.id},
+                                  data-latitude=${property.latitude},
+                                  data-longitude=${property.longitude},
+                                  data-bedrooms=${property.bedrooms},
+                                  data-bathrooms=${property.bathrooms},
+                                  data-address=${property.address}">
+                        <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                             th:src="@{${property.mainImageUrl.startsWith('/') ? property.mainImageUrl : '/properties/' + property.mainImageUrl}}" 
+                             th:alt="${property.title}" 
+                             class="property-image"
+                             onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                        <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                             src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                             th:alt="${property.title}" 
+                             class="property-image">
+                        <div class="property-info">
+                            <div>
+                                <div class="property-header">
+                                    <h3 class="property-title" th:text="${property.title}">Property Title</h3>
+                                    <div class="property-price" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                                </div>
+                                <div class="property-location">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    <span th:text="${property.city}">Location</span>
+                                </div>
+                            </div>
+                            <a th:href="@{/guest/property/{id}(id=${property.id})}" class="view-details">View Details</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="map-container">
+                <div id="search-map"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize map
+            const map = L.map('search-map').setView([14.5995, 120.9842], 10);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            const searchLocation = "[[${searchLocation}]]" || '';
+            
+            // Get property data from cards
+            const propertyElements = document.querySelectorAll('.property-card');
+            const propertyData = [];
+            
+            propertyElements.forEach(card => {
+                const propertyId = card.getAttribute('data-property-id');
+                if (propertyId) {
+                    const propertyAddress = card.getAttribute('data-address') || card.querySelector('.property-location span').textContent;
+                    
+                    propertyData.push({
+                        id: propertyId,
+                        title: card.querySelector('.property-title').textContent,
+                        city: card.querySelector('.property-location span').textContent,
+                        address: propertyAddress,
+                        price: parseFloat(card.querySelector('.property-price').textContent.replace(/[^\d.]/g, '')),
+                        latitude: card.getAttribute('data-latitude') ? parseFloat(card.getAttribute('data-latitude')) : null,
+                        longitude: card.getAttribute('data-longitude') ? parseFloat(card.getAttribute('data-longitude')) : null,
+                        image: card.querySelector('.property-image').src,
+                        bedrooms: card.getAttribute('data-bedrooms') ? parseInt(card.getAttribute('data-bedrooms')) : null,
+                        bathrooms: card.getAttribute('data-bathrooms') ? parseInt(card.getAttribute('data-bathrooms')) : null
+                    });
+                }
+            });
+
+            const markers = [];
+            let bounds = [];
+
+            function clearMarkers() {
+                markers.forEach(marker => map.removeLayer(marker));
+                markers.length = 0;
+                bounds.length = 0;
+            }
+
+            function addMarkersToMap(propertiesToShow) {
+                clearMarkers();
+                
+                propertiesToShow.forEach(property => {
+                    if (property.latitude && property.longitude) {
+                        const lat = property.latitude;
+                        const lng = property.longitude;
+                        
+                        const marker = L.marker([lat, lng])
+                            .addTo(map)
+                            .bindPopup(`
+                                <div style="min-width: 200px;">
+                                    <img src="${property.image}" alt="${property.title}" 
+                                         style="width: 100%; height: 120px; object-fit: cover; border-radius: 8px; margin-bottom: 8px;">
+                                    <h4 style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600;">${property.title}</h4>
+                                    <p style="margin: 0 0 5px 0; color: #666; font-size: 12px;">${property.city}</p>
+                                    <p style="margin: 0 0 5px 0; color: #888; font-size: 11px;">${property.address}</p>
+                                    <p style="margin: 0 0 8px 0; font-size: 16px; font-weight: 700; color: #667eea;">
+                                        ₱${property.price.toLocaleString()}/night
+                                    </p>
+                                    <a href="/guest/property/${property.id}" 
+                                       style="display: block; text-align: center; background: #667eea; color: white; 
+                                              padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 12px; 
+                                              font-weight: 600;">View Details</a>
+                                </div>
+                            `);
+                        
+                        markers.push(marker);
+                        bounds.push([lat, lng]);
+                        
+                        marker.on('click', function() {
+                            const propertyCard = document.querySelector(`[data-property-id="${property.id}"]`);
+                            if (propertyCard) {
+                                propertyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                propertyCard.style.boxShadow = '0 0 0 3px #667eea';
+                                setTimeout(() => propertyCard.style.boxShadow = '', 2000);
+                            }
+                        });
+                    }
+                });
+
+                if (bounds.length > 0) {
+                    map.fitBounds(bounds, { padding: [20, 20] });
+                } else {
+                    map.setView([14.5995, 120.9842], 10);
+                }
+            }
+
+            addMarkersToMap(propertyData);
+
+            function searchOnMap() {
+                const location = document.getElementById('location').value;
+                if (location) {
+                    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(location + ', Philippines')}&limit=1`)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data && data.length > 0) {
+                                const lat = parseFloat(data[0].lat);
+                                const lon = parseFloat(data[0].lon);
+                                
+                                if (window.searchMarker) {
+                                    map.removeLayer(window.searchMarker);
+                                }
+                                
+                                window.searchMarker = L.marker([lat, lon], {
+                                    icon: L.icon({
+                                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                                        iconSize: [25, 41],
+                                        iconAnchor: [12, 41],
+                                        popupAnchor: [1, -34],
+                                        shadowSize: [41, 41]
+                                    })
+                                })
+                                    .addTo(map)
+                                    .bindPopup(`<b>Search Location:</b><br>${location}`)
+                                    .openPopup();
+                                
+                                addMarkersToMap(propertyData);
+                                map.setView([lat, lon], 12);
+                            } else {
+                                alert('Location not found. Please try a different search term.');
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Geocoding error:', error);
+                            alert('Error searching location. Please try again.');
+                        });
+                }
+            }
+
+            if (searchLocation && searchLocation.trim() !== '') {
+                document.getElementById('location').value = searchLocation;
+                setTimeout(() => searchOnMap(), 500);
+            }
+
+            const searchButton = document.createElement('button');
+            searchButton.innerHTML = '<i class="fas fa-search"></i> Search on Map';
+            searchButton.style.cssText = `
+                position: absolute; top: 10px; left: 10px; z-index: 1000; background: white;
+                border: none; padding: 10px 15px; border-radius: 5px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer;
+                font-size: 14px; font-weight: 600;
+            `;
+            searchButton.onclick = searchOnMap;
+            document.querySelector('.map-container').appendChild(searchButton);
+
+            const resetButton = document.createElement('button');
+            resetButton.innerHTML = '<i class="fas fa-sync-alt"></i> Reset Map';
+            resetButton.style.cssText = `
+                position: absolute; top: 10px; left: 160px; z-index: 1000; background: white;
+                border: none; padding: 10px 15px; border-radius: 5px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer;
+                font-size: 14px; font-weight: 600;
+            `;
+            resetButton.onclick = function() {
+                if (window.searchMarker) {
+                    map.removeLayer(window.searchMarker);
+                    window.searchMarker = null;
+                }
+                addMarkersToMap(propertyData);
+                document.getElementById('location').value = '';
+            };
+            document.querySelector('.map-container').appendChild(resetButton);
+
+            window.addEventListener('scroll', function() {
+                const header = document.querySelector('.header');
+                if (window.scrollY > 100) {
+                    header.style.background = 'rgba(255, 255, 255, 0.95)';
+                    header.style.backdropFilter = 'blur(10px)';
+                } else {
+                    header.style.background = 'white';
+                    header.style.backdropFilter = 'none';
+                }
+            });
+
+            const minPriceInput = document.getElementById('minPrice');
+            const maxPriceInput = document.getElementById('maxPrice');
+
+            function validatePriceRange() {
+                const minPrice = parseInt(minPriceInput.value) || 0;
+                const maxPrice = parseInt(maxPriceInput.value) || 0;
+                if (maxPrice > 0 && minPrice > maxPrice) {
+                    minPriceInput.style.borderColor = '#ff4757';
+                    maxPriceInput.style.borderColor = '#ff4757';
+                } else {
+                    minPriceInput.style.borderColor = '#e9ecef';
+                    maxPriceInput.style.borderColor = '#e9ecef';
+                }
+            }
+
+            minPriceInput.addEventListener('input', validatePriceRange);
+            maxPriceInput.addEventListener('input', validatePriceRange);
+
+            function clearFilters() {
+                document.getElementById('location').value = '';
+                document.getElementById('minPrice').value = '';
+                document.getElementById('maxPrice').value = '';
+                document.getElementById('propertyType').value = '';
+                addMarkersToMap(propertyData);
+            }
+
+            const clearButton = document.createElement('button');
+            clearButton.type = 'button';
+            clearButton.innerHTML = '<i class="fas fa-times"></i> Clear Filters';
+            clearButton.style.cssText = `
+                background: #6c757d; color: white; border: none;
+                padding: 10px 15px; border-radius: 8px; font-size: 0.9rem;
+                cursor: pointer; margin-top: 10px;
+            `;
+            clearButton.onclick = clearFilters;
+            document.querySelector('.filters-grid').appendChild(clearButton);
+
+            document.getElementById('location').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    document.querySelector('form').submit();
+                }
+            });
+        });
+
+        function initMapControls() {
+            const mapContainer = document.querySelector('.map-container');
+            const toggleMapBtn = document.createElement('button');
+            toggleMapBtn.innerHTML = '<i class="fas fa-map"></i>';
+            toggleMapBtn.style.cssText = `
+                display: none; position: fixed; bottom: 20px; right: 20px;
+                z-index: 1000; background: #667eea; color: white; border: none;
+                width: 50px; height: 50px; border-radius: 50%; font-size: 20px;
+                cursor: pointer; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            `;
+
+            toggleMapBtn.onclick = function() {
+                mapContainer.style.display = mapContainer.style.display === 'none' ? 'block' : 'none';
+            };
+
+            document.body.appendChild(toggleMapBtn);
+
+            function checkScreenSize() {
+                if (window.innerWidth <= 768) {
+                    toggleMapBtn.style.display = 'block';
+                    mapContainer.style.display = 'none';
+                } else {
+                    toggleMapBtn.style.display = 'none';
+                    mapContainer.style.display = 'block';
+                }
+            }
+
+            window.addEventListener('resize', checkScreenSize);
+            checkScreenSize();
+        }
+
+        document.addEventListener('DOMContentLoaded', initMapControls);
+    </script>
+</body>
+</html>

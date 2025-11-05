@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 70px;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .logo span {
+            color: #764ba2;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 30px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: #667eea;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-logout {
+            background: transparent;
+            color: #ff4757;
+            border: 2px solid #ff4757;
+        }
+
+        .btn-logout:hover {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e84151;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #2ed573;
+            color: white;
+        }
+
+        /* Main Content */
+        .main-container {
+            max-width: 1200px;
+            margin: 100px auto 50px;
+            padding: 0 20px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #333;
+            font-weight: 700;
+        }
+
+        /* Alerts */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
+
+        /* Bookings Grid */
+        .bookings-grid {
+            display: grid;
+            gap: 25px;
+        }
+
+        .booking-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: grid;
+            grid-template-columns: 120px 1fr auto;
+            gap: 20px;
+            align-items: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .booking-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .property-image {
+            width: 120px;
+            height: 100px;
+            border-radius: 10px;
+            object-fit: cover;
+        }
+
+        .booking-info {
+            flex: 1;
+        }
+
+        .booking-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .property-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .booking-dates {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        .booking-guests {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        .booking-price {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .booking-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-confirmed {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .booking-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 120px;
+        }
+
+        .no-bookings {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .no-bookings i {
+            font-size: 4rem;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+
+        .no-bookings h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        /* Filter Tabs */
+        .filter-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .filter-tab {
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .filter-tab.active,
+        .filter-tab:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .booking-card {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+
+            .property-image {
+                width: 100%;
+                height: 200px;
+            }
+
+            .booking-actions {
+                flex-direction: row;
+                justify-content: center;
+            }
+
+            .page-header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .booking-header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+            
+            <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}" class="active">My Bookings</a></li>
+                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+
+            <div class="user-menu">
+                <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
+                <a th:href="@{/logout}" class="btn btn-logout">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">My Bookings</h1>
+            <a th:href="@{/guest/search}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Book New Stay
+            </a>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i> 
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i> 
+            <span th:text="${error}"></span>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+            <div class="filter-tab active" onclick="filterBookings('all')">All Bookings</div>
+            <div class="filter-tab" onclick="filterBookings('pending')">Pending</div>
+            <div class="filter-tab" onclick="filterBookings('confirmed')">Confirmed</div>
+            <div class="filter-tab" onclick="filterBookings('cancelled')">Cancelled</div>
+            <div class="filter-tab" onclick="filterBookings('completed')">Completed</div>
+        </div>
+
+        <!-- Bookings List -->
+        <div class="bookings-grid">
+            <div th:each="booking : ${bookings}" class="booking-card" th:attr="data-status=${booking.status.toString().toLowerCase()}">
+                <!-- Property Image -->
+                <img th:if="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}" 
+                     th:src="@{${booking.property.mainImageUrl.startsWith('/') ? booking.property.mainImageUrl : '/properties/' + booking.property.mainImageUrl}}" 
+                     th:alt="${booking.property.title}" 
+                     class="property-image">
+                <img th:unless="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}"
+                     src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                     th:alt="${booking.property.title}" 
+                     class="property-image">
+
+                <!-- Booking Info -->
+                <div class="booking-info">
+                    <div class="booking-header">
+                        <div>
+                            <h3 class="property-title" th:text="${booking.property.title}">Property Title</h3>
+                            <div class="booking-dates">
+                                <i class="fas fa-calendar-alt"></i>
+                                <span th:text="${#temporals.format(booking.checkInDate, 'MMM dd, yyyy')} + ' - ' + ${#temporals.format(booking.checkOutDate, 'MMM dd, yyyy')}">
+                                    Check-in - Check-out
+                                </span>
+                            </div>
+                            
+                            <div class="booking-guests">
+                                <i class="fas fa-users"></i>
+                                <span th:text="${booking.numberOfGuests} + ' guest(s)'">0 guest(s)</span>
+                            </div>
+                        </div>
+                        <div class="booking-price" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                    </div>
+                    
+                    <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
+                        <span th:text="${booking.status}">Status</span>
+                    </div>
+                </div>
+
+                <!-- Booking Actions -->
+                <div class="booking-actions">
+                    <a th:href="@{/guest/bookings/{id}(id=${booking.id})}" 
+                       class="btn btn-primary">
+                        <i class="fas fa-eye"></i> Details
+                    </a>
+                    
+                    <th:block th:if="${booking.status.toString() == 'PENDING' or booking.status.toString() == 'CONFIRMED'}">
+                        <th:block th:if="${booking.checkInDate.isAfter(today)}">
+                            <form th:action="@{/guest/bookings/{id}/cancel(id=${booking.id})}" 
+                                  method="post" 
+                                  th:onsubmit="return confirm('Are you sure you want to cancel this booking?')">
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="fas fa-times"></i> Cancel
+                                </button>
+                            </form>
+                        </th:block>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+
+        <!-- No Bookings Message -->
+        <div th:if="${#lists.isEmpty(bookings)}" class="no-bookings">
+            <i class="fas fa-calendar-times"></i>
+            <h3>No Bookings Yet</h3>
+            <p>You haven't made any bookings. Start exploring properties and book your perfect stay!</p>
+            <a th:href="@{/guest/search}" class="btn btn-primary" style="margin-top: 20px;">
+                <i class="fas fa-search"></i> Find Properties
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Add header background on scroll
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('.header');
+            if (window.scrollY > 100) {
+                header.style.background = 'rgba(255, 255, 255, 0.95)';
+                header.style.backdropFilter = 'blur(10px)';
+            } else {
+                header.style.background = 'white';
+                header.style.backdropFilter = 'none';
+            }
+        });
+
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+        });
+
+        // Filter bookings by status
+        function filterBookings(status) {
+            const bookingCards = document.querySelectorAll('.booking-card');
+            const tabs = document.querySelectorAll('.filter-tab');
+            
+            // Update active tab
+            tabs.forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Filter bookings
+            bookingCards.forEach(card => {
+                if (status === 'all' || card.getAttribute('data-status') === status) {
+                    card.style.display = 'grid';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Format dates on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // You can add any additional date formatting here if needed
+            console.log('Bookings page loaded successfully');
+        });
+    </script>
+</body>
+</html>

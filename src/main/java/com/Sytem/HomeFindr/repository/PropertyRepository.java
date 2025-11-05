@@ -43,4 +43,12 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
 
         // Count available properties by owner
         Long countByOwnerIdAndIsAvailableTrue(Long ownerId);
+
+        // ✅ NEW: Find properties with images
+        @Query("SELECT p FROM Property p WHERE p.imageUrls IS NOT NULL AND p.imageUrls != ''")
+        List<Property> findPropertiesWithImages();
+
+        // ✅ NEW: Find properties by multiple criteria with images
+        @Query("SELECT p FROM Property p WHERE p.city = :city AND p.isAvailable = true AND p.imageUrls IS NOT NULL")
+        List<Property> findByCityAndAvailableAndHasImages(@Param("city") String city);
 }

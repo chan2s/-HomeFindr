@@ -9,6 +9,7 @@ import java.util.List;
 @Entity
 @Table(name = "properties")
 public class Property {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -229,7 +230,7 @@ public class Property {
     }
 
     public void setAvailable(Boolean available) {
-        isAvailable = available;
+        this.isAvailable = available;
     }
 
     public Boolean isAvailable() {
@@ -300,22 +301,94 @@ public class Property {
         this.images = images;
     }
 
-    // Helper methods
+    // ✅ ENHANCED: Better helper methods for multiple images
     public List<String> getImageUrlsAsList() {
-        if (imageUrls == null || imageUrls.isEmpty()) {
-            return new ArrayList<>();
+        List<String> urls = new ArrayList<>();
+        if (imageUrls != null && !imageUrls.trim().isEmpty()) {
+            String[] urlArray = imageUrls.split(",");
+            for (String url : urlArray) {
+                String trimmedUrl = url.trim();
+                if (!trimmedUrl.isEmpty()) {
+                    urls.add(trimmedUrl);
+                }
+            }
         }
-        return List.of(imageUrls.split(","));
+        return urls;
     }
 
+    // ✅ ENHANCED: Set image URLs from list with automatic main image handling
     public void setImageUrlsFromList(List<String> urls) {
         if (urls != null && !urls.isEmpty()) {
             this.imageUrls = String.join(",", urls);
+            // Automatically set first image as main image if not already set
+            if (this.mainImageUrl == null || this.mainImageUrl.isEmpty()) {
+                this.mainImageUrl = urls.get(0);
+            }
         } else {
             this.imageUrls = null;
+            this.mainImageUrl = null;
         }
     }
 
+    // ✅ NEW: Add single image URL to existing images
+    public void addImageUrl(String imageUrl) {
+        List<String> currentUrls = getImageUrlsAsList();
+        if (!currentUrls.contains(imageUrl)) {
+            currentUrls.add(imageUrl);
+            setImageUrlsFromList(currentUrls);
+        }
+    }
+
+    // ✅ NEW: Remove image URL from existing images
+    public void removeImageUrl(String imageUrl) {
+        List<String> currentUrls = getImageUrlsAsList();
+        currentUrls.remove(imageUrl);
+        setImageUrlsFromList(currentUrls);
+
+        // If removed image was the main image, set a new main image
+        if (imageUrl.equals(mainImageUrl) && !currentUrls.isEmpty()) {
+            this.mainImageUrl = currentUrls.get(0);
+        }
+    }
+
+    // ✅ NEW: Get all image URLs with proper formatting for web display
+    public List<String> getFormattedImageUrls() {
+        List<String> formattedUrls = new ArrayList<>();
+        List<String> rawUrls = getImageUrlsAsList();
+
+        for (String url : rawUrls) {
+            if (url.startsWith("http") || url.startsWith("/")) {
+                formattedUrls.add(url);
+            } else {
+                // Prepend /properties/ for web display
+                formattedUrls.add("/properties/" + url);
+            }
+        }
+        return formattedUrls;
+    }
+
+    // ✅ NEW: Get formatted main image URL
+    public String getFormattedMainImageUrl() {
+        if (mainImageUrl == null || mainImageUrl.isEmpty()) {
+            return null;
+        }
+        if (mainImageUrl.startsWith("http") || mainImageUrl.startsWith("/")) {
+            return mainImageUrl;
+        }
+        return "/properties/" + mainImageUrl;
+    }
+
+    // ✅ NEW: Check if property has multiple images
+    public boolean hasMultipleImages() {
+        return getImageUrlsAsList().size() > 1;
+    }
+
+    // ✅ NEW: Get total number of images
+    public int getTotalImages() {
+        return getImageUrlsAsList().size();
+    }
+
+    // ✅ NEW: Update timestamp before persisting
     @PreUpdate
     public void preUpdate() {
         this.updatedAt = LocalDateTime.now();
@@ -330,6 +403,7 @@ public class Property {
                 ", pricePerNight=" + pricePerNight +
                 ", type=" + propertyType +
                 ", available=" + isAvailable +
+                ", totalImages=" + getTotalImages() +
                 '}';
     }
 }

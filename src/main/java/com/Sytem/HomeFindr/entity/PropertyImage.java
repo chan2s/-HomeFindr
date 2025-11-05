@@ -79,6 +79,22 @@ public class PropertyImage {
         this.property = property;
     }
 
+    // ✅ NEW: Get formatted image URL for web display
+    public String getFormattedImageUrl() {
+        if (imageUrl == null || imageUrl.isEmpty()) {
+            return null;
+        }
+        if (imageUrl.startsWith("http") || imageUrl.startsWith("/")) {
+            return imageUrl;
+        }
+        return "/properties/" + imageUrl;
+    }
+
+    // ✅ NEW: Check if image URL is valid
+    public boolean hasValidImage() {
+        return imageUrl != null && !imageUrl.trim().isEmpty();
+    }
+
     @Override
     public String toString() {
         return "PropertyImage{" +
@@ -86,6 +102,7 @@ public class PropertyImage {
                 ", imageUrl='" + imageUrl + '\'' +
                 ", fileName='" + fileName + '\'' +
                 ", description='" + description + '\'' +
+                ", propertyId=" + (property != null ? property.getId() : "null") +
                 '}';
     }
 }

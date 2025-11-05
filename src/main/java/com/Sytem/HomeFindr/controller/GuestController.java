@@ -2,8 +2,10 @@ package com.Sytem.HomeFindr.controller;
 
 import com.Sytem.HomeFindr.entity.Property;
 import com.Sytem.HomeFindr.entity.User;
+import com.Sytem.HomeFindr.entity.Booking;
 import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
+import com.Sytem.HomeFindr.service.BookingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,11 +15,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +36,9 @@ public class GuestController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private BookingService bookingService;
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -361,7 +368,9 @@ public class GuestController {
         }
     }
 
-    // Booking History - FIXED VERSION
+    // BOOKING FUNCTIONALITY
+
+    // View all bookings for the current user
     @GetMapping("/bookings")
     public String viewBookings(@AuthenticationPrincipal UserDetails userDetails, Model model) {
         try {
@@ -376,13 +385,164 @@ public class GuestController {
                 return "redirect:/login?error=user_not_found";
             }
 
+            // Get user's bookings from booking service
+            List<Booking> bookings = bookingService.getUserBookings(user.getId());
+            logger.info("Found {} bookings for user {}", bookings.size(), user.getEmail());
+
             model.addAttribute("user", user);
-            // TODO: Implement booking functionality
+            model.addAttribute("bookings", bookings);
+            model.addAttribute("today", LocalDate.now());
+
             return "guest/bookings";
         } catch (Exception e) {
             logger.error("ERROR in viewBookings: ", e);
             model.addAttribute("error", "Unable to load bookings. Please try again.");
             return "error";
+        }
+    }
+
+    // View booking details
+    @GetMapping("/bookings/{bookingId}")
+    public String viewBookingDetails(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long bookingId,
+            Model model) {
+        try {
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
+            if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                return "redirect:/guest/bookings?error=Booking not found";
+            }
+
+            model.addAttribute("user", user);
+            model.addAttribute("booking", bookingOpt.get());
+            model.addAttribute("today", LocalDate.now());
+
+            return "guest/booking-details";
+        } catch (Exception e) {
+            logger.error("ERROR in viewBookingDetails: ", e);
+            return "redirect:/guest/bookings?error=Unable to load booking details";
+        }
+    }
+
+    // Show booking creation form
+    @GetMapping("/bookings/create/{propertyId}")
+    public String showBookingForm(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long propertyId,
+            @RequestParam(required = false) String checkIn,
+            @RequestParam(required = false) String checkOut,
+            @RequestParam(required = false) Integer guests,
+            Model model) {
+        try {
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            Property property = propertyService.getPropertyById(propertyId);
+            if (property == null) {
+                return "redirect:/guest/search?error=Property not found";
+            }
+
+            model.addAttribute("user", user);
+            model.addAttribute("property", property);
+            model.addAttribute("propertyId", propertyId);
+
+            // Set default values
+            if (checkIn != null)
+                model.addAttribute("checkIn", checkIn);
+            if (checkOut != null)
+                model.addAttribute("checkOut", checkOut);
+            if (guests != null)
+                model.addAttribute("guests", guests);
+
+            return "guest/create-booking";
+        } catch (Exception e) {
+            logger.error("ERROR in showBookingForm: ", e);
+            return "redirect:/guest/search?error=Unable to load booking form";
+        }
+    }
+
+    // Create a new booking
+    @PostMapping("/bookings/create")
+    public String createBooking(@AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam Long propertyId,
+            @RequestParam String checkInDate,
+            @RequestParam String checkOutDate,
+            @RequestParam Integer numberOfGuests,
+            RedirectAttributes redirectAttributes) {
+        try {
+            logger.info("Creating booking for property: {}, dates: {} to {}, guests: {}",
+                    propertyId, checkInDate, checkOutDate, numberOfGuests);
+
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            LocalDate checkIn = LocalDate.parse(checkInDate);
+            LocalDate checkOut = LocalDate.parse(checkOutDate);
+
+            Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut, numberOfGuests);
+
+            logger.info("Booking created successfully with ID: {}", booking.getId());
+            redirectAttributes.addFlashAttribute("success",
+                    "Booking created successfully! Your booking ID is: " + booking.getId());
+
+            return "redirect:/guest/bookings";
+        } catch (Exception e) {
+            logger.error("ERROR in createBooking: ", e);
+            redirectAttributes.addFlashAttribute("error",
+                    "Failed to create booking: " + e.getMessage());
+            return "redirect:/guest/property/" + propertyId;
+        }
+    }
+
+    // Cancel a booking
+    @PostMapping("/bookings/{bookingId}/cancel")
+    public String cancelBooking(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long bookingId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            // Verify the booking belongs to the user
+            Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
+            if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                redirectAttributes.addFlashAttribute("error", "Booking not found or access denied");
+                return "redirect:/guest/bookings";
+            }
+
+            Booking cancelledBooking = bookingService.cancelBooking(bookingId);
+            redirectAttributes.addFlashAttribute("success", "Booking cancelled successfully");
+
+            return "redirect:/guest/bookings";
+        } catch (Exception e) {
+            logger.error("ERROR in cancelBooking: ", e);
+            redirectAttributes.addFlashAttribute("error", "Failed to cancel booking: " + e.getMessage());
+            return "redirect:/guest/bookings";
         }
     }
 

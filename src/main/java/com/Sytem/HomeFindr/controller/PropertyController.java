@@ -10,6 +10,10 @@ import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -72,11 +76,8 @@ public class PropertyController {
                         // Fix image URLs
                         for (Property property : properties) {
                             if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
-                                if (!property.getMainImageUrl().startsWith("/properties/")) {
-                                    String cleanFilename = property.getMainImageUrl().startsWith("/")
-                                            ? property.getMainImageUrl().substring(1)
-                                            : property.getMainImageUrl();
-                                    property.setMainImageUrl("/properties/" + cleanFilename);
+                                if (!property.getMainImageUrl().startsWith("/owner/properties/image/")) {
+                                    property.setMainImageUrl("/owner/properties/image/" + property.getMainImageUrl());
                                 }
                             }
                         }
@@ -142,13 +143,46 @@ public class PropertyController {
                 propertyData.put("latitude", property.getLatitude());
                 propertyData.put("longitude", property.getLongitude());
 
-                // Fix image URL
+                // ✅ FIXED: Extract just the filename, then serve through controller
                 String mainImageUrl = property.getMainImageUrl();
-                if (mainImageUrl != null && !mainImageUrl.isEmpty() && !mainImageUrl.startsWith("/properties/")) {
-                    String cleanFilename = mainImageUrl.startsWith("/") ? mainImageUrl.substring(1) : mainImageUrl;
-                    mainImageUrl = "/properties/" + cleanFilename;
+                if (mainImageUrl != null && !mainImageUrl.isEmpty()) {
+                    // Extract just the filename (remove any path prefixes)
+                    String filename = mainImageUrl;
+                    if (filename.contains("/")) {
+                        filename = filename.substring(filename.lastIndexOf("/") + 1);
+                    }
+                    if (filename.contains("\\")) {
+                        filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                    }
+                    propertyData.put("mainImageUrl", "/owner/properties/image/" + filename);
+                    logger.info("Main image URL: {} -> /owner/properties/image/{}", mainImageUrl, filename);
+                } else {
+                    propertyData.put("mainImageUrl", null);
                 }
-                propertyData.put("mainImageUrl", mainImageUrl);
+
+                // ✅ FIXED: Handle multiple images - extract filenames only
+                List<String> allImageUrls = new ArrayList<>();
+                if (property.getImageUrls() != null && !property.getImageUrls().trim().isEmpty()) {
+                    String[] urls = property.getImageUrls().split(",");
+                    for (String url : urls) {
+                        String trimmedUrl = url.trim();
+                        if (!trimmedUrl.isEmpty()) {
+                            // Extract just the filename
+                            String filename = trimmedUrl;
+                            if (filename.contains("/")) {
+                                filename = filename.substring(filename.lastIndexOf("/") + 1);
+                            }
+                            if (filename.contains("\\")) {
+                                filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                            }
+                            allImageUrls.add("/owner/properties/image/" + filename);
+                            logger.info("Image URL: {} -> /owner/properties/image/{}", trimmedUrl, filename);
+                        }
+                    }
+                }
+
+                propertyData.put("imageUrls", String.join(",", allImageUrls));
+                propertyData.put("totalImages", allImageUrls.size());
 
                 propertiesData.add(propertyData);
             }
@@ -159,7 +193,7 @@ public class PropertyController {
             logger.info("API returned {} properties", propertiesData.size());
 
         } catch (Exception e) {
-            logger.error("Error in API: {}", e.getMessage());
+            logger.error("Error in API: {}", e.getMessage(), e);
             response.put("success", false);
             response.put("message", "Error loading properties: " + e.getMessage());
             response.put("properties", propertiesData);
@@ -168,7 +202,129 @@ public class PropertyController {
         return response;
     }
 
-    // FIXED: Add property form with proper error handling
+    // ✅ FIXED: Check multiple locations for images
+    @GetMapping("/image/{filename:.+}")
+    @ResponseBody
+    public ResponseEntity<Resource> serveImage(@PathVariable String filename) {
+        try {
+            // Remove any path prefixes if they exist
+            String cleanFilename = filename;
+            if (cleanFilename.contains("/")) {
+                cleanFilename = cleanFilename.substring(cleanFilename.lastIndexOf("/") + 1);
+            }
+            if (cleanFilename.contains("\\")) {
+                cleanFilename = cleanFilename.substring(cleanFilename.lastIndexOf("\\") + 1);
+            }
+
+            logger.info("🔍 Looking for image: {}", cleanFilename);
+
+            // ✅ NEW: Try multiple locations
+            Path[] possiblePaths = {
+                    Paths.get(uploadDir).resolve(cleanFilename), // Root: D:\HomeFindr\PropertyUploads\
+                    Paths.get(uploadDir).resolve("properties").resolve(cleanFilename), // properties subfolder
+                    Paths.get(uploadDir).resolve("licenses").resolve(cleanFilename) // licenses subfolder
+            };
+
+            for (Path filePath : possiblePaths) {
+                filePath = filePath.normalize();
+                logger.info("  Checking: {}", filePath.toAbsolutePath());
+
+                Resource resource = new UrlResource(filePath.toUri());
+
+                if (resource.exists() && resource.isReadable()) {
+                    String contentType = determineContentType(cleanFilename);
+                    logger.info("✅ Found and serving image from: {} (Content-Type: {})", filePath.toAbsolutePath(),
+                            contentType);
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.parseMediaType(contentType))
+                            .body(resource);
+                }
+            }
+
+            logger.warn("❌ Image not found in any location: {}", cleanFilename);
+            logger.warn("   Searched in:");
+            for (Path path : possiblePaths) {
+                logger.warn("     - {}", path.toAbsolutePath());
+            }
+            return ResponseEntity.notFound().build();
+
+        } catch (Exception e) {
+            logger.error("❌ Error serving image {}: {}", filename, e.getMessage());
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    private String determineContentType(String filename) {
+        String lowerFilename = filename.toLowerCase();
+        if (lowerFilename.endsWith(".png"))
+            return "image/png";
+        if (lowerFilename.endsWith(".jpg") || lowerFilename.endsWith(".jpeg"))
+            return "image/jpeg";
+        if (lowerFilename.endsWith(".gif"))
+            return "image/gif";
+        if (lowerFilename.endsWith(".webp"))
+            return "image/webp";
+        return "application/octet-stream";
+    }
+
+    // ✅ Enhanced debug endpoint
+    @GetMapping("/debug-images")
+    @ResponseBody
+    public Map<String, Object> debugImages() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Path uploadPath = Paths.get(uploadDir);
+
+            if (!Files.exists(uploadPath)) {
+                response.put("error", "Upload directory does not exist: " + uploadPath.toAbsolutePath());
+                return response;
+            }
+
+            // List files in root
+            List<String> files = Files.list(uploadPath)
+                    .map(p -> p.getFileName().toString())
+                    .collect(Collectors.toList());
+
+            response.put("uploadDirectory", uploadPath.toAbsolutePath().toString());
+            response.put("totalFiles", files.size());
+            response.put("files", files);
+
+            // Check file accessibility
+            List<Map<String, Object>> fileDetails = new ArrayList<>();
+            for (String file : files) {
+                Path filePath = uploadPath.resolve(file);
+                Map<String, Object> fileInfo = new HashMap<>();
+                fileInfo.put("filename", file);
+                fileInfo.put("exists", Files.exists(filePath));
+                fileInfo.put("readable", Files.isReadable(filePath));
+                fileInfo.put("isDirectory", Files.isDirectory(filePath));
+
+                if (Files.isDirectory(filePath)) {
+                    // List files in subdirectory
+                    try {
+                        List<String> subFiles = Files.list(filePath)
+                                .map(p -> p.getFileName().toString())
+                                .collect(Collectors.toList());
+                        fileInfo.put("subFiles", subFiles);
+                        fileInfo.put("subFileCount", subFiles.size());
+                    } catch (Exception e) {
+                        fileInfo.put("subFilesError", e.getMessage());
+                    }
+                } else {
+                    fileInfo.put("size", Files.size(filePath));
+                }
+
+                fileInfo.put("testUrl", "/owner/properties/image/" + file);
+                fileDetails.add(fileInfo);
+            }
+            response.put("fileDetails", fileDetails);
+
+        } catch (Exception e) {
+            response.put("error", e.getMessage());
+        }
+        return response;
+    }
+
     @GetMapping("/add")
     public String showAddPropertyForm() {
         logger.info("=== ADD PROPERTY FORM LOADED ===");
@@ -186,7 +342,7 @@ public class PropertyController {
             @RequestParam String propertyType,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
-            @RequestParam(required = false) String fullAddress,
+            @RequestParam(required = false) String province,
             @RequestParam(required = false) Integer bedrooms,
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
@@ -197,6 +353,35 @@ public class PropertyController {
         logger.info("=== ADD PROPERTY FORM SUBMISSION ===");
 
         try {
+            // File size validation
+            if (images != null && images.length > 0) {
+                long totalSize = 0;
+                for (MultipartFile image : images) {
+                    if (!image.isEmpty()) {
+                        totalSize += image.getSize();
+                        // Check individual file size (10MB limit)
+                        if (image.getSize() > 10 * 1024 * 1024) {
+                            redirectAttributes.addAttribute("error",
+                                    "File '" + image.getOriginalFilename()
+                                            + "' is too large. Maximum size is 10MB per file.");
+                            preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                            return "redirect:/owner/properties/add";
+                        }
+                    }
+                }
+                // Check total request size (20MB limit)
+                if (totalSize > 20 * 1024 * 1024) {
+                    redirectAttributes.addAttribute("error",
+                            "Total files size too large (" + (totalSize / (1024 * 1024))
+                                    + "MB). Maximum total size is 20MB.");
+                    preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                            pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                    return "redirect:/owner/properties/add";
+                }
+                logger.info("Total upload size: {}MB", totalSize / (1024 * 1024));
+            }
+
             if (principal == null) {
                 redirectAttributes.addAttribute("error", "Please log in to add properties");
                 return "redirect:/owner/properties/add";
@@ -220,8 +405,8 @@ public class PropertyController {
                 }
             } catch (NumberFormatException e) {
                 redirectAttributes.addAttribute("error", "Invalid price format. Please enter a valid number.");
-                preserveFormData(redirectAttributes, title, description, address, city, location,
-                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude, fullAddress);
+                preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
                 return "redirect:/owner/properties/add";
             }
 
@@ -231,6 +416,7 @@ public class PropertyController {
             property.setAddress(address);
             property.setCity(city);
             property.setLocation(location);
+            property.setProvince(province != null ? province : "");
             property.setPricePerNight(price);
             property.setPropertyType(PropertyType.valueOf(propertyType));
             property.setBedrooms(bedrooms != null ? bedrooms : 0);
@@ -239,25 +425,25 @@ public class PropertyController {
             property.setOwner(owner);
             property.setAvailable(true);
 
-            // Add coordinates if provided
             if (latitude != null && longitude != null) {
                 property.setLatitude(latitude);
                 property.setLongitude(longitude);
                 logger.info("📍 Property coordinates set: {}, {}", latitude, longitude);
-            } else {
-                logger.warn("⚠️ No coordinates provided for property");
             }
 
-            List<String> imageUrls = new ArrayList<>();
+            // ✅ Handle multiple images - save to properties subfolder
+            List<String> imageFilenames = new ArrayList<>();
             if (images != null && images.length > 0) {
                 logger.info("Processing {} images", images.length);
 
-                Path uploadPath = Paths.get(uploadDir, "properties");
+                // ✅ Save to properties subfolder for organization
+                Path uploadPath = Paths.get(uploadDir).resolve("properties");
                 if (!Files.exists(uploadPath)) {
                     Files.createDirectories(uploadPath);
-                    logger.info("Created upload directory: {}", uploadPath.toAbsolutePath());
+                    logger.info("Created properties directory: {}", uploadPath.toAbsolutePath());
                 }
 
+                int processedImages = 0;
                 for (MultipartFile image : images) {
                     if (!image.isEmpty() && image.getSize() > 0) {
                         try {
@@ -271,8 +457,12 @@ public class PropertyController {
                             Path filePath = uploadPath.resolve(uniqueFilename);
                             Files.copy(image.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
-                            imageUrls.add(uniqueFilename);
-                            logger.info("✅ Saved image: {} -> {}", originalFilename, uniqueFilename);
+                            // ✅ Store ONLY the filename in database (controller will find it in properties
+                            // folder)
+                            imageFilenames.add(uniqueFilename);
+                            processedImages++;
+                            logger.info("✅ Saved image {}/{}: {} -> {}", processedImages, images.length,
+                                    originalFilename, filePath.toAbsolutePath());
 
                         } catch (Exception e) {
                             logger.error("❌ Failed to save image: {}", image.getOriginalFilename(), e);
@@ -280,10 +470,13 @@ public class PropertyController {
                     }
                 }
 
-                if (!imageUrls.isEmpty()) {
-                    property.setMainImageUrl(imageUrls.get(0));
-                    property.setImageUrls(String.join(",", imageUrls));
-                    logger.info("Set main image filename: {}", property.getMainImageUrl());
+                if (!imageFilenames.isEmpty()) {
+                    // ✅ Store ONLY filenames in database
+                    property.setMainImageUrl(imageFilenames.get(0));
+                    property.setImageUrls(String.join(",", imageFilenames));
+                    logger.info("✅ Set main image: {}", property.getMainImageUrl());
+                    logger.info("✅ Total images saved: {}", imageFilenames.size());
+                    logger.info("✅ Image URLs stored: {}", property.getImageUrls());
                 }
             }
 
@@ -295,32 +488,34 @@ public class PropertyController {
 
         } catch (IllegalArgumentException e) {
             redirectAttributes.addAttribute("error", "Invalid property type: " + propertyType);
-            preserveFormData(redirectAttributes, title, description, address, city, location,
-                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude, fullAddress);
+            preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
             return "redirect:/owner/properties/add";
 
         } catch (Exception e) {
             logger.error("❌ Error adding property:", e);
             redirectAttributes.addAttribute("error", "Failed to add property: " + e.getMessage());
-            preserveFormData(redirectAttributes, title, description, address, city, location,
-                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude, fullAddress);
+            preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
             return "redirect:/owner/properties/add";
         }
     }
 
-    // FIXED: Use addAttribute (not Flash) for form data to work with URL parameters
     private void preserveFormData(RedirectAttributes redirectAttributes,
             String title, String description, String address,
-            String city, String location, String pricePerNight,
+            String city, String location, String province, String pricePerNight,
             String propertyType, Integer bedrooms, Integer bathrooms,
-            Integer maxGuests, Double latitude, Double longitude, String fullAddress) {
+            Integer maxGuests, Double latitude, Double longitude) {
+
         redirectAttributes.addAttribute("title", title);
         redirectAttributes.addAttribute("description", description);
         redirectAttributes.addAttribute("address", address);
         redirectAttributes.addAttribute("city", city);
         redirectAttributes.addAttribute("location", location);
+        redirectAttributes.addAttribute("province", province);
         redirectAttributes.addAttribute("pricePerNight", pricePerNight);
         redirectAttributes.addAttribute("propertyType", propertyType);
+
         if (bedrooms != null)
             redirectAttributes.addAttribute("bedrooms", bedrooms);
         if (bathrooms != null)
@@ -331,11 +526,8 @@ public class PropertyController {
             redirectAttributes.addAttribute("latitude", latitude);
         if (longitude != null)
             redirectAttributes.addAttribute("longitude", longitude);
-        if (fullAddress != null)
-            redirectAttributes.addAttribute("fullAddress", fullAddress);
     }
 
-    // Remove debug endpoints temporarily to reduce complexity
     @GetMapping("/test")
     public String testPage() {
         return "redirect:/owner/properties";
