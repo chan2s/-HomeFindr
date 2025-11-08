@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,14 +34,17 @@ public class UserService {
     @Value("${file.upload-dir}")
     private String uploadDir;
 
+    // Save user with encoded password
+    public User saveUser(User user) {
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        return userRepository.save(user);
+    }
+
+    // Update user
     public User updateUser(User user) {
         return userRepository.save(user);
     }
 
-    // Add other missing methods you might need
-    // public User findByEmail(String email) {
-    // return userRepository.findByEmail(email).orElse(null);
-    // }
     @Transactional
     public User registerUser(User user, MultipartFile licenseImage) throws IOException {
         logger.info("=== Starting user registration ===");
@@ -72,7 +76,7 @@ public class UserService {
             Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
 
             // Create directory if it doesn't exist
-            if (!Files.exists(uploadPath)) {
+            if (!Files.exists(uploadPath)) { // ✅ FIXED: Changed 'uuploadPath' to 'uploadPath'
                 Files.createDirectories(uploadPath);
                 logger.info("Created upload directory: {}", uploadPath);
             }
@@ -124,6 +128,28 @@ public class UserService {
     }
 
     /**
+     * Find user by ID
+     */
+    public User findById(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + id));
+    }
+
+    /**
+     * Find all users
+     */
+    public List<User> findAllUsers() {
+        return userRepository.findAll();
+    }
+
+    /**
+     * Find users by role
+     */
+    public List<User> findByRole(Role role) {
+        return userRepository.findByRole(role);
+    }
+
+    /**
      * Enable user account (after verification)
      */
     @Transactional
@@ -150,7 +176,7 @@ public class UserService {
     /**
      * Get all pending owners
      */
-    public Iterable<User> getAllPendingOwners() {
+    public List<User> getAllPendingOwners() {
         logger.debug("Fetching all pending owners");
         return userRepository.findByRole(Role.PENDING_OWNER);
     }
@@ -209,13 +235,6 @@ public class UserService {
     }
 
     /**
-     * Get user by ID
-     */
-    public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
-    }
-
-    /**
      * Update user profile (without password change)
      */
     @Transactional
@@ -268,7 +287,124 @@ public class UserService {
         logger.info("Profile updated successfully for user: {}", updatedUser.getEmail());
 
         return updatedUser;
-
     }
 
+    /**
+     * Enable user by ID
+     */
+    public User enableUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setEnabled(true);
+        return userRepository.save(user);
+    }
+
+    /**
+     * Disable user by ID
+     */
+    public User disableUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setEnabled(false);
+        return userRepository.save(user);
+    }
+
+    /**
+     * Change user role
+     */
+    public User changeUserRole(Long userId, Role newRole) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setRole(newRole);
+        return userRepository.save(user);
+    }
+
+    /**
+     * Delete user
+     */
+    public void deleteUser(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new IllegalArgumentException("User not found with id: " + userId);
+        }
+        userRepository.deleteById(userId);
+    }
+
+    /**
+     * Update user password
+     */
+    public User updatePassword(Long userId, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setPassword(passwordEncoder.encode(newPassword));
+        return userRepository.save(user);
+    }
+
+    /**
+     * Verify current password
+     */
+    public boolean verifyPassword(Long userId, String currentPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        return passwordEncoder.matches(currentPassword, user.getPassword());
+    }
+
+    /**
+     * Count users by role
+     */
+    public long countByRole(Role role) {
+        return userRepository.countByRole(role);
+    }
+
+    /**
+     * Find all enabled users
+     */
+    public List<User> findAllEnabledUsers() {
+        return userRepository.findByEnabledTrue();
+    }
+
+    /**
+     * Find all disabled users
+     */
+    public List<User> findAllDisabledUsers() {
+        return userRepository.findByEnabledFalse();
+    }
+
+    /**
+     * Search users by name or email
+     */
+    public List<User> searchUsers(String keyword) {
+        return userRepository.findByFullNameContainingIgnoreCaseOrEmailContainingIgnoreCase(keyword, keyword);
+    }
+
+    /**
+     * Check if user exists by ID
+     */
+    public boolean existsById(Long userId) {
+        return userRepository.existsById(userId);
+    }
+
+    /**
+     * Get user by ID with exception handling
+     */
+    public Optional<User> getUserById(Long userId) {
+        return userRepository.findById(userId);
+    }
+
+    /**
+     * Save license image
+     */
+    private String saveLicenseImage(MultipartFile licenseImage) throws IOException {
+        String uploadDir = "D:\\HomeFindr\\RegisterImageUpload";
+        Path uploadPath = Paths.get(uploadDir);
+
+        if (!Files.exists(uploadPath)) {
+            Files.createDirectories(uploadPath);
+        }
+
+        String fileName = UUID.randomUUID() + "_" + licenseImage.getOriginalFilename();
+        Path filePath = uploadPath.resolve(fileName);
+        Files.copy(licenseImage.getInputStream(), filePath);
+
+        return fileName;
+    }
 }

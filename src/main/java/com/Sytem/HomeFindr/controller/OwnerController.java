@@ -1,14 +1,14 @@
 package com.Sytem.HomeFindr.controller;
 
 import com.Sytem.HomeFindr.entity.User;
+import com.Sytem.HomeFindr.service.MessageService;
 import com.Sytem.HomeFindr.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,6 +21,9 @@ public class OwnerController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private MessageService messageService;
+
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
         try {
@@ -32,7 +35,11 @@ public class OwnerController {
             User currentUser = userService.findByEmail(currentUsername)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
+            // Get unread message count for notification badge
+            long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
+
             model.addAttribute("user", currentUser);
+            model.addAttribute("unreadCount", unreadCount);
             model.addAttribute("message", "Welcome to your Owner Dashboard!");
 
             logger.info("Owner {} viewing dashboard", currentUser.getEmail());
@@ -106,5 +113,13 @@ public class OwnerController {
             model.addAttribute("error", "Error loading profile");
             return "owner/profile";
         }
+    }
+
+    // Helper method to get current user
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String currentUsername = authentication.getName();
+        return userService.findByEmail(currentUsername)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 }

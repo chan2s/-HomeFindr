@@ -26,6 +26,7 @@
             width: 100%;
             top: 0;
             z-index: 1000;
+            transition: all 0.3s ease;
         }
 
         .nav-container {
@@ -349,6 +350,69 @@
                 text-align: center;
             }
         }
+
+        .booking-promo {
+            margin-top: 10px;
+            padding: 8px;
+            background: #f0f4ff;
+            border-radius: 8px;
+            color: #667eea;
+            font-size: 0.9rem;
+        }
+
+        .original-price {
+            text-decoration: line-through;
+            color: #999;
+            margin-right: 10px;
+        }
+
+        /* Mobile Menu */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #333;
+        }
+
+        .mobile-nav {
+            display: none;
+            position: fixed;
+            top: 70px;
+            left: 0;
+            width: 100%;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            z-index: 999;
+            padding: 20px;
+        }
+
+        .mobile-nav.active {
+            display: block;
+        }
+
+        .mobile-nav-links {
+            list-style: none;
+        }
+
+        .mobile-nav-links li {
+            margin-bottom: 15px;
+        }
+
+        .mobile-nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            display: block;
+            padding: 10px 0;
+            border-bottom: 1px solid #eaeaea;
+        }
+
+        .mobile-nav-links a.active {
+            color: #667eea;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -365,6 +429,10 @@
                 <li><a th:href="@{/guest/profile}">Profile</a></li>
             </ul>
 
+            <button class="mobile-menu-btn" id="mobileMenuBtn">
+                <i class="fas fa-bars"></i>
+            </button>
+
             <div class="user-menu">
                 <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
                 <a th:href="@{/logout}" class="btn btn-logout">
@@ -372,6 +440,17 @@
                 </a>
             </div>
         </nav>
+
+        <!-- Mobile Navigation -->
+        <div class="mobile-nav" id="mobileNav">
+            <ul class="mobile-nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}" class="active">My Bookings</a></li>
+                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+        </div>
     </header>
 
     <!-- Main Content -->
@@ -434,12 +513,23 @@
                                 <span th:text="${booking.numberOfGuests} + ' guest(s)'">0 guest(s)</span>
                             </div>
                         </div>
-                        <div class="booking-price" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                        <div>
+                            <th:block th:if="${booking.appliedPromotion != null}">
+                                <span class="original-price" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice.divide(1 - (booking.appliedPromotion.discountPercentage / 100), 2, java.math.RoundingMode.HALF_UP), 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                            </th:block>
+                            <div class="booking-price" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                        </div>
                     </div>
                     
                     <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
                         <span th:text="${booking.status}">Status</span>
                     </div>
+
+                    <th:block th:if="${booking.appliedPromotion != null}">
+                        <div class="booking-promo">
+                            <i class="fas fa-tag"></i> Promotion Applied: <span th:text="${booking.appliedPromotion.title} + ' (' + ${booking.appliedPromotion.discountPercentage} + '%)'"></span>
+                        </div>
+                    </th:block>
                 </div>
 
                 <!-- Booking Actions -->
@@ -519,9 +609,23 @@
             });
         }
 
+        // Mobile menu toggle
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const mobileNav = document.getElementById('mobileNav');
+        
+        mobileMenuBtn.addEventListener('click', function() {
+            mobileNav.classList.toggle('active');
+        });
+
+        // Close mobile menu when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.nav-container') && mobileNav.classList.contains('active')) {
+                mobileNav.classList.remove('active');
+            }
+        });
+
         // Format dates on page load
         document.addEventListener('DOMContentLoaded', function() {
-            // You can add any additional date formatting here if needed
             console.log('Bookings page loaded successfully');
         });
     </script>

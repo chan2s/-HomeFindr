@@ -7,6 +7,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -28,7 +31,8 @@ public class SecurityConfig {
                                                                 "/", "/home",
                                                                 "/login", "/register", "/register/**", "/verify/**",
                                                                 "/css/**", "/uploads/**", "/js/**", "/images/**",
-                                                                "/properties/**", // ← CRITICAL FOR IMAGES
+                                                                "/webjars/**", "/ws/**", // Added WebSocket and webjars
+                                                                "/properties/**",
                                                                 "/about", "/contact", "/featured",
                                                                 "/api/public/**")
                                                 .permitAll()
@@ -36,6 +40,9 @@ public class SecurityConfig {
                                                 .requestMatchers("/owner/**").hasRole("OWNER")
                                                 .requestMatchers("/pending/**").hasRole("PENDING_OWNER")
                                                 .requestMatchers("/guest/**").hasRole("GUEST")
+                                                .requestMatchers("/messages/**", "/api/messages/**").authenticated() // Messages
+                                                                                                                     // require
+                                                                                                                     // auth
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form
                                                 .loginPage("/login")
@@ -50,13 +57,31 @@ public class SecurityConfig {
                                                 .logoutSuccessUrl("/")
                                                 .invalidateHttpSession(true)
                                                 .deleteCookies("JSESSIONID")
-                                                .permitAll());
+                                                .permitAll())
+                                .userDetailsService(customUserDetailsService);
 
                 return http.build();
         }
 
         @Bean
+        public WebSecurityCustomizer webSecurityCustomizer() {
+                return (web) -> web.ignoring().requestMatchers(
+                                "/ws/**",
+                                "/topic/**",
+                                "/queue/**",
+                                "/webjars/**",
+                                "/css/**",
+                                "/js/**",
+                                "/images/**");
+        }
+
+        @Bean
         public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
                 return authConfig.getAuthenticationManager();
+        }
+
+        @Bean
+        public PasswordEncoder passwordEncoder() {
+                return new BCryptPasswordEncoder();
         }
 }

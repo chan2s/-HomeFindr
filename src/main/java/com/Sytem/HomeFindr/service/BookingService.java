@@ -2,6 +2,7 @@ package com.Sytem.HomeFindr.service;
 
 import com.Sytem.HomeFindr.entity.Booking;
 import com.Sytem.HomeFindr.entity.Property;
+import com.Sytem.HomeFindr.entity.Promotion;
 import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.repository.BookingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,9 @@ public class BookingService {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private PromotionService promotionService;
 
     public Booking createBooking(User user, Long propertyId, LocalDate checkIn,
             LocalDate checkOut, int guests) {
@@ -46,16 +51,35 @@ public class BookingService {
             throw new RuntimeException("Check-out date must be after check-in date");
         }
 
+        BigDecimal basePrice = calculateTotalPrice(property, checkIn, checkOut);
+
         Booking booking = Booking.builder()
                 .user(user)
                 .property(property)
                 .checkInDate(checkIn)
                 .checkOutDate(checkOut)
                 .numberOfGuests(guests)
-                .totalPrice(calculateTotalPrice(property, checkIn, checkOut))
                 .status(Booking.BookingStatus.PENDING) // Use enum
                 .createdAt(LocalDateTime.now())
                 .build();
+
+        // Apply promotion if available
+        List<Promotion> activePromos = promotionService.getCurrentlyActivePromotions(propertyId);
+        if (!activePromos.isEmpty()) {
+            // Select the best promotion (highest discount)
+            Promotion bestPromo = activePromos.stream()
+                    .max(Comparator.comparing(Promotion::getDiscountPercentage))
+                    .orElse(null);
+            if (bestPromo != null) {
+                BigDecimal discount = basePrice.multiply(BigDecimal.valueOf(bestPromo.getDiscountPercentage() / 100));
+                BigDecimal finalPrice = basePrice.subtract(discount);
+                booking.setTotalPrice(finalPrice);
+                booking.setAppliedPromotion(bestPromo);
+                promotionService.incrementUsage(bestPromo.getId());
+            }
+        } else {
+            booking.setTotalPrice(basePrice);
+        }
 
         return bookingRepository.save(booking);
     }

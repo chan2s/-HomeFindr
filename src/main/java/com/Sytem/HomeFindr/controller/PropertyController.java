@@ -331,6 +331,63 @@ public class PropertyController {
         return "owner/add-property";
     }
 
+    @PostMapping("/delete/{id}")
+    @ResponseBody
+    public Map<String, Object> deletePropertyApi(@PathVariable Long id, Principal principal) {
+        logger.info("=== API DELETE PROPERTY REQUEST ===");
+        logger.info("Deleting property ID: {}", id);
+
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            if (principal == null) {
+                response.put("success", false);
+                response.put("message", "Not authenticated");
+                return response;
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "User not found");
+                return response;
+            }
+
+            User owner = userOptional.get();
+
+            // Get the property first to verify ownership
+            Property property = propertyService.getPropertyById(id);
+            if (property == null) {
+                response.put("success", false);
+                response.put("message", "Property not found");
+                return response;
+            }
+
+            // Verify the current user owns this property
+            if (!property.getOwner().getId().equals(owner.getId())) {
+                response.put("success", false);
+                response.put("message", "You can only delete your own properties");
+                return response;
+            }
+
+            // Delete the property
+            propertyService.deleteProperty(id);
+
+            logger.info("✅ Successfully deleted property ID: {}", id);
+            response.put("success", true);
+            response.put("message", "Property deleted successfully");
+            return response;
+
+        } catch (Exception e) {
+            logger.error("❌ Error deleting property ID {}: {}", id, e.getMessage(), e);
+            response.put("success", false);
+            response.put("message", "Failed to delete property: " + e.getMessage());
+            return response;
+        }
+    }
+
     @PostMapping("/add")
     public String addProperty(
             @RequestParam String title,

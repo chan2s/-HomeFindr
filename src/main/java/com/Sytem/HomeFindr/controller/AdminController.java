@@ -4,10 +4,12 @@ import com.Sytem.HomeFindr.entity.Role;
 import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.repository.UserRepository;
 import com.Sytem.HomeFindr.service.EmailService;
+import com.Sytem.HomeFindr.service.MessageService;
 import com.Sytem.HomeFindr.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -36,29 +38,59 @@ public class AdminController {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private MessageService messageService;
+
     /**
      * Admin Dashboard - Shows all pending owner accounts
      */
     @GetMapping("/dashboard")
-    public String dashboard(Model model) {
+    public String dashboard(Model model, Authentication authentication) {
         logger.info("Admin accessing dashboard");
 
         List<User> pendingOwners = userRepository.findByRole(Role.PENDING_OWNER);
-        model.addAttribute("pendingOwners", pendingOwners);
 
-        logger.info("Found {} pending owners", pendingOwners.size());
+        // Get current user for unread count and template
+        String email = authentication.getName();
+        User currentUser = userService.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
+
+        // Get additional statistics for the dashboard
+        long totalUsers = userRepository.count();
+        long approvedOwners = userRepository.findByRole(Role.OWNER).size();
+
+        // Add ALL required attributes to the model
+        model.addAttribute("currentUser", currentUser); // ← THIS WAS MISSING!
+        model.addAttribute("pendingOwners", pendingOwners);
+        model.addAttribute("unreadCount", unreadCount);
+        model.addAttribute("totalUsers", totalUsers); // ← THIS WAS MISSING!
+        model.addAttribute("approvedOwners", approvedOwners); // ← THIS WAS MISSING!
+
+        logger.info("Found {} pending owners, {} total users, {} approved owners",
+                pendingOwners.size(), totalUsers, approvedOwners);
         return "admin/dashboard";
     }
 
     /**
-     * Pending Owners Management Page - THIS WAS MISSING!
+     * Pending Owners Management Page
      */
     @GetMapping("/pending")
-    public String showPendingOwners(Model model) {
+    public String showPendingOwners(Model model, Authentication authentication) {
         logger.info("Admin accessing pending owners page");
 
         List<User> pendingOwners = userRepository.findByRole(Role.PENDING_OWNER);
+
+        // Get current user for unread count
+        String email = authentication.getName();
+        User currentUser = userService.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
+
+        // Add currentUser to model for this page too
+        model.addAttribute("currentUser", currentUser);
         model.addAttribute("pendingOwners", pendingOwners);
+        model.addAttribute("unreadCount", unreadCount);
 
         logger.info("Found {} pending owners", pendingOwners.size());
         return "admin/pending";
@@ -249,9 +281,18 @@ public class AdminController {
      * View all users
      */
     @GetMapping("/users")
-    public String viewAllUsers(Model model) {
+    public String viewAllUsers(Model model, Authentication authentication) {
         List<User> allUsers = userRepository.findAll();
+
+        // Get current user for unread count
+        String email = authentication.getName();
+        User currentUser = userService.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
+
+        model.addAttribute("currentUser", currentUser);
         model.addAttribute("users", allUsers);
+        model.addAttribute("unreadCount", unreadCount);
         return "admin/all-users";
     }
 

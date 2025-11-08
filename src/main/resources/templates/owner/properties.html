@@ -544,380 +544,480 @@
             </section>
         </main>
     </div>
+<script>
+    const API_URL = '/owner/properties/api/list';
+    let allProperties = [];
+    let currentFilter = 'all';
 
-    <script>
-        const API_URL = '/owner/properties/api/list';
-        let allProperties = [];
-        let currentFilter = 'all';
+    document.addEventListener('DOMContentLoaded', () => {
+        showUrlMessages();
+        loadProperties();
+        setupFilterButtons();
+    });
 
-        document.addEventListener('DOMContentLoaded', () => {
-            showUrlMessages();
-            loadProperties();
-            setupFilterButtons();
+    function showUrlMessages() {
+        const params = new URLSearchParams(location.search);
+        const success = params.get('success');
+        const error = params.get('error');
+        if (success) {
+            document.getElementById('successMessage').style.display = 'block';
+            document.getElementById('successText').textContent = decodeURIComponent(success);
+            setTimeout(() => document.getElementById('successMessage').style.display = 'none', 5000);
+        }
+        if (error) {
+            document.getElementById('errorMessage').style.display = 'block';
+            document.getElementById('errorText').textContent = decodeURIComponent(error);
+        }
+    }
+
+    function setupFilterButtons() {
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Update active state
+                filterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // Get filter value
+                currentFilter = btn.getAttribute('data-filter');
+                
+                // Update title
+                const titles = {
+                    'all': 'Your Properties',
+                    'HOTEL': 'Your Hotels',
+                    'RESORT': 'Your Resorts',
+                    'BOARDING_HOUSE': 'Your Boarding Houses'
+                };
+                document.getElementById('categoryTitle').textContent = titles[currentFilter];
+                
+                // Filter properties
+                filterProperties();
+            });
+        });
+    }
+
+    function loadProperties() {
+        const loading = document.getElementById('loadingState');
+        const empty = document.getElementById('emptyState');
+        const grid = document.getElementById('propertiesGrid');
+
+        loading.style.display = 'block';
+        empty.style.display = 'none';
+        grid.innerHTML = '';
+
+        fetch(API_URL, { credentials: 'include' })
+            .then(r => {
+                if (!r.ok) throw new Error("Network error");
+                return r.json();
+            })
+            .then(data => {
+                loading.style.display = 'none';
+                if (data.success && data.properties?.length > 0) {
+                    allProperties = data.properties;
+                    updateCategoryCounts();
+                    filterProperties();
+                } else {
+                    showEmptyState();
+                }
+            })
+            .catch(err => {
+                console.error("Error:", err);
+                loading.style.display = 'none';
+                showEmptyState();
+                document.getElementById('errorMessage').style.display = 'block';
+                document.getElementById('errorText').textContent = 'Failed to load properties.';
+            });
+    }
+
+    function updateCategoryCounts() {
+        const counts = {
+            all: allProperties.length,
+            HOTEL: 0,
+            RESORT: 0,
+            BOARDING_HOUSE: 0
+        };
+
+        allProperties.forEach(p => {
+            const type = p.propertyType?.toUpperCase();
+            if (counts.hasOwnProperty(type)) {
+                counts[type]++;
+            }
         });
 
-        function showUrlMessages() {
-            const params = new URLSearchParams(location.search);
-            const success = params.get('success');
-            const error = params.get('error');
-            if (success) {
-                document.getElementById('successMessage').style.display = 'block';
-                document.getElementById('successText').textContent = decodeURIComponent(success);
-                setTimeout(() => document.getElementById('successMessage').style.display = 'none', 5000);
-            }
-            if (error) {
-                document.getElementById('errorMessage').style.display = 'block';
-                document.getElementById('errorText').textContent = decodeURIComponent(error);
-            }
+        document.getElementById('count-all').textContent = counts.all;
+        document.getElementById('count-hotel').textContent = counts.HOTEL;
+        document.getElementById('count-resort').textContent = counts.RESORT;
+        document.getElementById('count-boarding').textContent = counts.BOARDING_HOUSE;
+    }
+
+    function filterProperties() {
+        const grid = document.getElementById('propertiesGrid');
+        const empty = document.getElementById('emptyState');
+        
+        let filtered = allProperties;
+        if (currentFilter !== 'all') {
+            filtered = allProperties.filter(p => p.propertyType?.toUpperCase() === currentFilter);
         }
 
-        function setupFilterButtons() {
-            const filterBtns = document.querySelectorAll('.filter-btn');
-            filterBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    // Update active state
-                    filterBtns.forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    
-                    // Get filter value
-                    currentFilter = btn.getAttribute('data-filter');
-                    
-                    // Update title
-                    const titles = {
-                        'all': 'Your Properties',
-                        'HOTEL': 'Your Hotels',
-                        'RESORT': 'Your Resorts',
-                        'BOARDING_HOUSE': 'Your Boarding Houses'
-                    };
-                    document.getElementById('categoryTitle').textContent = titles[currentFilter];
-                    
-                    // Filter properties
-                    filterProperties();
-                });
-            });
-        }
-
-        function loadProperties() {
-            const loading = document.getElementById('loadingState');
-            const empty = document.getElementById('emptyState');
-            const grid = document.getElementById('propertiesGrid');
-
-            loading.style.display = 'block';
+        if (filtered.length === 0) {
+            grid.innerHTML = '';
+            empty.style.display = 'block';
+            document.getElementById('emptyMessage').textContent = 
+                currentFilter === 'all' 
+                    ? 'Add your first property to get started!' 
+                    : `No ${currentFilter.toLowerCase().replace('_', ' ')} properties found.`;
+            document.getElementById('propertiesCount').textContent = '0';
+        } else {
             empty.style.display = 'none';
-            grid.innerHTML = '';
+            displayProperties(filtered);
+        }
+    }
 
-            fetch(API_URL, { credentials: 'include' })
-                .then(r => {
-                    if (!r.ok) throw new Error("Network error");
-                    return r.json();
-                })
-                .then(data => {
-                    loading.style.display = 'none';
-                    if (data.success && data.properties?.length > 0) {
-                        allProperties = data.properties;
-                        updateCategoryCounts();
-                        filterProperties();
-                    } else {
-                        showEmptyState();
-                    }
-                })
-                .catch(err => {
-                    console.error("Error:", err);
-                    loading.style.display = 'none';
-                    showEmptyState();
-                    document.getElementById('errorMessage').style.display = 'block';
-                    document.getElementById('errorText').textContent = 'Failed to load properties.';
-                });
+    function displayProperties(props) {
+        const grid = document.getElementById('propertiesGrid');
+        const count = document.getElementById('propertiesCount');
+        count.textContent = props.length;
+        grid.innerHTML = '';
+        props.forEach(p => grid.appendChild(createCard(p)));
+    }
+
+    function getPropertyTypeClass(type) {
+        const typeMap = {
+            'HOTEL': 'hotel',
+            'RESORT': 'resort',
+            'BOARDING_HOUSE': 'boarding-house'
+        };
+        return typeMap[type?.toUpperCase()] || 'default';
+    }
+
+    function getPropertyTypeIcon(type) {
+        const iconMap = {
+            'HOTEL': '🏨',
+            'RESORT': '🏖️',
+            'BOARDING_HOUSE': '🏠'
+        };
+        return iconMap[type?.toUpperCase()] || '🏠';
+    }
+
+    function getPropertyTypeLabel(type) {
+        const labelMap = {
+            'HOTEL': 'Hotel',
+            'RESORT': 'Resort',
+            'BOARDING_HOUSE': 'Boarding House'
+        };
+        return labelMap[type?.toUpperCase()] || type || 'Property';
+    }
+
+    function createCard(p) {
+        const card = document.createElement('div');
+        card.className = 'property-card';
+
+        let images = [];
+        
+        if (p.imageUrls && p.imageUrls.trim() !== '') {
+            images = p.imageUrls.split(',').map(url => url.trim()).filter(url => url !== '');
+        }
+        
+        if (images.length === 0 && p.mainImageUrl && p.mainImageUrl.trim() !== '') {
+            images.push(p.mainImageUrl.trim());
         }
 
-        function updateCategoryCounts() {
-            const counts = {
-                all: allProperties.length,
-                HOTEL: 0,
-                RESORT: 0,
-                BOARDING_HOUSE: 0
-            };
+        console.log(`Property ${p.id} images:`, images);
 
-            allProperties.forEach(p => {
-                const type = p.propertyType?.toUpperCase();
-                if (counts.hasOwnProperty(type)) {
-                    counts[type]++;
+        const typeClass = getPropertyTypeClass(p.propertyType);
+        const typeIcon = getPropertyTypeIcon(p.propertyType);
+        const typeLabel = getPropertyTypeLabel(p.propertyType);
+
+        const html = `
+            <div class="stack-container" data-images='${JSON.stringify(images)}' data-idx="0">
+                ${images.length > 0 ? createStack(images) : createFallback()}
+                ${images.length > 0 ? `<div class="image-counter">${images.length} photo${images.length > 1 ? 's' : ''}</div>` : ''}
+                ${images.length > 1 ? `
+                    <div class="image-nav">
+                        <button class="nav-btn prev-btn">◀</button>
+                        <button class="nav-btn next-btn">▶</button>
+                    </div>
+                ` : ''}
+                <div class="property-badge ${p.available !== false ? 'badge-active' : 'badge-inactive'}">
+                    ${p.available !== false ? 'ACTIVE' : 'INACTIVE'}
+                </div>
+            </div>
+
+            <div class="property-content">
+                <div class="property-type ${typeClass}">${typeIcon} ${typeLabel}</div>
+                <h3 class="property-title">${p.title || 'Untitled'}</h3>
+                <div class="property-location">📍 ${p.city || ''}${p.city && p.location ? ', ' : ''}${p.location || 'Not specified'}</div>
+
+                <div class="property-rating">
+                    ${createStars(p.rating || 0, p.reviewCount || 0)}
+                </div>
+
+                <p class="property-description">${p.description || 'No description.'}</p>
+
+                <div class="property-details">
+                    ${p.bedrooms ? `<div class="detail-item">🛏️ ${p.bedrooms}</div>` : ''}
+                    ${p.bathrooms ? `<div class="detail-item">🚿 ${p.bathrooms}</div>` : ''}
+                    ${p.maxGuests ? `<div class="detail-item">👥 ${p.maxGuests}</div>` : ''}
+                </div>
+
+                <div class="property-price">₱${Number(p.pricePerNight || 0).toLocaleString()} <span class="price-period">/ night</span></div>
+
+                <div class="property-actions">
+                    <a href="/owner/properties/edit/${p.id}" class="btn btn-edit">✏️ Edit</a>
+                    <button onclick="deleteProperty(${p.id})" class="btn btn-delete">🗑️ Delete</button>
+                </div>
+            </div>
+        `;
+
+        card.innerHTML = html;
+
+        if (images.length > 1) {
+            setTimeout(() => initStack(card.querySelector('.stack-container')), 0);
+        }
+
+        return card;
+    }
+
+    function createStack(images) {
+        return images.slice(0, 3).map((url, i) => {
+            console.log('Creating stack image:', url);
+            return `
+                <div class="card-rotate" style="transform:rotate(${(i-1)*2}deg); z-index:${3-i}; opacity:${1-i*0.1}">
+                    <div class="card">
+                        <img src="${url}" alt="Property image ${i+1}" class="card-image" 
+                             onerror="handleImageError(this, ${i})">
+                        <div class="image-fallback" style="display:none; width:100%; height:100%; background:#f0f0f0; color:#999; font-size:3rem; display:flex; align-items:center; justify-content:center">
+                            🏠
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function createFallback() {
+        return `
+            <div class="card-rotate" style="z-index:3">
+                <div class="card" style="display:flex; align-items:center; justify-content:center; background:#f0f0f0; color:#999; font-size:3rem">
+                    🏠
+                </div>
+            </div>
+        `;
+    }
+
+    function handleImageError(img, index) {
+        console.error(`Image failed to load: ${img.src}`);
+        img.style.display = 'none';
+        const fallback = img.nextElementSibling;
+        if (fallback && fallback.classList.contains('image-fallback')) {
+            fallback.style.display = 'flex';
+        }
+    }
+
+    function createStars(rating, count) {
+        if (count === 0) {
+            return `
+                <div class="stars">
+                    <i class="fas fa-star star"></i>
+                    <i class="fas fa-star star"></i>
+                    <i class="fas fa-star star"></i>
+                    <i class="fas fa-star star"></i>
+                    <i class="fas fa-star star"></i>
+                </div>
+                <span class="no-reviews">No reviews yet</span>
+            `;
+        }
+        
+        const full = Math.floor(rating);
+        const hasHalf = (rating % 1) >= 0.5;
+        const empty = 5 - full - (hasHalf ? 1 : 0);
+        
+        let starsHtml = '<div class="stars">';
+        
+        for (let i = 0; i < full; i++) {
+            starsHtml += '<i class="fas fa-star star filled"></i>';
+        }
+        
+        if (hasHalf) {
+            starsHtml += '<i class="fas fa-star-half-alt star filled"></i>';
+        }
+        
+        for (let i = 0; i < empty; i++) {
+            starsHtml += '<i class="fas fa-star star"></i>';
+        }
+        
+        starsHtml += '</div>';
+        
+        return `
+            ${starsHtml}
+            <span class="rating-value">${rating.toFixed(1)}</span>
+            <span class="review-count">(${count} review${count > 1 ? 's' : ''})</span>
+        `;
+    }
+
+    function initStack(container) {
+        const images = JSON.parse(container.getAttribute('data-images'));
+        let idx = 0;
+        const cards = container.querySelectorAll('.card-rotate');
+        const counter = container.querySelector('.image-counter');
+        const prev = container.querySelector('.prev-btn');
+        const next = container.querySelector('.next-btn');
+
+        function update() {
+            cards.forEach((c, i) => {
+                const imgIdx = (idx + i) % images.length;
+                const img = c.querySelector('img');
+                const fallback = c.querySelector('.image-fallback');
+                
+                if (img && images[imgIdx]) {
+                    img.src = images[imgIdx];
+                    img.style.display = 'block';
+                    if (fallback) fallback.style.display = 'none';
+                } else {
+                    if (img) img.style.display = 'none';
+                    if (fallback) fallback.style.display = 'flex';
                 }
+                c.style.transform = `rotate(${(i-1)*2}deg)`;
             });
-
-            document.getElementById('count-all').textContent = counts.all;
-            document.getElementById('count-hotel').textContent = counts.HOTEL;
-            document.getElementById('count-resort').textContent = counts.RESORT;
-            document.getElementById('count-boarding').textContent = counts.BOARDING_HOUSE;
+            if (counter) counter.textContent = `${idx + 1}/${images.length}`;
         }
 
-        function filterProperties() {
-            const grid = document.getElementById('propertiesGrid');
-            const empty = document.getElementById('emptyState');
-            
-            let filtered = allProperties;
-            if (currentFilter !== 'all') {
-                filtered = allProperties.filter(p => p.propertyType?.toUpperCase() === currentFilter);
-            }
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '';
-                empty.style.display = 'block';
-                document.getElementById('emptyMessage').textContent = 
-                    currentFilter === 'all' 
-                        ? 'Add your first property to get started!' 
-                        : `No ${currentFilter.toLowerCase().replace('_', ' ')} properties found.`;
-                document.getElementById('propertiesCount').textContent = '0';
-            } else {
-                empty.style.display = 'none';
-                displayProperties(filtered);
-            }
-        }
-
-        function displayProperties(props) {
-            const grid = document.getElementById('propertiesGrid');
-            const count = document.getElementById('propertiesCount');
-            count.textContent = props.length;
-            grid.innerHTML = '';
-            props.forEach(p => grid.appendChild(createCard(p)));
-        }
-
-        function getPropertyTypeClass(type) {
-            const typeMap = {
-                'HOTEL': 'hotel',
-                'RESORT': 'resort',
-                'BOARDING_HOUSE': 'boarding-house'
-            };
-            return typeMap[type?.toUpperCase()] || 'default';
-        }
-
-        function getPropertyTypeIcon(type) {
-            const iconMap = {
-                'HOTEL': '🏨',
-                'RESORT': '🏖️',
-                'BOARDING_HOUSE': '🏠'
-            };
-            return iconMap[type?.toUpperCase()] || '🏠';
-        }
-
-        function getPropertyTypeLabel(type) {
-            const labelMap = {
-                'HOTEL': 'Hotel',
-                'RESORT': 'Resort',
-                'BOARDING_HOUSE': 'Boarding House'
-            };
-            return labelMap[type?.toUpperCase()] || type || 'Property';
-        }
-
-        function createCard(p) {
-            const card = document.createElement('div');
-            card.className = 'property-card';
-
-            let images = [];
-            
-            if (p.imageUrls && p.imageUrls.trim() !== '') {
-                images = p.imageUrls.split(',').map(url => url.trim()).filter(url => url !== '');
-            }
-            
-            if (images.length === 0 && p.mainImageUrl && p.mainImageUrl.trim() !== '') {
-                images.push(p.mainImageUrl.trim());
-            }
-
-            console.log(`Property ${p.id} images:`, images);
-
-            const typeClass = getPropertyTypeClass(p.propertyType);
-            const typeIcon = getPropertyTypeIcon(p.propertyType);
-            const typeLabel = getPropertyTypeLabel(p.propertyType);
-
-            const html = `
-                <div class="stack-container" data-images='${JSON.stringify(images)}' data-idx="0">
-                    ${images.length > 0 ? createStack(images) : createFallback()}
-                    ${images.length > 0 ? `<div class="image-counter">${images.length} photo${images.length > 1 ? 's' : ''}</div>` : ''}
-                    ${images.length > 1 ? `
-                        <div class="image-nav">
-                            <button class="nav-btn prev-btn">◀</button>
-                            <button class="nav-btn next-btn">▶</button>
-                        </div>
-                    ` : ''}
-                    <div class="property-badge ${p.available !== false ? 'badge-active' : 'badge-inactive'}">
-                        ${p.available !== false ? 'ACTIVE' : 'INACTIVE'}
-                    </div>
-                </div>
-
-                <div class="property-content">
-                    <div class="property-type ${typeClass}">${typeIcon} ${typeLabel}</div>
-                    <h3 class="property-title">${p.title || 'Untitled'}</h3>
-                    <div class="property-location">📍 ${p.city || ''}${p.city && p.location ? ', ' : ''}${p.location || 'Not specified'}</div>
-
-                    <div class="property-rating">
-                        ${createStars(p.rating || 0, p.reviewCount || 0)}
-                    </div>
-
-                    <p class="property-description">${p.description || 'No description.'}</p>
-
-                    <div class="property-details">
-                        ${p.bedrooms ? `<div class="detail-item">🛏️ ${p.bedrooms}</div>` : ''}
-                        ${p.bathrooms ? `<div class="detail-item">🚿 ${p.bathrooms}</div>` : ''}
-                        ${p.maxGuests ? `<div class="detail-item">👥 ${p.maxGuests}</div>` : ''}
-                    </div>
-
-                    <div class="property-price">₱${Number(p.pricePerNight || 0).toLocaleString()} <span class="price-period">/ night</span></div>
-
-                    <div class="property-actions">
-                        <a href="/owner/properties/edit/${p.id}" class="btn btn-edit">✏️ Edit</a>
-                        <button onclick="deleteProperty(${p.id})" class="btn btn-delete">🗑️ Delete</button>
-                    </div>
-                </div>
-            `;
-
-            card.innerHTML = html;
-
-            if (images.length > 1) {
-                setTimeout(() => initStack(card.querySelector('.stack-container')), 0);
-            }
-
-            return card;
-        }
-
-        function createStack(images) {
-            return images.slice(0, 3).map((url, i) => {
-                console.log('Creating stack image:', url);
-                return `
-                    <div class="card-rotate" style="transform:rotate(${(i-1)*2}deg); z-index:${3-i}; opacity:${1-i*0.1}">
-                        <div class="card">
-                            <img src="${url}" alt="Property image ${i+1}" class="card-image" 
-                                 onerror="handleImageError(this, ${i})">
-                            <div class="image-fallback" style="display:none; width:100%; height:100%; background:#f0f0f0; color:#999; font-size:3rem; display:flex; align-items:center; justify-content:center">
-                                🏠
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function createFallback() {
-            return `
-                <div class="card-rotate" style="z-index:3">
-                    <div class="card" style="display:flex; align-items:center; justify-content:center; background:#f0f0f0; color:#999; font-size:3rem">
-                        🏠
-                    </div>
-                </div>
-            `;
-        }
-
-        function handleImageError(img, index) {
-            console.error(`Image failed to load: ${img.src}`);
-            img.style.display = 'none';
-            const fallback = img.nextElementSibling;
-            if (fallback && fallback.classList.contains('image-fallback')) {
-                fallback.style.display = 'flex';
-            }
-        }
-
-        function createStars(rating, count) {
-            if (count === 0) {
-                return `
-                    <div class="stars">
-                        <i class="fas fa-star star"></i>
-                        <i class="fas fa-star star"></i>
-                        <i class="fas fa-star star"></i>
-                        <i class="fas fa-star star"></i>
-                        <i class="fas fa-star star"></i>
-                    </div>
-                    <span class="no-reviews">No reviews yet</span>
-                `;
-            }
-            
-            const full = Math.floor(rating);
-            const hasHalf = (rating % 1) >= 0.5;
-            const empty = 5 - full - (hasHalf ? 1 : 0);
-            
-            let starsHtml = '<div class="stars">';
-            
-            for (let i = 0; i < full; i++) {
-                starsHtml += '<i class="fas fa-star star filled"></i>';
-            }
-            
-            if (hasHalf) {
-                starsHtml += '<i class="fas fa-star-half-alt star filled"></i>';
-            }
-            
-            for (let i = 0; i < empty; i++) {
-                starsHtml += '<i class="fas fa-star star"></i>';
-            }
-            
-            starsHtml += '</div>';
-            
-            return `
-                ${starsHtml}
-                <span class="rating-value">${rating.toFixed(1)}</span>
-                <span class="review-count">(${count} review${count > 1 ? 's' : ''})</span>
-            `;
-        }
-
-        function initStack(container) {
-            const images = JSON.parse(container.getAttribute('data-images'));
-            let idx = 0;
-            const cards = container.querySelectorAll('.card-rotate');
-            const counter = container.querySelector('.image-counter');
-            const prev = container.querySelector('.prev-btn');
-            const next = container.querySelector('.next-btn');
-
-            function update() {
-                cards.forEach((c, i) => {
-                    const imgIdx = (idx + i) % images.length;
-                    const img = c.querySelector('img');
-                    const fallback = c.querySelector('.image-fallback');
-                    
-                    if (img && images[imgIdx]) {
-                        img.src = images[imgIdx];
-                        img.style.display = 'block';
-                        if (fallback) fallback.style.display = 'none';
-                    } else {
-                        if (img) img.style.display = 'none';
-                        if (fallback) fallback.style.display = 'flex';
-                    }
-                    c.style.transform = `rotate(${(i-1)*2}deg)`;
-                });
-                if (counter) counter.textContent = `${idx + 1}/${images.length}`;
-            }
-
-            prev?.addEventListener('click', e => { 
-                e.stopPropagation(); 
-                idx = (idx - 1 + images.length) % images.length; 
-                update(); 
-            });
-            
-            next?.addEventListener('click', e => { 
-                e.stopPropagation(); 
+        prev?.addEventListener('click', e => { 
+            e.stopPropagation(); 
+            idx = (idx - 1 + images.length) % images.length; 
+            update(); 
+        });
+        
+        next?.addEventListener('click', e => { 
+            e.stopPropagation(); 
+            idx = (idx + 1) % images.length; 
+            update(); 
+        });
+        
+        container.addEventListener('click', e => { 
+            if (!e.target.closest('.nav-btn')) { 
                 idx = (idx + 1) % images.length; 
                 update(); 
-            });
-            
-            container.addEventListener('click', e => { 
-                if (!e.target.closest('.nav-btn')) { 
-                    idx = (idx + 1) % images.length; 
-                    update(); 
-                } 
-            });
-            
-            update();
-        }
+            } 
+        });
+        
+        update();
+    }
 
-        function showEmptyState() {
-            document.getElementById('loadingState').style.display = 'none';
-            document.getElementById('emptyState').style.display = 'block';
-            document.getElementById('propertiesCount').textContent = '0';
-        }
+    function showEmptyState() {
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'block';
+        document.getElementById('propertiesCount').textContent = '0';
+    }
 
-        function deleteProperty(id) {
-            if (confirm('Are you sure you want to delete this property?')) {
-                fetch(`/owner/properties/delete/${id}`, { method: 'POST' })
-                    .then(r => r.ok ? location.reload() : alert('Delete failed'))
-                    .catch(() => alert('Network error'));
-            }
+    function deleteProperty(id) {
+        if (confirm('Are you sure you want to delete this property?')) {
+            console.log('Deleting property ID:', id);
+            
+            fetch(`/owner/properties/delete/${id}`, { 
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'include'
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+                
+                if (response.ok) {
+                    // Show success message immediately
+                    showSuccessMessage('Property deleted successfully!');
+                    
+                    // Remove the property from the UI immediately
+                    const propertyCard = document.querySelector(`[onclick="deleteProperty(${id})"]`)?.closest('.property-card');
+                    if (propertyCard) {
+                        propertyCard.style.transition = 'all 0.3s ease';
+                        propertyCard.style.opacity = '0';
+                        propertyCard.style.transform = 'scale(0.8)';
+                        setTimeout(() => {
+                            propertyCard.remove();
+                            // Update counts
+                            updateCountsAfterDelete();
+                        }, 300);
+                    } else {
+                        // Fallback: reload after 1.5 seconds
+                        setTimeout(() => {
+                            location.reload();
+                        }, 1500);
+                    }
+                } else {
+                    // Handle different error scenarios
+                    if (response.status === 404) {
+                        showErrorMessage('Property not found or already deleted.');
+                    } else if (response.status === 403) {
+                        showErrorMessage('You do not have permission to delete this property.');
+                    } else {
+                        showErrorMessage('Failed to delete property. Please try again.');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Network error:', error);
+                showErrorMessage('Network error. Please check your connection and try again.');
+            });
         }
-    </script>
+    }
+
+    // Helper function to show success messages
+    function showSuccessMessage(message) {
+        const successElement = document.getElementById('successMessage');
+        const successText = document.getElementById('successText');
+        
+        successText.textContent = message;
+        successElement.style.display = 'block';
+        
+        // Auto-hide after 5 seconds
+        setTimeout(() => {
+            successElement.style.display = 'none';
+        }, 5000);
+        
+        // Hide any existing error message
+        document.getElementById('errorMessage').style.display = 'none';
+    }
+
+    // Helper function to show error messages
+    function showErrorMessage(message) {
+        const errorElement = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        
+        errorText.textContent = message;
+        errorElement.style.display = 'block';
+        
+        // Auto-hide after 8 seconds (longer for errors)
+        setTimeout(() => {
+            errorElement.style.display = 'none';
+        }, 8000);
+        
+        // Hide any existing success message
+        document.getElementById('successMessage').style.display = 'none';
+    }
+
+    // Update counts after deletion
+    function updateCountsAfterDelete() {
+        // Update the main properties count
+        const remainingProperties = document.querySelectorAll('.property-card').length;
+        document.getElementById('propertiesCount').textContent = remainingProperties;
+        
+        // Update the "All Properties" filter count
+        const allCountElement = document.getElementById('count-all');
+        const currentAllCount = parseInt(allCountElement.textContent) || 0;
+        allCountElement.textContent = Math.max(0, currentAllCount - 1);
+        
+        // Show empty state if no properties left
+        if (remainingProperties === 0) {
+            showEmptyState();
+        }
+        
+        // Update category counts
+        updateCategoryCounts();
+    }
+</script>
+
 </body>
 </html>

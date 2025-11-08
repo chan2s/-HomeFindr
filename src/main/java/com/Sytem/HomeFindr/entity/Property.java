@@ -351,31 +351,48 @@ public class Property {
         }
     }
 
-    // ✅ NEW: Get all image URLs with proper formatting for web display
+    // ✅ FIXED: Get all image URLs with proper formatting for guest pages
     public List<String> getFormattedImageUrls() {
         List<String> formattedUrls = new ArrayList<>();
         List<String> rawUrls = getImageUrlsAsList();
 
         for (String url : rawUrls) {
-            if (url.startsWith("http") || url.startsWith("/")) {
-                formattedUrls.add(url);
-            } else {
-                // Prepend /properties/ for web display
-                formattedUrls.add("/properties/" + url);
+            if (url == null || url.trim().isEmpty()) {
+                continue;
             }
+
+            // Extract just the filename
+            String filename = url.trim();
+            if (filename.contains("/")) {
+                filename = filename.substring(filename.lastIndexOf("/") + 1);
+            }
+            if (filename.contains("\\")) {
+                filename = filename.substring(filename.lastIndexOf("\\") + 1);
+            }
+
+            // Add with /properties/ prefix for guest pages static serving
+            formattedUrls.add("/properties/" + filename);
         }
         return formattedUrls;
     }
 
-    // ✅ NEW: Get formatted main image URL
+    // ✅ FIXED: Get formatted main image URL for guest pages
     public String getFormattedMainImageUrl() {
         if (mainImageUrl == null || mainImageUrl.isEmpty()) {
             return null;
         }
-        if (mainImageUrl.startsWith("http") || mainImageUrl.startsWith("/")) {
-            return mainImageUrl;
+
+        // Extract just the filename
+        String filename = mainImageUrl;
+        if (filename.contains("/")) {
+            filename = filename.substring(filename.lastIndexOf("/") + 1);
         }
-        return "/properties/" + mainImageUrl;
+        if (filename.contains("\\")) {
+            filename = filename.substring(filename.lastIndexOf("\\") + 1);
+        }
+
+        // Return path for guest pages - use /properties/ for static serving
+        return "/properties/" + filename;
     }
 
     // ✅ NEW: Check if property has multiple images

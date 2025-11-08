@@ -45,6 +45,10 @@ public class Booking {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "promotion_id")
+    private Promotion appliedPromotion;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -53,7 +57,6 @@ public class Booking {
         }
     }
 
-    // Define BookingStatus as a public static enum inside Booking class
     public enum BookingStatus {
         PENDING,
         CONFIRMED,

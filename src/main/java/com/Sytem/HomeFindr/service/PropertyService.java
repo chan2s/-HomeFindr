@@ -241,23 +241,40 @@ public class PropertyService {
     // ✅ NEW: Helper method to enhance property image URLs
     private void enhancePropertyImageUrls(Property property) {
         try {
-            if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty() &&
-                    !property.getMainImageUrl().startsWith("/properties/")) {
-                String cleanFilename = property.getMainImageUrl().startsWith("/")
-                        ? property.getMainImageUrl().substring(1)
-                        : property.getMainImageUrl();
-                property.setMainImageUrl("/properties/" + cleanFilename);
+            // For guest pages, we want to store just filenames so they can be served via
+            // /properties/{filename}
+            if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                String mainUrl = property.getMainImageUrl();
+                // Extract just the filename for serving through static resources
+                if (mainUrl.contains("/") || mainUrl.contains("\\")) {
+                    String filename = mainUrl;
+                    if (filename.contains("/")) {
+                        filename = filename.substring(filename.lastIndexOf("/") + 1);
+                    }
+                    if (filename.contains("\\")) {
+                        filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                    }
+                    property.setMainImageUrl(filename);
+                }
             }
 
+            // Handle multiple image URLs
             if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
                 List<String> formattedUrls = new ArrayList<>();
                 String[] urls = property.getImageUrls().split(",");
                 for (String url : urls) {
                     String trimmedUrl = url.trim();
                     if (!trimmedUrl.isEmpty()) {
-                        if (!trimmedUrl.startsWith("/properties/")) {
-                            String cleanFilename = trimmedUrl.startsWith("/") ? trimmedUrl.substring(1) : trimmedUrl;
-                            formattedUrls.add("/properties/" + cleanFilename);
+                        // Extract just the filename
+                        if (trimmedUrl.contains("/") || trimmedUrl.contains("\\")) {
+                            String filename = trimmedUrl;
+                            if (filename.contains("/")) {
+                                filename = filename.substring(filename.lastIndexOf("/") + 1);
+                            }
+                            if (filename.contains("\\")) {
+                                filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                            }
+                            formattedUrls.add(filename);
                         } else {
                             formattedUrls.add(trimmedUrl);
                         }
@@ -307,8 +324,9 @@ public class PropertyService {
                 logger.warn("Property with ID {} not found", id);
             } else {
                 enhancePropertyImageUrls(property);
-                logger.debug("Found property: ID={}, Title={}, Images={}",
-                        property.getId(), property.getTitle(), property.getImageUrls());
+                logger.debug("Found property: ID={}, Title={}, Lat={}, Lng={}, Images={}",
+                        property.getId(), property.getTitle(), property.getLatitude(), property.getLongitude(),
+                        property.getImageUrls());
             }
             return property;
         } catch (Exception e) {
@@ -327,6 +345,30 @@ public class PropertyService {
         } catch (Exception e) {
             logger.error("Error getting property by ID {}:", id, e);
             return Optional.empty();
+        }
+    }
+
+    // ✅ FIXED: Get property with images and coordinates
+    @Transactional(readOnly = true)
+    public Property getPropertyWithImages(Long id) {
+        try {
+            // Use findById to get the property with all fields including coordinates
+            Property property = propertyRepository.findById(id).orElse(null);
+            if (property != null) {
+                // Enhance image URLs
+                enhancePropertyImageUrls(property);
+                // Load associated images if needed
+                property.setImages(getPropertyImages(id));
+
+                logger.info("✅ Loaded property with coordinates - ID: {}, Lat: {}, Lng: {}",
+                        property.getId(), property.getLatitude(), property.getLongitude());
+            } else {
+                logger.warn("❌ Property not found with ID: {}", id);
+            }
+            return property;
+        } catch (Exception e) {
+            logger.error("Error getting property with images for ID {}:", id, e);
+            return null;
         }
     }
 
@@ -580,21 +622,6 @@ public class PropertyService {
     }
 
     @Transactional(readOnly = true)
-    public Property getPropertyWithImages(Long id) {
-        try {
-            Property property = getPropertyById(id);
-            if (property != null) {
-                property.setImages(getPropertyImages(id));
-                enhancePropertyImageUrls(property);
-            }
-            return property;
-        } catch (Exception e) {
-            logger.error("Error getting property with images for ID {}:", id, e);
-            return null;
-        }
-    }
-
-    @Transactional(readOnly = true)
     public List<Property> getPropertiesByType(PropertyType propertyType) {
         try {
             List<Property> results = propertyRepository.findByPropertyTypeAndIsAvailableTrue(propertyType);
@@ -638,6 +665,8 @@ public class PropertyService {
                 logger.info("Location: {}", property.getLocation());
                 logger.info("Price: {}", property.getPricePerNight());
                 logger.info("Type: {}", property.getPropertyType());
+                logger.info("Latitude: {}", property.getLatitude());
+                logger.info("Longitude: {}", property.getLongitude());
                 logger.info("Owner: {}", property.getOwner() != null ? property.getOwner().getEmail() : "NULL");
                 logger.info("Main Image: {}", property.getMainImageUrl());
                 logger.info("All Images: {}", property.getImageUrls());

@@ -30,40 +30,49 @@ public class WebMvcConfig implements WebMvcConfigurer {
             // Remove any double slashes and ensure proper Windows path
             String filePath = "file:" + normalizedUploadDir.replace("\\", "/");
 
-            // Register the resource handler
+            // ✅ FIXED: Add properties subfolder mapping
+            String propertiesFilePath = "file:" + normalizedUploadDir.replace("\\", "/") + "properties/";
+
+            // Register the resource handler for guest pages
             registry.addResourceHandler("/properties/**")
-                    .addResourceLocations(filePath);
+                    .addResourceLocations(propertiesFilePath, filePath);
 
             logger.info("✅ Static resource mapping configured:");
             logger.info("   URL Pattern: /properties/**");
-            logger.info("   File Location: {}", filePath);
+            logger.info("   File Locations: {}, {}", propertiesFilePath, filePath);
             logger.info("   Upload directory: {}", normalizedUploadDir);
 
-            // Verify directory exists and create if needed
-            Path dirPath = Paths.get(uploadDir);
-            if (!Files.exists(dirPath)) {
-                logger.info("🔧 Creating upload directory: {}", dirPath.toAbsolutePath());
-                Files.createDirectories(dirPath);
-                logger.info("✅ Upload directory created successfully");
-            } else {
-                logger.info("✅ Upload directory exists: {}", dirPath.toAbsolutePath());
+            // Verify directories exist
+            Path rootPath = Paths.get(uploadDir);
+            Path propertiesPath = Paths.get(uploadDir, "properties");
+
+            if (!Files.exists(rootPath)) {
+                Files.createDirectories(rootPath);
+                logger.info("🔧 Created root upload directory: {}", rootPath.toAbsolutePath());
             }
 
-            // Test if we can list files
+            if (!Files.exists(propertiesPath)) {
+                Files.createDirectories(propertiesPath);
+                logger.info("🔧 Created properties directory: {}", propertiesPath.toAbsolutePath());
+            }
+
+            // Test file listing
             try {
-                List<String> files = Files.list(dirPath)
+                List<String> rootFiles = Files.list(rootPath)
                         .map(p -> p.getFileName().toString())
                         .limit(10)
                         .collect(Collectors.toList());
+                logger.info("📄 Files in root directory (max 10): {}", rootFiles);
 
-                if (files.isEmpty()) {
-                    logger.warn("⚠️ Upload directory is EMPTY - no images found");
-                } else {
-                    logger.info("📄 Files in upload directory (max 10):");
-                    files.forEach(file -> logger.info("   - {}", file));
+                if (Files.exists(propertiesPath)) {
+                    List<String> propertyFiles = Files.list(propertiesPath)
+                            .map(p -> p.getFileName().toString())
+                            .limit(10)
+                            .collect(Collectors.toList());
+                    logger.info("📄 Files in properties directory (max 10): {}", propertyFiles);
                 }
             } catch (Exception e) {
-                logger.error("❌ Error listing files in upload directory: {}", e.getMessage());
+                logger.warn("Could not list files: {}", e.getMessage());
             }
 
         } catch (Exception e) {

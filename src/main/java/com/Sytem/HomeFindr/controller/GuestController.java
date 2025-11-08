@@ -3,9 +3,11 @@ package com.Sytem.HomeFindr.controller;
 import com.Sytem.HomeFindr.entity.Property;
 import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.entity.Booking;
+import com.Sytem.HomeFindr.entity.Promotion;
 import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
 import com.Sytem.HomeFindr.service.BookingService;
+import com.Sytem.HomeFindr.service.PromotionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,8 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/guest")
@@ -39,6 +44,9 @@ public class GuestController {
 
     @Autowired
     private BookingService bookingService;
+
+    @Autowired
+    private PromotionService promotionService;
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -100,6 +108,10 @@ public class GuestController {
                     logger.warn("⚠️ Property {} has no main image URL", property.getId());
                 }
             }
+
+            Map<Long, Boolean> propertyPromos = properties.stream()
+                    .collect(Collectors.toMap(Property::getId, p -> promotionService.hasActivePromotions(p.getId())));
+            model.addAttribute("propertyPromos", propertyPromos);
 
             model.addAttribute("properties", properties);
 
@@ -203,12 +215,12 @@ public class GuestController {
         }
     }
 
-    // View Property Details - FIXED VERSION
+    // View Property Details - FIXED VERSION WITH PROMOTIONS DEBUG
     @GetMapping("/property/{id}")
     public String viewPropertyDetails(@AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long id, Model model) {
         try {
-            logger.info("Viewing property details for property ID: {}", id);
+            logger.info("🔍 Viewing property details for property ID: {}", id);
 
             if (userDetails == null) {
                 return "redirect:/login";
@@ -219,20 +231,25 @@ public class GuestController {
                 return "redirect:/login?error=user_not_found";
             }
 
-            Property property = propertyService.getPropertyById(id);
+            // ✅ FIXED: Use getPropertyWithImages to ensure all data is loaded
+            Property property = propertyService.getPropertyWithImages(id);
             if (property == null || !property.getAvailable()) {
-                logger.warn("Property not found or not available: {}", id);
+                logger.warn("❌ Property not found or not available: {}", id);
                 return "redirect:/guest/search?error=Property not found";
             }
 
-            // FIX: Process image URLs for property details
+            // ✅ DEBUG: Log coordinates
+            logger.info("📍 Property Coordinates - ID: {}, Lat: {}, Lng: {}, Title: {}",
+                    property.getId(), property.getLatitude(), property.getLongitude(), property.getTitle());
+
+            // ✅ FIXED: Process image URLs for property details
             if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
                 if (!property.getMainImageUrl().startsWith("/properties/")) {
                     property.setMainImageUrl("/properties/" + property.getMainImageUrl());
                 }
             }
 
-            // FIX: Process all image URLs if they exist
+            // ✅ FIXED: Process all image URLs if they exist
             if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
                 List<String> fixedImageUrls = property.getImageUrlsAsList().stream()
                         .map(url -> url.startsWith("/properties/") ? url : "/properties/" + url)
@@ -242,15 +259,33 @@ public class GuestController {
 
             model.addAttribute("user", user);
             model.addAttribute("property", property);
+            model.addAttribute("today", LocalDate.now()); // Add today's date for booking form
 
-            // Get similar properties (same city)
+            // ✅ FIXED: Enhanced promotions loading with debugging
+            List<Promotion> activePromotions = promotionService.getCurrentlyActivePromotions(id);
+            logger.info("🎯 PROMOTIONS DEBUG - Property ID: {}, Found active promotions: {}",
+                    id, activePromotions.size());
+
+            // Debug each promotion
+            for (Promotion promo : activePromotions) {
+                logger.info("   🎯 Promotion: {} ({}% off) - {} to {} - Active: {}",
+                        promo.getTitle(),
+                        promo.getDiscountPercentage(),
+                        promo.getStartDate(),
+                        promo.getEndDate(),
+                        promo.isCurrentlyActive());
+            }
+
+            model.addAttribute("activePromotions", activePromotions);
+
+            // ✅ Get similar properties (same city) - exclude current property
             List<Property> similarProperties = propertyService.getPropertiesByCity(property.getCity())
                     .stream()
-                    .filter(p -> !p.getId().equals(id))
+                    .filter(p -> !p.getId().equals(id) && Boolean.TRUE.equals(p.getAvailable()))
                     .limit(4)
                     .toList();
 
-            // FIX: Process image URLs for similar properties
+            // ✅ FIXED: Process image URLs for similar properties
             for (Property similarProperty : similarProperties) {
                 if (similarProperty.getMainImageUrl() != null && !similarProperty.getMainImageUrl().isEmpty()) {
                     if (!similarProperty.getMainImageUrl().startsWith("/properties/")) {
@@ -259,12 +294,16 @@ public class GuestController {
                 }
             }
 
-            logger.info("Found {} similar properties", similarProperties.size());
+            Map<Long, Boolean> similarPropertyPromos = similarProperties.stream()
+                    .collect(Collectors.toMap(Property::getId, p -> promotionService.hasActivePromotions(p.getId())));
+            model.addAttribute("similarPropertyPromos", similarPropertyPromos);
+
+            logger.info("✅ Found {} similar properties", similarProperties.size());
             model.addAttribute("similarProperties", similarProperties);
 
             return "guest/property-details";
         } catch (Exception e) {
-            logger.error("ERROR in viewPropertyDetails for property {}: ", id, e);
+            logger.error("❌ ERROR in viewPropertyDetails for property {}: ", id, e);
             return "redirect:/guest/search?error=Unable to load property details";
         }
     }
@@ -500,6 +539,12 @@ public class GuestController {
 
             Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut, numberOfGuests);
 
+            if (booking.getAppliedPromotion() != null) {
+                logger.info("Promotion applied to booking {}: {}% discount (ID: {})",
+                        booking.getId(), booking.getAppliedPromotion().getDiscountPercentage(),
+                        booking.getAppliedPromotion().getId());
+            }
+
             logger.info("Booking created successfully with ID: {}", booking.getId());
             redirectAttributes.addFlashAttribute("success",
                     "Booking created successfully! Your booking ID is: " + booking.getId());
@@ -553,6 +598,38 @@ public class GuestController {
         }
         Optional<User> userOptional = userService.findByEmail(userDetails.getUsername());
         return userOptional.orElse(null);
+    }
+
+    // ✅ NEW: Debug endpoint to check promotions
+    @GetMapping("/debug/promotions/{propertyId}")
+    @ResponseBody
+    public Map<String, Object> debugPromotions(@PathVariable Long propertyId) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<Promotion> activePromotions = promotionService.getCurrentlyActivePromotions(propertyId);
+            boolean hasPromotions = promotionService.hasActivePromotions(propertyId);
+
+            response.put("propertyId", propertyId);
+            response.put("activePromotionsCount", activePromotions.size());
+            response.put("hasActivePromotions", hasPromotions);
+            response.put("activePromotions", activePromotions);
+            response.put("today", LocalDate.now());
+
+            logger.info("🔍 Promotion Debug - Property ID: {}, Active Promotions: {}, Has Promotions: {}",
+                    propertyId, activePromotions.size(), hasPromotions);
+
+            // Debug each promotion
+            for (Promotion promo : activePromotions) {
+                logger.info("   🎯 Promotion Debug - ID: {}, Title: {}, Discount: {}%, Dates: {} to {}, Active: {}",
+                        promo.getId(), promo.getTitle(), promo.getDiscountPercentage(),
+                        promo.getStartDate(), promo.getEndDate(), promo.isCurrentlyActive());
+            }
+
+        } catch (Exception e) {
+            response.put("error", e.getMessage());
+            logger.error("Error debugging promotions: ", e);
+        }
+        return response;
     }
 
     // Debug endpoint to check property images

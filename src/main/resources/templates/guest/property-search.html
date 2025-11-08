@@ -380,9 +380,9 @@
         <nav class="nav-container">
             <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
             
-            <ul class="nav-links">
-                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
-                <li><a th:href="@{/guest/search}" class="active">Find Stays</a></li>
+                   <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}" class="active">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
                 <li><a th:href="@{/guest/bookings}">My Bookings</a></li>
                 <li><a th:href="@{/guest/favorites}">Favorites</a></li>
                 <li><a th:href="@{/guest/profile}">Profile</a></li>
@@ -463,16 +463,16 @@
                                      data-bathrooms=${property.bathrooms},
                                      data-address=${property.address}">
                     
-                    <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
-                         th:src="@{${property.mainImageUrl.startsWith('/') ? property.mainImageUrl : '/properties/' + property.mainImageUrl}}" 
-                         th:alt="${property.title}" 
-                         class="property-image"
-                         onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
-                    <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
-                         src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
-                         th:alt="${property.title}" 
-                         class="property-image">
-                    <div class="property-info">
+                 <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                        th:src="@{${property.getFormattedMainImageUrl()}}" 
+                        th:alt="${property.title}" 
+                        class="property-image"
+                        onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                   <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                    src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                    th:alt="${property.title}" 
+                    class="property-image">
+                                    <div class="property-info">
                         <div>
                             <div class="property-header">
                                 <h3 class="property-title" th:text="${property.title}">Property Title</h3>

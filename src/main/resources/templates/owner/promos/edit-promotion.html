@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Promotion - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Reuse the same CSS from create-promotion.html */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #fafbfc;
+            min-height: 100vh;
+            color: #1f2937;
+        }
+
+        .top-header {
+            background: #1f2937;
+            padding: 0 40px;
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo-section h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .user-section {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .user-info {
+            text-align: right;
+        }
+
+        .user-name {
+            font-weight: 500;
+            font-size: 14px;
+            color: #ffffff;
+        }
+
+        .user-email {
+            font-size: 13px;
+            color: #d1d5db;
+            margin-top: 2px;
+        }
+
+        .logout-btn {
+            background: #374151;
+            color: #ffffff;
+            padding: 8px 16px;
+            border: 1px solid #4b5563;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            background: #4b5563;
+            border-color: #6b7280;
+        }
+
+        .navigation {
+            background: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            padding: 0 40px;
+        }
+
+        .nav-link {
+            padding: 16px 24px;
+            text-decoration: none;
+            color: #6b7280;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+
+        .nav-link:hover {
+            color: #111827;
+            border-bottom-color: #111827;
+        }
+
+        .nav-link.active {
+            color: #111827;
+            border-bottom-color: #111827;
+        }
+
+        .main-content {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #333;
+            font-weight: 700;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: #111827;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #374151;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border-left: 4px solid;
+        }
+
+        .alert-error {
+            background: #fef2f2;
+            border-color: #dc2626;
+            color: #991b1b;
+        }
+
+        .content-section {
+            background: #ffffff;
+            padding: 32px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 24px;
+        }
+
+        .content-section h3 {
+            color: #111827;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #374151;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #111827;
+            box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.1);
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .form-help {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-top: 6px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 20px;
+            }
+
+            .page-header {
+                flex-direction: column;
+                gap: 16px;
+                align-items: flex-start;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Header & Navigation (same as create-promotion.html) -->
+    <div class="top-header">
+        <div class="logo-section">
+            <h1>HomeFindr</h1>
+        </div>
+        <div class="user-section">
+            <div class="user-info">
+                <div class="user-name" th:text="${user.fullName}">Owner Name</div>
+                <div class="user-email" th:text="${user.email}">owner@email.com</div>
+            </div>
+            <form action="/logout" method="post" style="margin: 0;">
+                <button type="submit" class="logout-btn">Logout</button>
+            </form>
+        </div>
+    </div>
+
+    <nav class="navigation">
+        <div class="nav-container">
+            <a th:href="@{/owner/dashboard}" class="nav-link">
+                <i class="fas fa-th-large"></i>
+                Dashboard
+            </a>
+            <a th:href="@{/messages}" class="nav-link">
+                <i class="fas fa-envelope"></i>
+                Messages
+            </a>
+            <a th:href="@{/owner/properties}" class="nav-link">
+                <i class="fas fa-home"></i>
+                Properties
+            </a>
+            <a th:href="@{/owner/bookings}" class="nav-link">
+                <i class="fas fa-calendar"></i>
+                Bookings
+            </a>
+            <a th:href="@{/owner/promos}" class="nav-link active">
+                <i class="fas fa-tag"></i>
+                Promotions
+            </a>
+            <a th:href="@{/owner/earnings}" class="nav-link">
+                <i class="fas fa-chart-line"></i>
+                Earnings
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Edit Promotion</h1>
+                <p th:text="'For: ' + ${promotion.property.title}">For: Property Name</p>
+            </div>
+            <a th:href="@{/owner/promos/{id}/list(id=${promotion.property.id})}" class="btn">
+                <i class="fas fa-arrow-left"></i> Back to Promotions
+            </a>
+        </div>
+
+        <!-- Error Messages -->
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i> 
+            <span th:text="${error}"></span>
+        </div>
+
+        <div class="content-section">
+            <form th:action="@{/owner/promos/edit/{id}(id=${promotion.id})}" 
+                  th:object="${promotion}" method="post">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="title">Promotion Title *</label>
+                        <input type="text" id="title" th:field="*{title}" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="promoType">Promotion Type *</label>
+                        <select id="promoType" th:field="*{promoType}" required>
+                            <option th:each="type : ${promoTypes}" 
+                                    th:value="${type}" 
+                                    th:selected="${type == promotion.promoType}"
+                                    th:text="${type}">
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Promotion Description</label>
+                    <textarea id="description" th:field="*{description}" rows="3"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="discountPercentage">Discount Percentage *</label>
+                        <input type="number" id="discountPercentage" th:field="*{discountPercentage}" 
+                               min="1" max="100" step="1" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="startDate">Start Date *</label>
+                        <input type="date" id="startDate" th:field="*{startDate}" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="endDate">End Date *</label>
+                        <input type="date" id="endDate" th:field="*{endDate}" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="usageLimit">Usage Limit (Optional)</label>
+                    <input type="number" id="usageLimit" th:field="*{usageLimit}" min="1">
+                    <div class="form-help" th:if="${promotion.currentUsage > 0}">
+                        Currently used: <span th:text="${promotion.currentUsage}">0</span> times
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="isActive" th:field="*{isActive}">
+                        <label for="isActive">Active Promotion</label>
+                    </div>
+                    <div class="form-help">Uncheck to temporarily disable this promotion</div>
+                </div>
+
+                <div style="display: flex; gap: 12px; margin-top: 24px;">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Update Promotion
+                    </button>
+                    <a th:href="@{/owner/promos/{id}/list(id=${promotion.property.id})}" class="btn">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const startDate = document.getElementById('startDate');
+            const endDate = document.getElementById('endDate');
+            
+            startDate.addEventListener('change', function() {
+                endDate.min = this.value;
+            });
+            
+            endDate.addEventListener('change', function() {
+                if (startDate.value && this.value < startDate.value) {
+                    alert('End date cannot be before start date');
+                    this.value = startDate.value;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
