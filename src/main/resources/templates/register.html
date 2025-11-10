@@ -4,8 +4,205 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - HomeFindr</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/register.css}">
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #000;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: #fff;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+            width: 100%;
+            max-width: 480px;
+            padding: 48px 40px;
+            animation: slideIn 0.4s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h2 {
+            color: #000;
+            font-size: 32px;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 15px;
+            margin-bottom: 0;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #000;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"],
+        input[type="file"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #d0d0d0;
+            border-radius: 4px;
+            font-size: 15px;
+            transition: all 0.2s ease;
+            background: #fff;
+            color: #000;
+        }
+
+        input[type="text"]:focus,
+        input[type="email"]:focus,
+        input[type="password"]:focus,
+        input[type="file"]:focus {
+            outline: none;
+            border-color: #000;
+            box-shadow: 0 0 0 1px #000;
+        }
+
+        input::placeholder {
+            color: #999;
+        }
+
+        .helper-text {
+            font-size: 13px;
+            color: #666;
+            margin-top: 6px;
+        }
+
+        .password-match {
+            font-size: 13px;
+            margin-top: 6px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .password-match.show {
+            display: block;
+        }
+
+        .password-match.match {
+            background: #f0f0f0;
+            color: #000;
+            border: 1px solid #d0d0d0;
+        }
+
+        .password-match.no-match {
+            background: #f0f0f0;
+            color: #666;
+            border: 1px solid #d0d0d0;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: #000;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 8px;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #333;
+        }
+
+        .btn-primary:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .btn-primary:active {
+            background: #000;
+            transform: scale(0.98);
+        }
+
+        .divider {
+            text-align: center;
+            margin: 32px 0;
+            position: relative;
+        }
+
+        .divider::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 100%;
+            height: 1px;
+            background: #e0e0e0;
+        }
+
+        .divider span {
+            background: #fff;
+            padding: 0 16px;
+            color: #999;
+            font-size: 13px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 0;
+        }
+
+        .login-link a {
+            color: #000;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            transition: opacity 0.2s ease;
+        }
+
+        .login-link a:hover {
+            opacity: 0.7;
+        }
+
         /* Modal Styles */
         .modal {
             display: none;
@@ -15,170 +212,370 @@
             top: 0;
             width: 100%;
             height: 100%;
-            background-color: rgba(0,0,0,0.5);
+            background-color: rgba(0, 0, 0, 0.8);
+            animation: fadeIn 0.3s ease;
         }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
         .modal-content {
-            background-color: white;
+            background-color: #fff;
             margin: 5% auto;
-            padding: 0;
-            border-radius: 10px;
-            width: 80%;
+            border-radius: 4px;
+            width: 90%;
             max-width: 600px;
-            max-height: 80vh;
-            overflow-y: auto;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-            position: relative;
+            max-height: 85vh;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            animation: slideInModal 0.3s ease-out;
         }
+
+        @keyframes slideInModal {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         .modal-header {
-            background: #007bff;
-            color: white;
-            padding: 20px;
-            border-radius: 10px 10px 0 0;
+            background: #000;
+            color: #fff;
+            padding: 24px;
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: flex-start;
         }
+
+        .modal-header h3 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .modal-header p {
+            font-size: 14px;
+            color: #ccc;
+        }
+
         .close-btn {
             background: none;
             border: none;
-            color: white;
-            font-size: 24px;
+            color: #fff;
+            font-size: 28px;
             cursor: pointer;
             padding: 0;
-            width: 30px;
-            height: 30px;
+            width: 32px;
+            height: 32px;
             display: flex;
             align-items: center;
             justify-content: center;
+            line-height: 1;
+            transition: background 0.2s;
         }
+
         .close-btn:hover {
-            background: rgba(255,255,255,0.2);
-            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
         }
+
         .modal-body {
-            padding: 20px;
-            max-height: 50vh;
+            padding: 24px;
             overflow-y: auto;
+            flex: 1;
         }
-        .modal-footer {
-            padding: 15px 20px;
-            background: #f8f9fa;
-            border-radius: 0 0 10px 10px;
-            text-align: right;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: all 0.3s;
-        }
-        .btn-primary {
-            background: #007bff;
-            color: white;
-        }
-        .btn-primary:hover:not(:disabled) {
-            background: #0056b3;
-        }
-        .btn-primary:disabled {
-            background: #6c757d;
-            cursor: not-allowed;
-        }
-        .btn-secondary {
-            background: #6c757d;
-            color: white;
-        }
-        .btn-secondary:hover {
-            background: #545b62;
-        }
-        .btn-danger {
-            background: #dc3545;
-            color: white;
-        }
-        .btn-danger:hover {
-            background: #c82333;
-        }
+
         .agreement-text {
-            max-height: 300px;
-            overflow-y: auto;
-            padding: 15px;
-            background: #f8f9fa;
-            border-radius: 5px;
-            margin: 15px 0;
-            border: 1px solid #dee2e6;
-        }
-        .agreement-section {
+            padding: 20px;
+            background: #f8f8f8;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
             margin-bottom: 20px;
         }
-        .agreement-section h5 {
-            color: #007bff;
-            margin-bottom: 10px;
+
+        .agreement-section {
+            margin-bottom: 24px;
         }
+
+        .agreement-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .agreement-section h5 {
+            color: #000;
+            margin-bottom: 12px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .agreement-section ul {
+            margin-left: 20px;
+        }
+
+        .agreement-section li {
+            margin-bottom: 8px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .important-note {
+            background: #fff;
+            padding: 16px;
+            border-radius: 4px;
+            border-left: 3px solid #000;
+            margin-top: 20px;
+        }
+
         .checkbox-container {
             display: flex;
             align-items: flex-start;
-            gap: 10px;
-            margin: 20px 0;
-            padding: 15px;
-            background: #e7f3ff;
-            border-radius: 5px;
-            border: 1px solid #b3d9ff;
+            gap: 12px;
+            padding: 16px;
+            background: #f8f8f8;
+            border-radius: 4px;
+            border: 1px solid #d0d0d0;
         }
+
         .checkbox-container input[type="checkbox"] {
             margin-top: 3px;
-            transform: scale(1.2);
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .checkbox-label {
+            flex: 1;
+        }
+
+        .checkbox-label strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #000;
+        }
+
+        .checkbox-label small {
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .modal-footer {
+            padding: 20px 24px;
+            background: #f8f8f8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary {
+            background: #fff;
+            color: #000;
+            border: 1px solid #d0d0d0;
+        }
+
+        .btn-secondary:hover {
+            background: #f8f8f8;
+        }
+
+        .btn-modal-primary {
+            background: #000;
+            color: #fff;
+        }
+
+        .btn-modal-primary:hover:not(:disabled) {
+            background: #333;
+        }
+
+        .btn-modal-primary:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            min-width: 300px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            animation: toastSlideIn 0.3s ease-out;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        @keyframes toastSlideIn {
+            from {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .toast.toast-error {
+            border-left: 3px solid #000;
+        }
+
+        .toast.toast-success {
+            border-left: 3px solid #000;
+        }
+
+        .toast-content {
+            flex: 1;
+            color: #000;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 20px;
+            line-height: 1;
+            padding: 0;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+
+        .toast-close:hover {
+            color: #000;
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                padding: 40px 32px;
+            }
+
+            h2 {
+                font-size: 28px;
+            }
+
+            .modal-content {
+                margin: 10px;
+                width: calc(100% - 20px);
+                max-height: calc(100vh - 20px);
+            }
+
+            .modal-footer {
+                flex-direction: column;
+                gap: 12px;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .toast-container {
+                top: 16px;
+                right: 16px;
+                left: 16px;
+            }
+
+            .toast {
+                min-width: auto;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .container {
+                padding: 32px 24px;
+            }
+
+            h2 {
+                font-size: 24px;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h2>Register</h2>
-        
-        <!-- Error/Success Messages -->
-        <div th:if="${param.error}" style="color:red; background: #ffe6e6; padding: 10px; border-radius: 5px; margin: 10px 0;">
-            ❌ <span th:text="${param.error}">There was an error with your registration. Please try again.</span>
-        </div>
-        <div th:if="${message}" style="color:green; background: #e6ffe6; padding: 10px; border-radius: 5px; margin: 10px 0;">
-            ✅ <span th:text="${message}"></span>
+        <div class="logo">
+            <h2>HomeFindr</h2>
+            <p class="subtitle">Create your account</p>
         </div>
         
         <!-- Registration Form -->
-        <form id="registerForm" method="post" th:action="@{/register}" enctype="multipart/form-data" style="max-width: 500px; margin: 0 auto;">
-            <div style="margin-bottom: 15px;">
-                <label for="fullName" style="display: block; margin-bottom: 5px;"><strong>Full Name:</strong></label>
-                <input type="text" id="fullName" name="fullName" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+        <form id="registerForm" method="post" th:action="@{/register}" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="fullName">Full Name</label>
+                <input type="text" id="fullName" name="fullName" placeholder="John Doe" required>
             </div>
             
-            <div style="margin-bottom: 15px;">
-                <label for="email" style="display: block; margin-bottom: 5px;"><strong>Email:</strong></label>
-                <input type="email" id="email" name="email" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" placeholder="john@example.com" required>
             </div>
             
-            <div style="margin-bottom: 15px;">
-                <label for="password" style="display: block; margin-bottom: 5px;"><strong>Password:</strong></label>
-                <input type="password" id="password" name="password" required minlength="6" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                <small style="color: #666;">Must be at least 6 characters long</small>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" required minlength="6">
+                <div class="helper-text">Must be at least 6 characters</div>
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" placeholder="Re-enter your password" required>
+                <div id="passwordMatch" class="password-match"></div>
             </div>
             
-            <div style="margin-bottom: 20px;">
-                <label for="licenseImage" style="display: block; margin-bottom: 5px;"><strong>Real Estate License (Optional):</strong></label>
-                <input type="file" id="licenseImage" name="licenseImage" accept="image/*" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                <small style="color: #666;">Upload your license to register as a property owner and earn money</small>
+            <div class="form-group">
+                <label for="licenseImage">Real Estate License (Optional)</label>
+                <input type="file" id="licenseImage" name="licenseImage" accept="image/*">
+                <div class="helper-text">Upload your license to become a property owner</div>
             </div>
             
             <!-- Hidden agreement acceptance field -->
             <input type="hidden" id="acceptAgreement" name="acceptAgreement" value="false">
             
-            <button type="submit" id="submitBtn" style="width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer;">
-                Register
+            <button type="submit" id="submitBtn" class="btn-primary">
+                Create Account
             </button>
         </form>
 
-        <p style="text-align: center; margin-top: 20px;">Already have an account? <a th:href="@{/login}">Login here</a></p>
+        <div class="divider">
+            <span>or</span>
+        </div>
+
+        <div class="login-link">
+            <a th:href="@{/login}">Already have an account? Sign in</a>
+        </div>
     </div>
 
     <!-- Owner Agreement Modal -->
@@ -186,8 +583,8 @@
         <div class="modal-content">
             <div class="modal-header">
                 <div>
-                    <h2 style="margin: 0;">🏠 Owner Agreement</h2>
-                    <p style="margin: 5px 0 0 0; opacity: 0.9;">Please review and accept the terms to become a property owner</p>
+                    <h3>Owner Agreement</h3>
+                    <p>Review terms to become a property owner</p>
                 </div>
                 <button class="close-btn" id="closeModal">&times;</button>
             </div>
@@ -195,7 +592,7 @@
             <div class="modal-body">
                 <div class="agreement-text">
                     <div class="agreement-section">
-                        <h5>💰 COMMISSION STRUCTURE</h5>
+                        <h5>Commission Structure</h5>
                         <ul>
                             <li><strong>Platform Commission:</strong> 15% per successful booking</li>
                             <li><strong>Owner Receives:</strong> 85% per successful booking</li>
@@ -205,7 +602,7 @@
                     </div>
 
                     <div class="agreement-section">
-                        <h5>✅ OWNER RESPONSIBILITIES</h5>
+                        <h5>Owner Responsibilities</h5>
                         <ul>
                             <li>Provide accurate property descriptions and photos</li>
                             <li>Maintain property quality and cleanliness standards</li>
@@ -217,7 +614,7 @@
                     </div>
 
                     <div class="agreement-section">
-                        <h5>🛡️ PLATFORM SERVICES</h5>
+                        <h5>Platform Services</h5>
                         <ul>
                             <li>Secure payment processing and fraud protection</li>
                             <li>Guest verification and screening</li>
@@ -228,7 +625,7 @@
                     </div>
 
                     <div class="agreement-section">
-                        <h5>📋 CANCELLATION POLICIES</h5>
+                        <h5>Cancellation Policies</h5>
                         <ul>
                             <li><strong>Flexible:</strong> Full refund 1 day before check-in</li>
                             <li><strong>Moderate:</strong> Full refund 5 days before check-in</li>
@@ -236,41 +633,99 @@
                         </ul>
                     </div>
 
-                    <p style="background: #fff3cd; padding: 10px; border-radius: 4px; border-left: 4px solid #ffc107;">
-                        <strong>⚠️ Important:</strong> By accepting this agreement, you acknowledge that you've read, understood, and agree to all terms and conditions above.
-                    </p>
+                    <div class="important-note">
+                        <strong>Important:</strong> By accepting this agreement, you acknowledge that you've read, understood, and agree to all terms and conditions above.
+                    </div>
                 </div>
 
                 <div class="checkbox-container">
                     <input type="checkbox" id="agreeCheckbox">
-                    <div>
-                        <strong>I accept the Owner Agreement</strong><br>
+                    <div class="checkbox-label">
+                        <strong>I accept the Owner Agreement</strong>
                         <small>I agree to pay 15% commission on all bookings and comply with all platform rules and responsibilities. I understand that I will be registered as a PENDING OWNER until my license is verified.</small>
                     </div>
                 </div>
             </div>
             
             <div class="modal-footer">
-                <button type="button" id="cancelBtn" class="btn btn-danger">❌ Cancel Registration</button>
-                <div>
-                    <!-- <button type="button" id="declineBtn" class="btn btn-secondary">Continue as Guest</button> -->
-                    <button type="button" id="acceptBtn" class="btn btn-primary" disabled>✅ Accept & Register as Owner</button>
-                </div>
+                <button type="button" id="cancelBtn" class="btn btn-secondary">Cancel Registration</button>
+                <button type="button" id="acceptBtn" class="btn btn-modal-primary" disabled>Accept & Register as Owner</button>
             </div>
         </div>
     </div>
 
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
     <script>
+        function showToast(message, type = 'error') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            toast.innerHTML = `
+                <div class="toast-content">${message}</div>
+                <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'toastSlideIn 0.3s ease-out reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Check for messages on page load
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('error')) {
+            showToast(urlParams.get('error') || 'Registration error. Please try again.', 'error');
+        }
+        if (urlParams.has('message')) {
+            showToast(urlParams.get('message'), 'success');
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('registerForm');
             const modal = document.getElementById('agreementModal');
+            const password = document.getElementById('password');
+            const confirmPassword = document.getElementById('confirmPassword');
+            const passwordMatch = document.getElementById('passwordMatch');
             const agreeCheckbox = document.getElementById('agreeCheckbox');
             const acceptBtn = document.getElementById('acceptBtn');
-            const declineBtn = document.getElementById('declineBtn');
             const cancelBtn = document.getElementById('cancelBtn');
             const closeModal = document.getElementById('closeModal');
             const acceptAgreementField = document.getElementById('acceptAgreement');
             const licenseImageInput = document.getElementById('licenseImage');
+            const submitBtn = document.getElementById('submitBtn');
+
+            // Real-time password match checker
+            function checkPasswordMatch() {
+                const pass = password.value;
+                const confirm = confirmPassword.value;
+                
+                if (confirm === '') {
+                    passwordMatch.classList.remove('show');
+                    return true;
+                }
+                
+                passwordMatch.classList.add('show');
+                
+                if (pass === confirm) {
+                    passwordMatch.textContent = 'Passwords match';
+                    passwordMatch.classList.remove('no-match');
+                    passwordMatch.classList.add('match');
+                    return true;
+                } else {
+                    passwordMatch.textContent = 'Passwords do not match';
+                    passwordMatch.classList.remove('match');
+                    passwordMatch.classList.add('no-match');
+                    return false;
+                }
+            }
+
+            confirmPassword.addEventListener('input', checkPasswordMatch);
+            password.addEventListener('input', checkPasswordMatch);
 
             // Function to close modal and reset form
             function closeModalAndReset() {
@@ -281,7 +736,7 @@
 
             // Function to submit as guest (no license)
             function submitAsGuest() {
-                licenseImageInput.value = ''; // Clear the file input
+                licenseImageInput.value = '';
                 acceptAgreementField.value = 'false';
                 form.submit();
             }
@@ -290,16 +745,18 @@
             form.addEventListener('submit', function(e) {
                 e.preventDefault();
                 
+                // Check if passwords match
+                if (!checkPasswordMatch()) {
+                    showToast('Passwords do not match', 'error');
+                    return;
+                }
+                
                 const licenseFile = licenseImageInput.files[0];
                 
                 // Check if license image was uploaded
                 if (licenseFile) {
-                    // Show modal for agreement
-                    console.log('License uploaded - showing agreement modal');
                     modal.style.display = 'block';
                 } else {
-                    // No license image - submit directly as GUEST
-                    console.log('No license - submitting as guest');
                     acceptAgreementField.value = 'false';
                     form.submit();
                 }
@@ -308,46 +765,32 @@
             // Enable/disable accept button based on checkbox
             agreeCheckbox.addEventListener('change', function() {
                 acceptBtn.disabled = !this.checked;
-                console.log('Agreement checkbox:', this.checked);
             });
 
             // Accept agreement and submit as PENDING_OWNER
             acceptBtn.addEventListener('click', function() {
                 if (agreeCheckbox.checked) {
-                    console.log('User accepted agreement - registering as PENDING_OWNER');
                     acceptAgreementField.value = 'true';
                     closeModalAndReset();
                     form.submit();
                 }
             });
 
-            // Decline agreement - register as GUEST instead
-            declineBtn.addEventListener('click', function() {
-                console.log('User declined agreement - registering as GUEST');
-                if (confirm('Are you sure? You will be registered as a regular guest without property owner privileges.')) {
-                    submitAsGuest();
-                }
-            });
-
             // Cancel registration completely
             cancelBtn.addEventListener('click', function() {
-                console.log('User canceled registration');
-                if (confirm('Cancel registration? All entered information will be lost.')) {
-                    closeModalAndReset();
-                    form.reset();
-                }
+                closeModalAndReset();
+                form.reset();
+                passwordMatch.classList.remove('show');
             });
 
             // Close modal with X button
             closeModal.addEventListener('click', function() {
-                console.log('Modal closed by X button');
                 closeModalAndReset();
             });
 
             // Close modal when clicking outside
             window.addEventListener('click', function(e) {
                 if (e.target === modal) {
-                    console.log('Modal closed by clicking outside');
                     closeModalAndReset();
                 }
             });
@@ -355,7 +798,6 @@
             // Escape key to close modal
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape' && modal.style.display === 'block') {
-                    console.log('Modal closed by Escape key');
                     closeModalAndReset();
                 }
             });

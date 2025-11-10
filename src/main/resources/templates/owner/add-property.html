@@ -589,19 +589,18 @@
                     <label for="propertyType" class="required">Property Type</label>
                     <select id="propertyType" name="propertyType" required>
                         <option value="">Select Property Type</option>
-                        <option value="APARTMENT" th:selected="${param.propertyType == 'APARTMENT'}">APARTMENT</option>
-                        <option value="HOUSE" th:selected="${param.propertyType == 'HOUSE'}">HOUSE</option>
+            
                         <option value="HOTEL" th:selected="${param.propertyType == 'HOTEL'}">HOTEL</option>
-                        <option value="RESORT" th:selected="${param.propertyType == 'RESORT'}">RESORT</option>
-                        <option value="VILLA" th:selected="${param.propertyType == 'VILLA'}">VILLA</option>
+                    
                         <option value="BOARDING_HOUSE" th:selected="${param.propertyType == 'BOARDING_HOUSE'}">BOARDING HOUSE</option>
-                        <option value="BEACH_HOUSE" th:selected="${param.propertyType == 'BEACH_HOUSE'}">BEACH HOUSE</option>
-                        <option value="MOUNTAIN_CABIN" th:selected="${param.propertyType == 'MOUNTAIN_CABIN'}">MOUNTAIN CABIN</option>
-                        <option value="CONDO" th:selected="${param.propertyType == 'CONDO'}">CONDO</option>
-                        <option value="GUESTHOUSE" th:selected="${param.propertyType == 'GUESTHOUSE'}">GUESTHOUSE</option>
-                    </select>
+                       
                 </div>
-
+                <div id="commissionInfo" class="form-group" style="display: none;">
+                    <div style="background: #e8f5e8; padding: 15px; border-radius: 8px; border-left: 4px solid #28a745;">
+                        <h4 style="margin: 0 0 10px 0; color: #155724;">💰 Commission Information</h4>
+                        <p style="margin: 0; color: #155724;" id="commissionText"></p>
+                    </div>
+                </div>
                 <!-- Bedrooms -->
                 <div class="form-group">
                     <label for="bedrooms">Bedrooms</label>
@@ -660,455 +659,491 @@
     
     <script>
         // Leaflet Map Variables
-        let map;
-        let marker;
-        let manualEditMode = {
-            address: false,
-            city: false,
-            location: false,
-            province: false
+// Leaflet Map Variables
+let map;
+let marker;
+let manualEditMode = {
+    address: false,
+    city: false,
+    location: false,
+    province: false
+};
+
+// Image Management
+let selectedImages = [];
+
+// Initialize Map
+function initMap() {
+    // Default center (Manila, Philippines)
+    const defaultCenter = [14.5995, 120.9842];
+    
+    // Initialize map
+    map = L.map('map').setView(defaultCenter, 12);
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Add click listener to map
+    map.on('click', function(e) {
+        placeMarker(e.latlng);
+        updateFormFields(e.latlng);
+    });
+
+    // Add initial marker
+    marker = L.marker(defaultCenter, {
+        draggable: true,
+        autoPan: true
+    }).addTo(map);
+
+    // Add dragend listener to marker
+    marker.on('dragend', function(e) {
+        const position = marker.getLatLng();
+        updateFormFields(position);
+    });
+
+    // Update location status
+    updateLocationStatus(false);
+
+    // Initialize rating display
+    initializeRatingDisplay();
+    
+    // Initialize commission info
+    updateCommissionInfo();
+}
+
+// Initialize Rating Display
+function initializeRatingDisplay() {
+    const starsContainer = document.getElementById('ratingStars');
+    starsContainer.innerHTML = '';
+    
+    // Create 5 empty stars
+    for (let i = 1; i <= 5; i++) {
+        const star = document.createElement('i');
+        star.className = 'fas fa-star star';
+        starsContainer.appendChild(star);
+    }
+    
+    // Show "no ratings" message
+    document.getElementById('ratingText').textContent = 'No bookings yet - Be the first to get reviews!';
+    document.getElementById('ratingText').className = 'rating-text no-rating';
+}
+
+// ✅ NEW: Update commission information based on property type
+function updateCommissionInfo() {
+    const propertyType = document.getElementById('propertyType').value;
+    const commissionInfo = document.getElementById('commissionInfo');
+    const commissionText = document.getElementById('commissionText');
+    
+    if (propertyType === 'HOTEL' || propertyType === 'RESORT' || propertyType === 'GUESTHOUSE') {
+        commissionText.innerHTML = `
+            <strong>Hotel Commission Rate: 12.5%</strong><br>
+            • 10% – 15% range for hotel properties<br>
+            • Ideal for startups or local systems — competitive yet profitable<br>
+            • Applied to each booking
+        `;
+        commissionInfo.style.display = 'block';
+    } else if (propertyType === 'BOARDING_HOUSE') {
+        commissionText.innerHTML = `
+            <strong>Boarding House Commission Rate: 7% per month</strong><br>
+            • Safe middle ground — fair to owners and sustainable for you<br>
+            • Applied to monthly rental income<br>
+            • Perfect for long-term stays
+        `;
+        commissionInfo.style.display = 'block';
+    } else {
+        commissionText.innerHTML = `
+            <strong>Standard Commission Rate: 10%</strong><br>
+            • Applied to each booking<br>
+            • Competitive rate for standard property types
+        `;
+        commissionInfo.style.display = 'block';
+    }
+}
+
+// Enhanced Image Handling
+function handleImageSelection(input) {
+    if (!input.files.length) return;
+    
+    Array.from(input.files).forEach(file => {
+        if (file.type.startsWith('image/')) {
+            // Check if file already exists
+            const existingFile = selectedImages.find(img => img.name === file.name && img.size === file.size);
+            if (!existingFile) {
+                selectedImages.push(file);
+            }
+        }
+    });
+    
+    updateImagePreview();
+    updateUploadStats();
+}
+
+function updateImagePreview() {
+    const preview = document.getElementById('imagePreview');
+    preview.innerHTML = '';
+    
+    selectedImages.forEach((file, index) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const previewItem = document.createElement('div');
+            previewItem.className = 'preview-item';
+            
+            const img = document.createElement('img');
+            img.src = e.target.result;
+            img.className = 'preview-img';
+            img.alt = file.name;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.innerHTML = '×';
+            removeBtn.onclick = () => removeImage(index);
+            
+            const previewInfo = document.createElement('div');
+            previewInfo.className = 'preview-info';
+            
+            const fileName = document.createElement('div');
+            fileName.className = 'preview-name';
+            fileName.textContent = file.name.length > 15 ? 
+                file.name.substring(0, 12) + '...' : file.name;
+            
+            previewInfo.appendChild(fileName);
+            previewItem.appendChild(img);
+            previewItem.appendChild(removeBtn);
+            previewItem.appendChild(previewInfo);
+            preview.appendChild(previewItem);
         };
+        reader.readAsDataURL(file);
+    });
+}
 
-        // Image Management
-        let selectedImages = [];
+function removeImage(index) {
+    selectedImages.splice(index, 1);
+    updateImagePreview();
+    updateUploadStats();
+    updateFileInput();
+}
 
-        // Initialize Map
-        function initMap() {
-            // Default center (Manila, Philippines)
-            const defaultCenter = [14.5995, 120.9842];
-            
-            // Initialize map
-            map = L.map('map').setView(defaultCenter, 12);
+function updateUploadStats() {
+    const stats = document.getElementById('uploadStats');
+    const selectedCount = document.getElementById('selectedCount');
+    const totalSize = document.getElementById('totalSize');
+    
+    if (selectedImages.length > 0) {
+        const totalSizeBytes = selectedImages.reduce((total, file) => total + file.size, 0);
+        const totalSizeMB = (totalSizeBytes / (1024 * 1024)).toFixed(2);
+        
+        selectedCount.textContent = selectedImages.length;
+        totalSize.textContent = totalSizeMB;
+        stats.style.display = 'block';
+    } else {
+        stats.style.display = 'none';
+    }
+}
 
-            // Add OpenStreetMap tiles
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(map);
+function updateFileInput() {
+    // This is a workaround since we can't directly set files property
+    // The actual file handling will be done on the server side
+    console.log('Selected images:', selectedImages.length);
+}
 
-            // Add click listener to map
-            map.on('click', function(e) {
-                placeMarker(e.latlng);
-                updateFormFields(e.latlng);
-            });
-
-            // Add initial marker
-            marker = L.marker(defaultCenter, {
-                draggable: true,
-                autoPan: true
-            }).addTo(map);
-
-            // Add dragend listener to marker
-            marker.on('dragend', function(e) {
-                const position = marker.getLatLng();
-                updateFormFields(position);
-            });
-
-            // Update location status
-            updateLocationStatus(false);
-
-            // Initialize rating display
-            initializeRatingDisplay();
-        }
-
-        // Initialize Rating Display
-        function initializeRatingDisplay() {
-            const starsContainer = document.getElementById('ratingStars');
-            starsContainer.innerHTML = '';
-            
-            // Create 5 empty stars
-            for (let i = 1; i <= 5; i++) {
-                const star = document.createElement('i');
-                star.className = 'fas fa-star star';
-                starsContainer.appendChild(star);
-            }
-            
-            // Show "no ratings" message
-            document.getElementById('ratingText').textContent = 'No bookings yet - Be the first to get reviews!';
-            document.getElementById('ratingText').className = 'rating-text no-rating';
-        }
-
-        // Enhanced Image Handling
-        function handleImageSelection(input) {
-            if (!input.files.length) return;
-            
-            Array.from(input.files).forEach(file => {
-                if (file.type.startsWith('image/')) {
-                    // Check if file already exists
-                    const existingFile = selectedImages.find(img => img.name === file.name && img.size === file.size);
-                    if (!existingFile) {
-                        selectedImages.push(file);
-                    }
-                }
-            });
-            
-            updateImagePreview();
-            updateUploadStats();
-        }
-
-        function updateImagePreview() {
-            const preview = document.getElementById('imagePreview');
-            preview.innerHTML = '';
-            
-            selectedImages.forEach((file, index) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const previewItem = document.createElement('div');
-                    previewItem.className = 'preview-item';
-                    
-                    const img = document.createElement('img');
-                    img.src = e.target.result;
-                    img.className = 'preview-img';
-                    img.alt = file.name;
-                    
-                    const removeBtn = document.createElement('button');
-                    removeBtn.className = 'remove-btn';
-                    removeBtn.innerHTML = '×';
-                    removeBtn.onclick = () => removeImage(index);
-                    
-                    const previewInfo = document.createElement('div');
-                    previewInfo.className = 'preview-info';
-                    
-                    const fileName = document.createElement('div');
-                    fileName.className = 'preview-name';
-                    fileName.textContent = file.name.length > 15 ? 
-                        file.name.substring(0, 12) + '...' : file.name;
-                    
-                    previewInfo.appendChild(fileName);
-                    previewItem.appendChild(img);
-                    previewItem.appendChild(removeBtn);
-                    previewItem.appendChild(previewInfo);
-                    preview.appendChild(previewItem);
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
-        function removeImage(index) {
-            selectedImages.splice(index, 1);
-            updateImagePreview();
-            updateUploadStats();
-            updateFileInput();
-        }
-
-        function updateUploadStats() {
-            const stats = document.getElementById('uploadStats');
-            const selectedCount = document.getElementById('selectedCount');
-            const totalSize = document.getElementById('totalSize');
-            
-            if (selectedImages.length > 0) {
-                const totalSizeBytes = selectedImages.reduce((total, file) => total + file.size, 0);
-                const totalSizeMB = (totalSizeBytes / (1024 * 1024)).toFixed(2);
-                
-                selectedCount.textContent = selectedImages.length;
-                totalSize.textContent = totalSizeMB;
-                stats.style.display = 'block';
-            } else {
-                stats.style.display = 'none';
-            }
-        }
-
-        function updateFileInput() {
-            // This is a workaround since we can't directly set files property
-            // The actual file handling will be done on the server side
-            console.log('Selected images:', selectedImages.length);
-        }
-
-        // Drag and Drop functionality
-        function setupDragAndDrop() {
-            const dropZone = document.getElementById('fileDropZone');
-            
-            dropZone.addEventListener('dragover', function(e) {
-                e.preventDefault();
-                dropZone.classList.add('dragover');
-            });
-            
-            dropZone.addEventListener('dragleave', function(e) {
-                e.preventDefault();
-                dropZone.classList.remove('dragover');
-            });
-            
-            dropZone.addEventListener('drop', function(e) {
-                e.preventDefault();
-                dropZone.classList.remove('dragover');
-                
-                const files = Array.from(e.dataTransfer.files);
-                files.forEach(file => {
-                    if (file.type.startsWith('image/')) {
-                        selectedImages.push(file);
-                    }
-                });
-                
-                updateImagePreview();
-                updateUploadStats();
-            });
-        }
-
-        // Search location using OpenStreetMap Nominatim
-        function searchLocation() {
-            const query = document.getElementById('locationSearch').value.trim();
-            if (!query) return;
-
-            // Show loading
-            const searchInput = document.getElementById('locationSearch');
-            const originalPlaceholder = searchInput.placeholder;
-            searchInput.placeholder = 'Searching...';
-
-            // Use OpenStreetMap Nominatim for geocoding
-            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Philippines')}&limit=5`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data && data.length > 0) {
-                        const result = data[0];
-                        const lat = parseFloat(result.lat);
-                        const lng = parseFloat(result.lon);
-                        const location = L.latLng(lat, lng);
-
-                        // Center map on result
-                        map.setView(location, 16);
-
-                        // Place marker
-                        placeMarker(location);
-                        updateFormFields(location, result.display_name);
-                    } else {
-                        alert('Location not found. Please try a different search term.');
-                    }
-                })
-                .catch(error => {
-                    console.error('Search error:', error);
-                    alert('Search failed. Please try again.');
-                })
-                .finally(() => {
-                    searchInput.placeholder = originalPlaceholder;
-                });
-        }
-
-        // Place marker on map
-        function placeMarker(location) {
-            if (marker) {
-                marker.setLatLng(location);
-            } else {
-                marker = L.marker(location, {
-                    draggable: true,
-                    autoPan: true
-                }).addTo(map);
-            }
-        }
-
-        // Update form fields with location data
-        function updateFormFields(location, address = null) {
-            const lat = location.lat ? location.lat : location[0];
-            const lng = location.lng ? location.lng : location[1];
-            
-            // Update hidden fields
-            document.getElementById('selectedLat').value = lat;
-            document.getElementById('selectedLng').value = lng;
-            
-            // Update coordinates display
-            document.getElementById('displayCoords').textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
-            document.getElementById('coordinatesDisplay').style.display = 'block';
-            
-            // If address is provided, use it
-            if (address) {
-                document.getElementById('selectedAddress').value = address;
-                document.getElementById('displayAddress').textContent = address;
-            }
-            
-            // Always reverse geocode to get detailed address
-            reverseGeocode(lat, lng);
-            
-            // Update location status
-            updateLocationStatus(true);
-        }
-
-        // Reverse geocode coordinates to address
-        function reverseGeocode(lat, lng) {
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data && data.display_name) {
-                        extractLocationInfo(data.address, data.display_name);
-                    }
-                })
-                .catch(error => {
-                    console.error('Reverse geocode error:', error);
-                });
-        }
-
-        // Extract location info from address components
-        function extractLocationInfo(address, fullAddress) {
-            // Show address details section
-            document.getElementById('addressDetails').style.display = 'block';
-            
-            // Build full address if not in manual edit mode
-            if (!manualEditMode.address) {
-                document.getElementById('address').value = fullAddress;
-            }
-            
-            // Extract city/municipality if not in manual edit mode
-            if (!manualEditMode.city) {
-                if (address.city) {
-                    document.getElementById('city').value = address.city;
-                } else if (address.town) {
-                    document.getElementById('city').value = address.town;
-                } else if (address.municipality) {
-                    document.getElementById('city').value = address.municipality;
-                } else {
-                    document.getElementById('city').value = 'Unknown';
-                }
-            }
-            
-            // Extract area/barangay if not in manual edit mode
-            if (!manualEditMode.location) {
-                if (address.suburb) {
-                    document.getElementById('location').value = address.suburb;
-                } else if (address.village) {
-                    document.getElementById('location').value = address.village;
-                } else if (address.neighbourhood) {
-                    document.getElementById('location').value = address.neighbourhood;
-                } else if (address.city_district) {
-                    document.getElementById('location').value = address.city_district;
-                } else {
-                    document.getElementById('location').value = 'Unknown';
-                }
-            }
-
-            // Extract province if not in manual edit mode
-            if (!manualEditMode.province) {
-                if (address.state) {
-                    document.getElementById('province').value = address.state;
-                } else if (address.province) {
-                    document.getElementById('province').value = address.province;
-                } else if (address.region) {
-                    document.getElementById('province').value = address.region;
-                } else {
-                    document.getElementById('province').value = 'Unknown';
-                }
-            }
-        }
-
-        // Toggle manual edit mode for address fields
-        function toggleEdit(field) {
-            const input = document.getElementById(field);
-            const button = event.target;
-            
-            manualEditMode[field] = !manualEditMode[field];
-            
-            if (manualEditMode[field]) {
-                input.readOnly = false;
-                input.style.background = '#fff';
-                input.style.border = '2px solid #667eea';
-                button.textContent = 'Save & Lock';
-                button.style.background = '#28a745';
-            } else {
-                input.readOnly = true;
-                input.style.background = '#fff';
-                input.style.border = '1px solid #ddd';
-                button.textContent = 'Edit Manually';
-                button.style.background = '#6c757d';
-            }
-        }
-
-        // Update location status indicator
-        function updateLocationStatus(hasLocation) {
-            const statusIndicator = document.getElementById('locationStatus');
-            const statusText = document.getElementById('locationStatusText');
-            
-            if (hasLocation) {
-                statusIndicator.className = 'status-indicator active';
-                statusText.textContent = 'Location selected ✓';
-                statusText.style.color = '#28a745';
-            } else {
-                statusIndicator.className = 'status-indicator';
-                statusText.textContent = 'No location selected';
-                statusText.style.color = '#dc3545';
-            }
-        }
-
-        // Enter key support for search
-        document.getElementById('locationSearch').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                searchLocation();
+// Drag and Drop functionality
+function setupDragAndDrop() {
+    const dropZone = document.getElementById('fileDropZone');
+    
+    dropZone.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+    
+    dropZone.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+    });
+    
+    dropZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        
+        const files = Array.from(e.dataTransfer.files);
+        files.forEach(file => {
+            if (file.type.startsWith('image/')) {
+                selectedImages.push(file);
             }
         });
+        
+        updateImagePreview();
+        updateUploadStats();
+    });
+}
 
-        // Initialize when page loads
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('Add Property page loaded with Leaflet');
-            initMap();
-            setupDragAndDrop();
-            
-            // Populate form fields if they exist in URL parameters
-            populateFormFromUrl();
+// Search location using OpenStreetMap Nominatim
+function searchLocation() {
+    const query = document.getElementById('locationSearch').value.trim();
+    if (!query) return;
+
+    // Show loading
+    const searchInput = document.getElementById('locationSearch');
+    const originalPlaceholder = searchInput.placeholder;
+    searchInput.placeholder = 'Searching...';
+
+    // Use OpenStreetMap Nominatim for geocoding
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Philippines')}&limit=5`)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.length > 0) {
+                const result = data[0];
+                const lat = parseFloat(result.lat);
+                const lng = parseFloat(result.lon);
+                const location = L.latLng(lat, lng);
+
+                // Center map on result
+                map.setView(location, 16);
+
+                // Place marker
+                placeMarker(location);
+                updateFormFields(location, result.display_name);
+            } else {
+                alert('Location not found. Please try a different search term.');
+            }
+        })
+        .catch(error => {
+            console.error('Search error:', error);
+            alert('Search failed. Please try again.');
+        })
+        .finally(() => {
+            searchInput.placeholder = originalPlaceholder;
         });
+}
 
-        function populateFormFromUrl() {
-            const urlParams = new URLSearchParams(window.location.search);
-            
-            const fields = [
-                'title', 'description', 'address', 'city', 'location', 'province',
-                'pricePerNight', 'propertyType', 'bedrooms', 'bathrooms', 'maxGuests'
-            ];
-            
-            fields.forEach(field => {
-                const value = urlParams.get(field);
-                if (value) {
-                    const element = document.getElementById(field);
-                    if (element) {
-                        element.value = value;
-                        // If address fields are populated, show the address section
-                        if (field === 'address' || field === 'city' || field === 'location' || field === 'province') {
-                            document.getElementById('addressDetails').style.display = 'block';
-                            updateLocationStatus(true);
-                        }
-                    }
-                }
-            });
+// Place marker on map
+function placeMarker(location) {
+    if (marker) {
+        marker.setLatLng(location);
+    } else {
+        marker = L.marker(location, {
+            draggable: true,
+            autoPan: true
+        }).addTo(map);
+    }
+}
+
+// Update form fields with location data
+function updateFormFields(location, address = null) {
+    const lat = location.lat ? location.lat : location[0];
+    const lng = location.lng ? location.lng : location[1];
+    
+    // Update hidden fields
+    document.getElementById('selectedLat').value = lat;
+    document.getElementById('selectedLng').value = lng;
+    
+    // Update coordinates display
+    document.getElementById('displayCoords').textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
+    document.getElementById('coordinatesDisplay').style.display = 'block';
+    
+    // If address is provided, use it
+    if (address) {
+        document.getElementById('selectedAddress').value = address;
+        document.getElementById('displayAddress').textContent = address;
+    }
+    
+    // Always reverse geocode to get detailed address
+    reverseGeocode(lat, lng);
+    
+    // Update location status
+    updateLocationStatus(true);
+}
+
+// Reverse geocode coordinates to address
+function reverseGeocode(lat, lng) {
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.display_name) {
+                extractLocationInfo(data.address, data.display_name);
+            }
+        })
+        .catch(error => {
+            console.error('Reverse geocode error:', error);
+        });
+}
+
+// Extract location info from address components
+function extractLocationInfo(address, fullAddress) {
+    // Show address details section
+    document.getElementById('addressDetails').style.display = 'block';
+    
+    // Build full address if not in manual edit mode
+    if (!manualEditMode.address) {
+        document.getElementById('address').value = fullAddress;
+    }
+    
+    // Extract city/municipality if not in manual edit mode
+    if (!manualEditMode.city) {
+        if (address.city) {
+            document.getElementById('city').value = address.city;
+        } else if (address.town) {
+            document.getElementById('city').value = address.town;
+        } else if (address.municipality) {
+            document.getElementById('city').value = address.municipality;
+        } else {
+            document.getElementById('city').value = 'Unknown';
         }
+    }
+    
+    // Extract area/barangay if not in manual edit mode
+    if (!manualEditMode.location) {
+        if (address.suburb) {
+            document.getElementById('location').value = address.suburb;
+        } else if (address.village) {
+            document.getElementById('location').value = address.village;
+        } else if (address.neighbourhood) {
+            document.getElementById('location').value = address.neighbourhood;
+        } else if (address.city_district) {
+            document.getElementById('location').value = address.city_district;
+        } else {
+            document.getElementById('location').value = 'Unknown';
+        }
+    }
 
-        // Enhanced form validation
-        document.getElementById('propertyForm').addEventListener('submit', function(e) {
-            const title = document.getElementById('title').value.trim();
-            const description = document.getElementById('description').value.trim();
-            const address = document.getElementById('address').value.trim();
-            const city = document.getElementById('city').value.trim();
-            const location = document.getElementById('location').value.trim();
-            const province = document.getElementById('province').value.trim();
-            const price = document.getElementById('pricePerNight').value;
-            const propertyType = document.getElementById('propertyType').value;
-            const selectedLat = document.getElementById('selectedLat').value;
-            const selectedLng = document.getElementById('selectedLng').value;
-            
-            // Basic validation
-            if (!title || !description || !address || !city || !location || !province || !price || !propertyType) {
-                e.preventDefault();
-                alert('Please fill in all required fields.');
-                return false;
+    // Extract province if not in manual edit mode
+    if (!manualEditMode.province) {
+        if (address.state) {
+            document.getElementById('province').value = address.state;
+        } else if (address.province) {
+            document.getElementById('province').value = address.province;
+        } else if (address.region) {
+            document.getElementById('province').value = address.region;
+        } else {
+            document.getElementById('province').value = 'Unknown';
+        }
+    }
+}
+
+// Toggle manual edit mode for address fields
+function toggleEdit(field) {
+    const input = document.getElementById(field);
+    const button = event.target;
+    
+    manualEditMode[field] = !manualEditMode[field];
+    
+    if (manualEditMode[field]) {
+        input.readOnly = false;
+        input.style.background = '#fff';
+        input.style.border = '2px solid #667eea';
+        button.textContent = 'Save & Lock';
+        button.style.background = '#28a745';
+    } else {
+        input.readOnly = true;
+        input.style.background = '#fff';
+        input.style.border = '1px solid #ddd';
+        button.textContent = 'Edit Manually';
+        button.style.background = '#6c757d';
+    }
+}
+
+// Update location status indicator
+function updateLocationStatus(hasLocation) {
+    const statusIndicator = document.getElementById('locationStatus');
+    const statusText = document.getElementById('locationStatusText');
+    
+    if (hasLocation) {
+        statusIndicator.className = 'status-indicator active';
+        statusText.textContent = 'Location selected ✓';
+        statusText.style.color = '#28a745';
+    } else {
+        statusIndicator.className = 'status-indicator';
+        statusText.textContent = 'No location selected';
+        statusText.style.color = '#dc3545';
+    }
+}
+
+// Enter key support for search
+document.getElementById('locationSearch').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        searchLocation();
+    }
+});
+
+// Initialize when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Add Property page loaded with Leaflet');
+    initMap();
+    setupDragAndDrop();
+    
+    // Populate form fields if they exist in URL parameters
+    populateFormFromUrl();
+});
+
+function populateFormFromUrl() {
+    const urlParams = new URLSearchParams(window.location.search);
+    
+    const fields = [
+        'title', 'description', 'address', 'city', 'location', 'province',
+        'pricePerNight', 'propertyType', 'bedrooms', 'bathrooms', 'maxGuests'
+    ];
+    
+    fields.forEach(field => {
+        const value = urlParams.get(field);
+        if (value) {
+            const element = document.getElementById(field);
+            if (element) {
+                element.value = value;
+                // If address fields are populated, show the address section
+                if (field === 'address' || field === 'city' || field === 'location' || field === 'province') {
+                    document.getElementById('addressDetails').style.display = 'block';
+                    updateLocationStatus(true);
+                }
             }
-            
-            if (parseFloat(price) < 0) {
-                e.preventDefault();
-                alert('Price cannot be negative.');
-                return false;
-            }
-            
-            // Check if location is selected on map
-            if (!selectedLat || !selectedLng) {
-                e.preventDefault();
-                alert('Please select a location on the map by clicking or searching for a place.');
-                return false;
-            }
-            
-            // Check if at least one image is selected
-            if (selectedImages.length === 0) {
-                e.preventDefault();
-                alert('Please select at least one image for your property.');
-                return false;
-            }
-            
-            return true;
-        });
+        }
+    });
+}
+
+// Enhanced form validation
+document.getElementById('propertyForm').addEventListener('submit', function(e) {
+    const title = document.getElementById('title').value.trim();
+    const description = document.getElementById('description').value.trim();
+    const address = document.getElementById('address').value.trim();
+    const city = document.getElementById('city').value.trim();
+    const location = document.getElementById('location').value.trim();
+    const province = document.getElementById('province').value.trim();
+    const price = document.getElementById('pricePerNight').value;
+    const propertyType = document.getElementById('propertyType').value;
+    const selectedLat = document.getElementById('selectedLat').value;
+    const selectedLng = document.getElementById('selectedLng').value;
+    
+    // Basic validation
+    if (!title || !description || !address || !city || !location || !province || !price || !propertyType) {
+        e.preventDefault();
+        alert('Please fill in all required fields.');
+        return false;
+    }
+    
+    if (parseFloat(price) < 0) {
+        e.preventDefault();
+        alert('Price cannot be negative.');
+        return false;
+    }
+    
+    // Check if location is selected on map
+    if (!selectedLat || !selectedLng) {
+        e.preventDefault();
+        alert('Please select a location on the map by clicking or searching for a place.');
+        return false;
+    }
+    
+    // Check if at least one image is selected
+    if (selectedImages.length === 0) {
+        e.preventDefault();
+        alert('Please select at least one image for your property.');
+        return false;
+    }
+    
+    return true;
+});
     </script>
 </body>
 </html>

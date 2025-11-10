@@ -25,7 +25,69 @@ public class PromotionService {
     @Autowired
     private PropertyService propertyService;
 
+    // ✅ NEW: Determine property type based on property characteristics
+    public Promotion.PropertyType determinePropertyType(Property property) {
+        // Simple heuristic: if property has "boarding" in title or description, or has
+        // multiple rooms for long-term
+        if (property.getTitle().toLowerCase().contains("boarding") ||
+                property.getTitle().toLowerCase().contains("bh") ||
+                property.getDescription().toLowerCase().contains("boarding") ||
+                property.getDescription().toLowerCase().contains("monthly") ||
+                property.getDescription().toLowerCase().contains("long term")) {
+            return Promotion.PropertyType.BOARDING_HOUSE;
+        }
+        return Promotion.PropertyType.HOTEL;
+    }
+
+    // ✅ NEW: Check if property has any active promotion
+    public boolean hasActivePromotion(Long propertyId) {
+        try {
+            LocalDate today = LocalDate.now();
+            List<Promotion> activePromotions = promotionRepository.findActivePromotionsForProperty(propertyId, today);
+            boolean hasActive = !activePromotions.isEmpty();
+            logger.info("🔍 Property {} has active promotion: {}", propertyId, hasActive);
+            return hasActive;
+        } catch (Exception e) {
+            logger.error("❌ Error checking active promotion for property {}: {}", propertyId, e.getMessage());
+            return false;
+        }
+    }
+
+    // ✅ NEW: Get currently active promotion for property
+    public Optional<Promotion> getActivePromotion(Long propertyId) {
+        try {
+            LocalDate today = LocalDate.now();
+            List<Promotion> activePromotions = promotionRepository.findActivePromotionsForProperty(propertyId, today);
+            if (!activePromotions.isEmpty()) {
+                return Optional.of(activePromotions.get(0));
+            }
+            return Optional.empty();
+        } catch (Exception e) {
+            logger.error("❌ Error getting active promotion for property {}: {}", propertyId, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    // ✅ NEW: Deactivate all promotions for a property
+    public void deactivateAllPromotions(Long propertyId) {
+        try {
+            List<Promotion> activePromotions = promotionRepository
+                    .findByPropertyIdAndIsActiveTrueOrderByCreatedAtDesc(propertyId);
+            for (Promotion promo : activePromotions) {
+                promo.setIsActive(false);
+                logger.info("🔴 Deactivated promotion: {} (ID: {})", promo.getTitle(), promo.getId());
+            }
+            promotionRepository.saveAll(activePromotions);
+            logger.info("✅ Deactivated all {} promotions for property {}", activePromotions.size(), propertyId);
+        } catch (Exception e) {
+            logger.error("❌ Error deactivating all promotions for property {}: {}", propertyId, e.getMessage());
+        }
+    }
+
+    // ✅ UPDATED: Create promotion with validation and property type detection
     public Promotion createPromotion(Promotion promotion) {
+        Long propertyId = promotion.getProperty().getId();
+
         // Validate dates
         if (promotion.getStartDate().isAfter(promotion.getEndDate())) {
             throw new RuntimeException("Start date cannot be after end date");
@@ -40,17 +102,106 @@ public class PromotionService {
             throw new RuntimeException("Discount percentage must be between 1 and 100");
         }
 
+        // ✅ NEW: Validate BH-specific fields
+        if (promotion.getPropertyType() == Promotion.PropertyType.BOARDING_HOUSE) {
+            if (promotion.getPromoType() == Promotion.PromoType.LONG_STAY && promotion.getMinStayMonths() == null) {
+                throw new RuntimeException("Minimum stay months is required for Long-Stay promotions");
+            }
+            if (promotion.getPromoType() == Promotion.PromoType.GROUP_BOOKING && promotion.getGroupSize() == null) {
+                throw new RuntimeException("Group size is required for Group Booking promotions");
+            }
+        }
+
+        // ✅ NEW: Check if property already has an active promotion
+        if (promotion.getIsActive() && hasActivePromotion(propertyId)) {
+            Optional<Promotion> activePromo = getActivePromotion(propertyId);
+            String activePromoName = activePromo.map(Promotion::getTitle).orElse("Unknown");
+            throw new RuntimeException("Property already has an active promotion: '" + activePromoName
+                    + "'. Please deactivate it first before creating a new active promotion.");
+        }
+
         // Set default values
-        promotion.setIsActive(true);
-        promotion.setCurrentUsage(0);
+        if (promotion.getIsActive() == null) {
+            promotion.setIsActive(true);
+        }
+        if (promotion.getCurrentUsage() == null) {
+            promotion.setCurrentUsage(0);
+        }
+
+        // ✅ NEW: Auto-detect property type if not set
+        if (promotion.getPropertyType() == null) {
+            promotion.setPropertyType(determinePropertyType(promotion.getProperty()));
+        }
 
         Promotion savedPromotion = promotionRepository.save(promotion);
-        logger.info("✅ Created promotion: {} ({}% off) for property {}",
+        logger.info("✅ Created {} promotion: {} ({}% off) for property {}",
+                savedPromotion.getPropertyType().getDisplayName(),
                 savedPromotion.getTitle(), savedPromotion.getDiscountPercentage(),
                 savedPromotion.getProperty().getId());
         return savedPromotion;
     }
 
+    // ✅ UPDATED: Update promotion with single active promotion validation
+    public Promotion updatePromotion(Long promotionId, Promotion promotionDetails) {
+        Promotion promotion = promotionRepository.findById(promotionId)
+                .orElseThrow(() -> new RuntimeException("Promotion not found"));
+
+        Long propertyId = promotion.getProperty().getId();
+
+        // ✅ NEW: Check if activating this promotion would conflict with existing active
+        // promotion
+        if (promotionDetails.getIsActive() && !promotion.getIsActive()) {
+            Optional<Promotion> activePromo = getActivePromotion(propertyId);
+            if (activePromo.isPresent() && !activePromo.get().getId().equals(promotionId)) {
+                String activePromoName = activePromo.get().getTitle();
+                throw new RuntimeException("Cannot activate this promotion. Property already has an active promotion: '"
+                        + activePromoName + "'. Please deactivate it first.");
+            }
+        }
+
+        promotion.setTitle(promotionDetails.getTitle());
+        promotion.setDescription(promotionDetails.getDescription());
+        promotion.setPromoType(promotionDetails.getPromoType());
+        promotion.setDiscountPercentage(promotionDetails.getDiscountPercentage());
+        promotion.setStartDate(promotionDetails.getStartDate());
+        promotion.setEndDate(promotionDetails.getEndDate());
+        promotion.setUsageLimit(promotionDetails.getUsageLimit());
+        promotion.setIsActive(promotionDetails.getIsActive());
+
+        // ✅ NEW: Update BH-specific fields
+        if (promotion.getPropertyType() == Promotion.PropertyType.BOARDING_HOUSE) {
+            promotion.setDurationMonths(promotionDetails.getDurationMonths());
+            promotion.setMinStayMonths(promotionDetails.getMinStayMonths());
+            promotion.setGroupSize(promotionDetails.getGroupSize());
+        }
+
+        Promotion updatedPromotion = promotionRepository.save(promotion);
+        logger.info("✅ Updated promotion: {} (ID: {})", updatedPromotion.getTitle(), promotionId);
+        return updatedPromotion;
+    }
+
+    // ✅ UPDATED: Activate promotion with single active promotion validation
+    public Promotion activatePromotion(Long promotionId) {
+        Promotion promotion = promotionRepository.findById(promotionId)
+                .orElseThrow(() -> new RuntimeException("Promotion not found"));
+
+        Long propertyId = promotion.getProperty().getId();
+
+        // ✅ NEW: Check if property already has an active promotion
+        Optional<Promotion> activePromo = getActivePromotion(propertyId);
+        if (activePromo.isPresent() && !activePromo.get().getId().equals(promotionId)) {
+            String activePromoName = activePromo.get().getTitle();
+            throw new RuntimeException("Cannot activate promotion. Property already has an active promotion: '"
+                    + activePromoName + "'. Please deactivate it first.");
+        }
+
+        promotion.setIsActive(true);
+        Promotion activatedPromotion = promotionRepository.save(promotion);
+        logger.info("🟢 Activated promotion: {} (ID: {})", activatedPromotion.getTitle(), promotionId);
+        return activatedPromotion;
+    }
+
+    // Keep all your existing methods below (they remain the same)
     public List<Promotion> getPromotionsByProperty(Long propertyId) {
         try {
             List<Promotion> promotions = promotionRepository.findByPropertyIdOrderByCreatedAtDesc(propertyId);
@@ -83,7 +234,6 @@ public class PromotionService {
 
             logger.info("✅ Found {} currently active promotions for property {}", promotions.size(), propertyId);
 
-            // Enhanced debugging
             for (Promotion promo : promotions) {
                 boolean isCurrentlyActive = promo.isCurrentlyActive();
                 logger.info("   🎯 Promotion {}: {} ({}% off) - {} to {} - Currently Active: {}",
@@ -113,27 +263,6 @@ public class PromotionService {
         }
     }
 
-    public Promotion updatePromotion(Long promotionId, Promotion promotionDetails) {
-        Promotion promotion = promotionRepository.findById(promotionId)
-                .orElseThrow(() -> new RuntimeException("Promotion not found"));
-
-        // Validate the promotion belongs to the owner's property
-        // This check should be done in controller
-
-        promotion.setTitle(promotionDetails.getTitle());
-        promotion.setDescription(promotionDetails.getDescription());
-        promotion.setPromoType(promotionDetails.getPromoType());
-        promotion.setDiscountPercentage(promotionDetails.getDiscountPercentage());
-        promotion.setStartDate(promotionDetails.getStartDate());
-        promotion.setEndDate(promotionDetails.getEndDate());
-        promotion.setUsageLimit(promotionDetails.getUsageLimit());
-        promotion.setIsActive(promotionDetails.getIsActive());
-
-        Promotion updatedPromotion = promotionRepository.save(promotion);
-        logger.info("✅ Updated promotion: {} (ID: {})", updatedPromotion.getTitle(), promotionId);
-        return updatedPromotion;
-    }
-
     public void deletePromotion(Long promotionId) {
         Promotion promotion = promotionRepository.findById(promotionId)
                 .orElseThrow(() -> new RuntimeException("Promotion not found"));
@@ -148,15 +277,6 @@ public class PromotionService {
         Promotion deactivatedPromotion = promotionRepository.save(promotion);
         logger.info("🔴 Deactivated promotion: {} (ID: {})", deactivatedPromotion.getTitle(), promotionId);
         return deactivatedPromotion;
-    }
-
-    public Promotion activatePromotion(Long promotionId) {
-        Promotion promotion = promotionRepository.findById(promotionId)
-                .orElseThrow(() -> new RuntimeException("Promotion not found"));
-        promotion.setIsActive(true);
-        Promotion activatedPromotion = promotionRepository.save(promotion);
-        logger.info("🟢 Activated promotion: {} (ID: {})", activatedPromotion.getTitle(), promotionId);
-        return activatedPromotion;
     }
 
     public Promotion incrementUsage(Long promotionId) {
@@ -230,7 +350,7 @@ public class PromotionService {
         return overview;
     }
 
-    // ✅ NEW: Debug method to check promotion data
+    // Debug method to check promotion data
     public Map<String, Object> debugPromotionData(Long propertyId) {
         Map<String, Object> debugInfo = new HashMap<>();
         try {
@@ -262,7 +382,7 @@ public class PromotionService {
         return debugInfo;
     }
 
-    // ✅ NEW: Validate if promotion can be applied to booking
+    // Validate if promotion can be applied to booking
     public boolean validatePromotionForBooking(Long promotionId, LocalDate checkInDate, LocalDate checkOutDate) {
         try {
             Optional<Promotion> promotionOpt = getPromotionById(promotionId);

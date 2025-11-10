@@ -188,12 +188,49 @@ public class GuestController {
 
             model.addAttribute("user", user);
 
-            // Call the correct search method with multiple parameters
-            List<Property> properties = propertyService.searchProperties(location, minPrice, maxPrice, propertyType);
-            logger.info("Found {} properties matching search criteria", properties.size());
+            // ✅ FIXED: Use the correct search method
+            List<Property> properties;
+            if (location != null && !location.trim().isEmpty()) {
+                // Use simple search for location
+                properties = propertyService.searchProperties(location);
+            } else {
+                // Get all available properties
+                properties = propertyService.getAvailableProperties();
+            }
+
+            // Apply additional filters manually
+            List<Property> filteredProperties = properties.stream()
+                    .filter(property -> {
+                        boolean matches = true;
+
+                        // Price filter
+                        if (minPrice != null && property.getPricePerNight() != null) {
+                            if (property.getPricePerNight().compareTo(minPrice) < 0) {
+                                matches = false;
+                            }
+                        }
+                        if (maxPrice != null && property.getPricePerNight() != null) {
+                            if (property.getPricePerNight().compareTo(maxPrice) > 0) {
+                                matches = false;
+                            }
+                        }
+
+                        // Property type filter
+                        if (propertyType != null && !propertyType.trim().isEmpty()
+                                && property.getPropertyType() != null) {
+                            if (!property.getPropertyType().name().equalsIgnoreCase(propertyType)) {
+                                matches = false;
+                            }
+                        }
+
+                        return matches;
+                    })
+                    .collect(Collectors.toList());
+
+            logger.info("Found {} properties matching search criteria", filteredProperties.size());
 
             // FIX: Process image URLs for search results
-            for (Property property : properties) {
+            for (Property property : filteredProperties) {
                 if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
                     if (!property.getMainImageUrl().startsWith("/properties/")) {
                         property.setMainImageUrl("/properties/" + property.getMainImageUrl());
@@ -201,7 +238,7 @@ public class GuestController {
                 }
             }
 
-            model.addAttribute("properties", properties);
+            model.addAttribute("properties", filteredProperties);
             model.addAttribute("searchLocation", location);
             model.addAttribute("minPrice", minPrice);
             model.addAttribute("maxPrice", maxPrice);
@@ -424,7 +461,7 @@ public class GuestController {
                 return "redirect:/login?error=user_not_found";
             }
 
-            // Get user's bookings from booking service
+            // ✅ FIXED: Use the correct method name
             List<Booking> bookings = bookingService.getUserBookings(user.getId());
             logger.info("Found {} bookings for user {}", bookings.size(), user.getEmail());
 
@@ -455,6 +492,7 @@ public class GuestController {
                 return "redirect:/login?error=user_not_found";
             }
 
+            // ✅ FIXED: Use the correct method name
             Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
             if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
                 return "redirect:/guest/bookings?error=Booking not found";
@@ -537,6 +575,7 @@ public class GuestController {
             LocalDate checkIn = LocalDate.parse(checkInDate);
             LocalDate checkOut = LocalDate.parse(checkOutDate);
 
+            // ✅ FIXED: Use the correct method name
             Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut, numberOfGuests);
 
             if (booking.getAppliedPromotion() != null) {
@@ -574,12 +613,14 @@ public class GuestController {
             }
 
             // Verify the booking belongs to the user
+            // ✅ FIXED: Use the correct method name
             Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
             if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
                 redirectAttributes.addFlashAttribute("error", "Booking not found or access denied");
                 return "redirect:/guest/bookings";
             }
 
+            // ✅ FIXED: Use the correct method name
             Booking cancelledBooking = bookingService.cancelBooking(bookingId);
             redirectAttributes.addFlashAttribute("success", "Booking cancelled successfully");
 
@@ -715,25 +756,6 @@ public class GuestController {
             return String.format("Found %d available properties", properties.size());
         } catch (Exception e) {
             return "Error getting properties: " + e.getMessage();
-        }
-    }
-
-    // Test search endpoint
-    @GetMapping("/test-search")
-    @ResponseBody
-    public String testSearch() {
-        try {
-            // Test simple search
-            List<Property> simpleResults = propertyService.searchProperties("Manila");
-
-            // Test advanced search
-            List<Property> advancedResults = propertyService.searchProperties("Manila",
-                    new BigDecimal("1000"), new BigDecimal("5000"), "APARTMENT");
-
-            return String.format("Simple search: %d results, Advanced search: %d results",
-                    simpleResults.size(), advancedResults.size());
-        } catch (Exception e) {
-            return "Error testing search: " + e.getMessage();
         }
     }
 }

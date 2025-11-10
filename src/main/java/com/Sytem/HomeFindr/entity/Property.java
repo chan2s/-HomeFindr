@@ -65,6 +65,10 @@ public class Property {
 
     private String status = "ACTIVE";
 
+    // ✅ NEW: Commission rate with dynamic default
+    @Column(name = "commission_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal commissionRate;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     private User owner;
@@ -75,6 +79,12 @@ public class Property {
     @Transient
     private List<PropertyImage> images = new ArrayList<>();
 
+    // Property Type Enum
+    public enum PropertyType {
+        HOTEL,
+        BOARDING_HOUSE
+    }
+
     // Constructors
     public Property() {
         this.createdAt = LocalDateTime.now();
@@ -82,6 +92,7 @@ public class Property {
         this.isAvailable = true;
         this.status = "ACTIVE";
         this.reviewCount = 0;
+        // Commission rate will be set based on property type when propertyType is set
     }
 
     public Property(String title, String description, String location,
@@ -94,6 +105,62 @@ public class Property {
         this.pricePerNight = pricePerNight;
         this.propertyType = propertyType;
         this.owner = owner;
+        // Set commission rate based on property type
+        this.commissionRate = calculateDefaultCommissionRate();
+    }
+
+    // ✅ NEW: Calculate default commission rate based on property type
+    public BigDecimal calculateDefaultCommissionRate() {
+        if (this.propertyType != null) {
+            // Hotel types get 12.5% commission (middle of 10-15%)
+            if (isHotelType()) {
+                return new BigDecimal("12.50");
+            }
+            // Boarding House types get 7% commission
+            else if (isBoardingHouseType()) {
+                return new BigDecimal("7.00");
+            }
+        }
+        // Default commission for other property types
+        return new BigDecimal("10.00");
+    }
+
+    // ✅ NEW: Check if property is a hotel type
+    public boolean isHotelType() {
+        return this.propertyType == PropertyType.HOTEL;
+    }
+
+    // ✅ NEW: Check if property is a boarding house type
+    public boolean isBoardingHouseType() {
+        return this.propertyType == PropertyType.BOARDING_HOUSE;
+    }
+
+    // ✅ NEW: Get commission rate description
+    public String getCommissionRateDescription() {
+        if (isHotelType()) {
+            return "12.5% commission (10-15% range for hotels)";
+        } else if (isBoardingHouseType()) {
+            return "7% monthly commission for boarding houses";
+        } else {
+            return "10% standard commission";
+        }
+    }
+
+    // ✅ NEW: Mark property as booked (unavailable)
+    public void markAsBooked() {
+        this.isAvailable = false;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    // ✅ NEW: Mark property as available
+    public void markAsAvailable() {
+        this.isAvailable = true;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    // ✅ NEW: Check if property is available for booking
+    public boolean isAvailableForBooking() {
+        return Boolean.TRUE.equals(isAvailable);
     }
 
     // Getters and Setters
@@ -165,8 +232,13 @@ public class Property {
         return propertyType;
     }
 
+    // ✅ UPDATED: Set property type and auto-set commission rate
     public void setPropertyType(PropertyType propertyType) {
         this.propertyType = propertyType;
+        // Auto-set commission rate when property type is set
+        if (this.commissionRate == null) {
+            this.commissionRate = calculateDefaultCommissionRate();
+        }
     }
 
     public String getMainImageUrl() {
@@ -231,6 +303,7 @@ public class Property {
 
     public void setAvailable(Boolean available) {
         this.isAvailable = available;
+        this.updatedAt = LocalDateTime.now();
     }
 
     public Boolean isAvailable() {
@@ -275,6 +348,15 @@ public class Property {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    // ✅ NEW: Commission rate getter and setter
+    public BigDecimal getCommissionRate() {
+        return commissionRate;
+    }
+
+    public void setCommissionRate(BigDecimal commissionRate) {
+        this.commissionRate = commissionRate;
     }
 
     public User getOwner() {
@@ -420,6 +502,7 @@ public class Property {
                 ", pricePerNight=" + pricePerNight +
                 ", type=" + propertyType +
                 ", available=" + isAvailable +
+                ", commissionRate=" + commissionRate +
                 ", totalImages=" + getTotalImages() +
                 '}';
     }

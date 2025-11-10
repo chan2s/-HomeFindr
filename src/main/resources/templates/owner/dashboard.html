@@ -514,32 +514,32 @@
         </div>
 
         <!-- Stats Overview -->
-        <div class="stats-overview">
-            <div class="stat-box">
-                <div class="stat-label">This Month's Earnings</div>
-                <div class="stat-value">₱0</div>
-                <div class="stat-change">Start listing to earn</div>
-            </div>
+     <div class="stats-overview">
+    <div class="stat-box">
+        <div class="stat-label">This Month's Earnings</div>
+        <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(totalEarnings, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+        <div class="stat-change">From confirmed bookings</div>
+    </div>
 
-            <div class="stat-box">
-                <div class="stat-label">Active Properties</div>
-                <div class="stat-value">0</div>
-                <div class="stat-change">Add your first property</div>
-            </div>
+    <div class="stat-box">
+        <div class="stat-label">Active Properties</div>
+        <div class="stat-value" th:text="${totalProperties}">0</div>
+        <div class="stat-change">Total listed properties</div>
+    </div>
 
-            <div class="stat-box">
-                <div class="stat-label">Total Bookings</div>
-                <div class="stat-value">0</div>
-                <div class="stat-change">Awaiting reservations</div>
-            </div>
+    <div class="stat-box">
+        <div class="stat-label">Total Bookings</div>
+        <div class="stat-value" th:text="${totalBookings}">0</div>
+        <div class="stat-change">All-time bookings</div>
+    </div>
 
-            <div class="stat-box">
-                <div class="stat-label">Unread Messages</div>
-                <div class="stat-value" th:text="${unreadCount}">0</div>
-                <div class="stat-change" th:if="${unreadCount > 0}">New messages waiting</div>
-                <div class="stat-change" th:unless="${unreadCount > 0}">No new messages</div>
-            </div>
-        </div>
+    <div class="stat-box">
+        <div class="stat-label">Pending Bookings</div>
+        <div class="stat-value" th:text="${pendingBookings}">0</div>
+        <div class="stat-change" th:if="${pendingBookings > 0}">Awaiting confirmation</div>
+        <div class="stat-change" th:unless="${pendingBookings > 0}">No pending bookings</div>
+    </div>
+</div>
 
         <!-- Getting Started -->
         <div class="content-section">

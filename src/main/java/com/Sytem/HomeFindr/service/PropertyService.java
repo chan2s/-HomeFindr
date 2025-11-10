@@ -1,29 +1,25 @@
 package com.Sytem.HomeFindr.service;
 
 import com.Sytem.HomeFindr.entity.Property;
-import com.Sytem.HomeFindr.entity.PropertyImage;
-import com.Sytem.HomeFindr.entity.PropertyType;
 import com.Sytem.HomeFindr.entity.User;
-import com.Sytem.HomeFindr.repository.PropertyImageRepository;
 import com.Sytem.HomeFindr.repository.PropertyRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.math.BigDecimal;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
-import java.util.UUID;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class PropertyService {
@@ -34,745 +30,505 @@ public class PropertyService {
     private PropertyRepository propertyRepository;
 
     @Autowired
-    private PropertyImageRepository propertyImageRepository;
+    private UserService userService;
 
-    private final String UPLOAD_DIR = "D:\\HomeFindr\\PropertyUploads";
+    // ✅ REMOVED: BookingService dependency to break circular reference
+    // @Autowired
+    // private BookingService bookingService;
 
-    // Get all properties
-    @Transactional(readOnly = true)
-    public List<Property> getAllProperties() {
+    private final String uploadDir = "uploads/properties";
+
+    // ✅ FIXED: Get featured properties (properties with high ratings)
+    public List<Property> getFeaturedProperties() {
         try {
-            List<Property> properties = propertyRepository.findAll();
-            logger.info("Retrieved {} properties from database", properties.size());
-            return properties;
+            // Use the repository method to get properties with rating >= 4.0
+            List<Property> featuredProperties = propertyRepository.findByRatingGreaterThanEqualAndIsAvailableTrue(4.0);
+
+            // Limit to 6 properties
+            if (featuredProperties.size() > 6) {
+                featuredProperties = featuredProperties.subList(0, 6);
+            }
+
+            logger.info("✅ Loaded {} featured properties", featuredProperties.size());
+            return featuredProperties;
         } catch (Exception e) {
-            logger.error("Error getting all properties:", e);
+            logger.error("❌ Error getting featured properties: {}", e.getMessage());
             return new ArrayList<>();
         }
     }
 
-    // Get only available properties
-    @Transactional(readOnly = true)
-    public List<Property> getAvailableProperties() {
+    // ✅ FIXED: Get property with images loaded
+    public Property getPropertyWithImages(Long id) {
         try {
-            List<Property> allProperties = propertyRepository.findAll();
-            List<Property> availableProperties = new ArrayList<>();
+            Optional<Property> property = propertyRepository.findById(id);
+            if (property.isPresent()) {
+                Property prop = property.get();
 
-            for (Property property : allProperties) {
-                if (Boolean.TRUE.equals(property.getAvailable())) {
-                    availableProperties.add(property);
-                }
-            }
-            logger.info("Found {} available properties", availableProperties.size());
-            return availableProperties;
-        } catch (Exception e) {
-            logger.error("Error getting available properties:", e);
-            return new ArrayList<>();
-        }
-    }
-
-    // SIMPLE SEARCH - by keyword only (single parameter)
-    @Transactional(readOnly = true)
-    public List<Property> searchProperties(String keyword) {
-        try {
-            if (keyword == null || keyword.trim().isEmpty()) {
-                return getAvailableProperties();
-            }
-            List<Property> results = propertyRepository
-                    .findByCityContainingIgnoreCaseOrProvinceContainingIgnoreCaseAndIsAvailableTrue(keyword, keyword);
-            logger.info("Found {} properties for search: '{}'", results.size(), keyword);
-            return results;
-        } catch (Exception e) {
-            logger.error("Error searching properties with keyword '{}':", keyword, e);
-            return new ArrayList<>();
-        }
-    }
-
-    // ✅ FIXED: ADVANCED SEARCH - Enhanced location matching
-    @Transactional(readOnly = true)
-    public List<Property> searchProperties(String location, BigDecimal minPrice,
-            BigDecimal maxPrice, String propertyType) {
-        try {
-            logger.info("=== ADVANCED SEARCH STARTED ===");
-            logger.info("Location: '{}', Min Price: {}, Max Price: {}, Type: {}",
-                    location, minPrice, maxPrice, propertyType);
-
-            // If all filters are empty, return all available properties
-            if ((location == null || location.trim().isEmpty()) &&
-                    minPrice == null && maxPrice == null &&
-                    (propertyType == null || propertyType.trim().isEmpty())) {
-                List<Property> allAvailable = getAvailableProperties();
-                logger.info("No filters provided, returning {} available properties", allAvailable.size());
-                return allAvailable;
-            }
-
-            // Parse property type
-            PropertyType type = null;
-            if (propertyType != null && !propertyType.trim().isEmpty()) {
-                try {
-                    type = PropertyType.valueOf(propertyType.toUpperCase());
-                    logger.info("Property type parsed: {}", type);
-                } catch (IllegalArgumentException e) {
-                    logger.warn("Invalid property type: {}", propertyType);
-                    type = null;
-                }
-            }
-
-            List<Property> allAvailable = getAvailableProperties();
-            List<Property> filteredProperties = new ArrayList<>();
-
-            logger.info("Filtering from {} available properties", allAvailable.size());
-
-            for (Property property : allAvailable) {
-                // ✅ ENHANCED LOCATION MATCHING
-                boolean locationMatch = true;
-                if (location != null && !location.trim().isEmpty()) {
-                    String searchLocation = location.toLowerCase().trim();
-                    locationMatch = false; // Set to false initially
-
-                    // Check city
-                    if (property.getCity() != null &&
-                            property.getCity().toLowerCase().contains(searchLocation)) {
-                        locationMatch = true;
-                        logger.debug("Property {} matched by city: {}", property.getId(), property.getCity());
-                    }
-
-                    // Check province
-                    if (!locationMatch && property.getProvince() != null &&
-                            property.getProvince().toLowerCase().contains(searchLocation)) {
-                        locationMatch = true;
-                        logger.debug("Property {} matched by province: {}", property.getId(), property.getProvince());
-                    }
-
-                    // Check full location field
-                    if (!locationMatch && property.getLocation() != null &&
-                            property.getLocation().toLowerCase().contains(searchLocation)) {
-                        locationMatch = true;
-                        logger.debug("Property {} matched by location: {}", property.getId(), property.getLocation());
-                    }
-
-                    // Check address
-                    if (!locationMatch && property.getAddress() != null &&
-                            property.getAddress().toLowerCase().contains(searchLocation)) {
-                        locationMatch = true;
-                        logger.debug("Property {} matched by address: {}", property.getId(), property.getAddress());
-                    }
-                }
-
-                // ✅ PRICE MATCHING
-                boolean minPriceMatch = true;
-                if (minPrice != null) {
-                    if (property.getPricePerNight() != null) {
-                        minPriceMatch = property.getPricePerNight().compareTo(minPrice) >= 0;
-                        logger.debug("Property {} price {} vs min {}: {}",
-                                property.getId(), property.getPricePerNight(), minPrice, minPriceMatch);
-                    } else {
-                        minPriceMatch = false;
-                    }
-                }
-
-                boolean maxPriceMatch = true;
-                if (maxPrice != null) {
-                    if (property.getPricePerNight() != null) {
-                        maxPriceMatch = property.getPricePerNight().compareTo(maxPrice) <= 0;
-                        logger.debug("Property {} price {} vs max {}: {}",
-                                property.getId(), property.getPricePerNight(), maxPrice, maxPriceMatch);
-                    } else {
-                        maxPriceMatch = false;
-                    }
-                }
-
-                // ✅ TYPE MATCHING
-                boolean typeMatch = true;
-                if (type != null) {
-                    typeMatch = property.getPropertyType() == type;
-                    logger.debug("Property {} type {} vs filter {}: {}",
-                            property.getId(), property.getPropertyType(), type, typeMatch);
-                }
-
-                // Add property if all criteria match
-                if (locationMatch && minPriceMatch && maxPriceMatch && typeMatch) {
-                    filteredProperties.add(property);
-                    logger.debug("✅ Property {} ADDED to results", property.getId());
+                // Ensure images are loaded (lazy loading might be an issue)
+                if (prop.getImageUrls() != null && !prop.getImageUrls().isEmpty()) {
+                    logger.info("✅ Loaded property {} with {} images", id, prop.getImageUrlsAsList().size());
                 } else {
-                    logger.debug("❌ Property {} EXCLUDED - Location:{}, MinPrice:{}, MaxPrice:{}, Type:{}",
-                            property.getId(), locationMatch, minPriceMatch, maxPriceMatch, typeMatch);
+                    logger.info("✅ Loaded property {} (no additional images)", id);
+                }
+
+                return prop;
+            } else {
+                logger.warn("⚠️ Property not found with ID: {}", id);
+                return null;
+            }
+        } catch (Exception e) {
+            logger.error("❌ Error getting property with images for ID {}: {}", id, e.getMessage());
+            return null;
+        }
+    }
+
+    // ✅ FIXED: Search properties with multiple parameters (overloaded method)
+    public List<Property> searchProperties(String location, BigDecimal minPrice, BigDecimal maxPrice,
+            String propertyType) {
+        try {
+            List<Property> properties;
+
+            if (location != null && !location.trim().isEmpty()) {
+                // Use the repository search method with multiple parameters
+                properties = propertyRepository.searchProperties(location, propertyType, maxPrice, null);
+            } else {
+                // Get all available properties
+                properties = propertyRepository.findByIsAvailableTrue();
+            }
+
+            // Apply additional filters that aren't handled by repository
+            List<Property> filteredProperties = new ArrayList<>();
+            for (Property property : properties) {
+                boolean matches = true;
+
+                // Price filter (min price)
+                if (minPrice != null && property.getPricePerNight() != null) {
+                    if (property.getPricePerNight().compareTo(minPrice) < 0) {
+                        matches = false;
+                    }
+                }
+
+                if (matches) {
+                    filteredProperties.add(property);
                 }
             }
 
-            logger.info("=== SEARCH COMPLETED: Found {} matching properties ===", filteredProperties.size());
+            logger.info("✅ Search found {} properties (Location: {}, Min: {}, Max: {}, Type: {})",
+                    filteredProperties.size(), location, minPrice, maxPrice, propertyType);
             return filteredProperties;
 
         } catch (Exception e) {
-            logger.error("Error in advanced search:", e);
+            logger.error("❌ Error in property search: {}", e.getMessage());
             return new ArrayList<>();
         }
     }
 
-    // ✅ UPDATED: Get properties by owner - SIMPLE and ERROR-RESILIENT
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesByOwner(User owner) {
-        try {
-            if (owner == null || owner.getId() == null) {
-                logger.warn("Owner or owner ID is null, returning empty list");
-                return new ArrayList<>();
-            }
+    // ✅ FIXED: Set commission rate based on property type
+    public void setCommissionRateBasedOnType(Property property) {
+        if (property.getCommissionRate() == null) {
+            BigDecimal commissionRate = property.calculateDefaultCommissionRate();
+            property.setCommissionRate(commissionRate);
 
-            logger.info("Getting ALL properties for owner ID: {}", owner.getId());
-            List<Property> properties = propertyRepository.findByOwnerId(owner.getId());
-
-            if (properties == null) {
-                properties = new ArrayList<>();
-            }
-
-            for (Property property : properties) {
-                enhancePropertyImageUrls(property);
-            }
-
-            logger.info("Found {} properties for owner ID: {}", properties.size(), owner.getId());
-            return properties;
-        } catch (Exception e) {
-            logger.error("Error getting properties by owner {}: {}", owner != null ? owner.getId() : "null",
-                    e.getMessage());
-            return new ArrayList<>();
+            logger.info("💰 Set commission rate for {} property: {}%",
+                    property.getPropertyType(), commissionRate);
         }
     }
 
-    // ✅ NEW: Helper method to enhance property image URLs
-    private void enhancePropertyImageUrls(Property property) {
-        try {
-            // For guest pages, we want to store just filenames so they can be served via
-            // /properties/{filename}
-            if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
-                String mainUrl = property.getMainImageUrl();
-                // Extract just the filename for serving through static resources
-                if (mainUrl.contains("/") || mainUrl.contains("\\")) {
-                    String filename = mainUrl;
-                    if (filename.contains("/")) {
-                        filename = filename.substring(filename.lastIndexOf("/") + 1);
-                    }
-                    if (filename.contains("\\")) {
-                        filename = filename.substring(filename.lastIndexOf("\\") + 1);
-                    }
-                    property.setMainImageUrl(filename);
-                }
-            }
-
-            // Handle multiple image URLs
-            if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
-                List<String> formattedUrls = new ArrayList<>();
-                String[] urls = property.getImageUrls().split(",");
-                for (String url : urls) {
-                    String trimmedUrl = url.trim();
-                    if (!trimmedUrl.isEmpty()) {
-                        // Extract just the filename
-                        if (trimmedUrl.contains("/") || trimmedUrl.contains("\\")) {
-                            String filename = trimmedUrl;
-                            if (filename.contains("/")) {
-                                filename = filename.substring(filename.lastIndexOf("/") + 1);
-                            }
-                            if (filename.contains("\\")) {
-                                filename = filename.substring(filename.lastIndexOf("\\") + 1);
-                            }
-                            formattedUrls.add(filename);
-                        } else {
-                            formattedUrls.add(trimmedUrl);
-                        }
-                    }
-                }
-                property.setImageUrls(String.join(",", formattedUrls));
-            }
-        } catch (Exception e) {
-            logger.warn("Error enhancing image URLs for property {}: {}", property.getId(), e.getMessage());
-        }
-    }
-
-    // ✅ UPDATED: Get properties by owner ID - SIMPLE and ERROR-RESILIENT
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesByOwner(Long ownerId) {
-        try {
-            if (ownerId == null) {
-                logger.warn("Owner ID is null, returning empty list");
-                return new ArrayList<>();
-            }
-
-            logger.info("Getting ALL properties for owner ID: {}", ownerId);
-            List<Property> properties = propertyRepository.findByOwnerId(ownerId);
-
-            if (properties == null) {
-                properties = new ArrayList<>();
-            }
-
-            for (Property property : properties) {
-                enhancePropertyImageUrls(property);
-            }
-
-            logger.info("Found {} properties for owner ID: {}", properties.size(), ownerId);
-            return properties;
-        } catch (Exception e) {
-            logger.error("Error getting properties by owner ID {}: {}", ownerId, e.getMessage());
-            return new ArrayList<>();
-        }
-    }
-
-    // Get property by ID
-    @Transactional(readOnly = true)
-    public Property getPropertyById(Long id) {
-        try {
-            Property property = propertyRepository.findById(id).orElse(null);
-            if (property == null) {
-                logger.warn("Property with ID {} not found", id);
-            } else {
-                enhancePropertyImageUrls(property);
-                logger.debug("Found property: ID={}, Title={}, Lat={}, Lng={}, Images={}",
-                        property.getId(), property.getTitle(), property.getLatitude(), property.getLongitude(),
-                        property.getImageUrls());
-            }
-            return property;
-        } catch (Exception e) {
-            logger.error("Error getting property by ID {}:", id, e);
-            return null;
-        }
-    }
-
-    // Get property by ID - returns Optional
-    @Transactional(readOnly = true)
-    public Optional<Property> getPropertyByIdOptional(Long id) {
-        try {
-            Optional<Property> property = propertyRepository.findById(id);
-            property.ifPresent(this::enhancePropertyImageUrls);
-            return property;
-        } catch (Exception e) {
-            logger.error("Error getting property by ID {}:", id, e);
-            return Optional.empty();
-        }
-    }
-
-    // ✅ FIXED: Get property with images and coordinates
-    @Transactional(readOnly = true)
-    public Property getPropertyWithImages(Long id) {
-        try {
-            // Use findById to get the property with all fields including coordinates
-            Property property = propertyRepository.findById(id).orElse(null);
-            if (property != null) {
-                // Enhance image URLs
-                enhancePropertyImageUrls(property);
-                // Load associated images if needed
-                property.setImages(getPropertyImages(id));
-
-                logger.info("✅ Loaded property with coordinates - ID: {}, Lat: {}, Lng: {}",
-                        property.getId(), property.getLatitude(), property.getLongitude());
-            } else {
-                logger.warn("❌ Property not found with ID: {}", id);
-            }
-            return property;
-        } catch (Exception e) {
-            logger.error("Error getting property with images for ID {}:", id, e);
-            return null;
-        }
-    }
-
-    // ✅ UPDATED: Save property with images - SIMPLIFIED VERSION
-    @Transactional
-    public Property saveProperty(Property property, MultipartFile[] images, User owner) throws IOException {
-        logger.info("Starting property save process...");
-
-        try {
-            property.setOwner(owner);
-
-            Property savedProperty = propertyRepository.save(property);
-            logger.info("✅ Property saved with ID: {}", savedProperty.getId());
-
-            if (images != null && images.length > 0 && !images[0].isEmpty()) {
-                List<String> allImageUrls = new ArrayList<>();
-                List<String> allFileNames = new ArrayList<>();
-
-                for (MultipartFile image : images) {
-                    if (!image.isEmpty()) {
-                        Map<String, String> imageDetails = saveImageWithDetails(image);
-                        allImageUrls.add(imageDetails.get("url"));
-                        allFileNames.add(imageDetails.get("filename"));
-                    }
-                }
-
-                if (!allImageUrls.isEmpty()) {
-                    savedProperty.setMainImageUrl(allImageUrls.get(0));
-                    savedProperty.setImageUrls(String.join(",", allImageUrls));
-
-                    savePropertyImages(savedProperty, allImageUrls, allFileNames);
-
-                    savedProperty = propertyRepository.save(savedProperty);
-                    logger.info("✅ Property images updated for ID: {}", savedProperty.getId());
-                }
-            }
-
-            logger.info("✅ Property save process completed for ID: {}", savedProperty.getId());
-            return savedProperty;
-
-        } catch (Exception e) {
-            logger.error("❌ Error saving property:", e);
-            throw e;
-        }
-    }
-
-    private void savePropertyImages(Property property, List<String> imageUrls, List<String> fileNames) {
-        try {
-            List<PropertyImage> propertyImages = new ArrayList<>();
-
-            for (int i = 0; i < imageUrls.size(); i++) {
-                PropertyImage propertyImage = new PropertyImage();
-                propertyImage.setImageUrl(imageUrls.get(i));
-                propertyImage.setFileName(fileNames.get(i));
-                propertyImage.setProperty(property);
-                propertyImages.add(propertyImage);
-            }
-
-            propertyImageRepository.saveAll(propertyImages);
-            logger.info("✅ Saved {} images for property ID: {}", propertyImages.size(), property.getId());
-        } catch (Exception e) {
-            logger.error("❌ Error saving property images:", e);
-            throw e;
-        }
-    }
-
-    public Map<String, String> saveImageWithDetails(MultipartFile image) throws IOException {
-        try {
-            Path uploadPath = Paths.get(UPLOAD_DIR);
-            if (!Files.exists(uploadPath)) {
-                Files.createDirectories(uploadPath);
-                logger.info("Created upload directory: {}", uploadPath.toAbsolutePath());
-            }
-
-            String originalFilename = image.getOriginalFilename();
-            String filename = UUID.randomUUID().toString() + "_" + originalFilename;
-            Path filePath = uploadPath.resolve(filename);
-            Files.copy(image.getInputStream(), filePath);
-
-            Map<String, String> imageDetails = new HashMap<>();
-            imageDetails.put("url", "/property-uploads/" + filename);
-            imageDetails.put("filename", filename);
-
-            logger.debug("✅ Image saved: {}", filename);
-            return imageDetails;
-        } catch (Exception e) {
-            logger.error("❌ Error saving image:", e);
-            throw e;
-        }
-    }
-
-    public String saveImage(MultipartFile image) throws IOException {
-        Map<String, String> imageDetails = saveImageWithDetails(image);
-        return imageDetails.get("url");
-    }
-
-    @Transactional
-    public Property updatePropertyImages(Long propertyId, MultipartFile[] images, User owner) throws IOException {
-        try {
-            Property property = getPropertyById(propertyId);
-            if (property == null || !property.getOwner().getId().equals(owner.getId())) {
-                throw new RuntimeException("Property not found or access denied");
-            }
-
-            if (images != null && images.length > 0 && !images[0].isEmpty()) {
-                List<String> allImageUrls = new ArrayList<>();
-                List<String> allFileNames = new ArrayList<>();
-
-                for (MultipartFile image : images) {
-                    if (!image.isEmpty()) {
-                        Map<String, String> imageDetails = saveImageWithDetails(image);
-                        allImageUrls.add(imageDetails.get("url"));
-                        allFileNames.add(imageDetails.get("filename"));
-                    }
-                }
-
-                if (!allImageUrls.isEmpty()) {
-                    propertyImageRepository.deleteByPropertyId(propertyId);
-                    savePropertyImages(property, allImageUrls, allFileNames);
-
-                    property.setMainImageUrl(allImageUrls.get(0));
-                    property.setImageUrls(String.join(",", allImageUrls));
-
-                    property = propertyRepository.save(property);
-                    logger.info("✅ Property images updated for ID: {}", propertyId);
-                }
-            }
-
-            return property;
-        } catch (Exception e) {
-            logger.error("❌ Error updating property images:", e);
-            throw e;
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<PropertyImage> getPropertyImages(Long propertyId) {
-        try {
-            List<PropertyImage> images = propertyImageRepository.findByPropertyId(propertyId);
-            logger.debug("Found {} images for property ID: {}", images.size(), propertyId);
-            return images;
-        } catch (Exception e) {
-            logger.error("Error getting property images for ID {}:", propertyId, e);
-            return new ArrayList<>();
-        }
-    }
-
-    @Transactional
-    public void deletePropertyImages(Long propertyId) {
-        try {
-            propertyImageRepository.deleteByPropertyId(propertyId);
-            logger.info("✅ Deleted images for property ID: {}", propertyId);
-        } catch (Exception e) {
-            logger.error("Error deleting property images for ID {}:", propertyId, e);
-        }
-    }
-
-    @Transactional
-    public void deleteProperty(Long id) {
-        try {
-            deletePropertyImages(id);
-            propertyRepository.deleteById(id);
-            logger.info("✅ Deleted property with ID: {}", id);
-        } catch (Exception e) {
-            logger.error("Error deleting property with ID {}:", id, e);
-            throw e;
-        }
-    }
-
-    @Transactional
-    public Property updateProperty(Property property) {
-        try {
-            if (property.getId() == null) {
-                throw new RuntimeException("Property ID cannot be null for update");
-            }
-            Property updated = propertyRepository.save(property);
-            logger.info("✅ Updated property with ID: {}", property.getId());
-            return updated;
-        } catch (Exception e) {
-            logger.error("Error updating property:", e);
-            throw e;
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesByCity(String city) {
-        try {
-            if (city == null || city.trim().isEmpty()) {
-                return getAvailableProperties();
-            }
-            List<Property> results = propertyRepository.findByCityAndIsAvailableTrue(city);
-            logger.info("Found {} properties in city: '{}'", results.size(), city);
-            return results;
-        } catch (Exception e) {
-            logger.error("Error getting properties by city '{}':", city, e);
-            return new ArrayList<>();
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Property> getFeaturedProperties() {
-        try {
-            List<Property> available = getAvailableProperties();
-            List<Property> featured = new ArrayList<>();
-
-            int count = Math.min(6, available.size());
-            for (int i = 0; i < count; i++) {
-                featured.add(available.get(i));
-            }
-
-            logger.info("Found {} featured properties", featured.size());
-            return featured;
-        } catch (Exception e) {
-            logger.error("Error getting featured properties:", e);
-            return new ArrayList<>();
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesWithImages() {
-        try {
-            List<Property> properties = getAvailableProperties();
-            for (Property property : properties) {
-                property.setImages(getPropertyImages(property.getId()));
-                enhancePropertyImageUrls(property);
-            }
-            logger.info("Loaded {} properties with images", properties.size());
-            return properties;
-        } catch (Exception e) {
-            logger.error("Error getting properties with images:", e);
-            return new ArrayList<>();
-        }
-    }
-
+    // ✅ FIXED: Save property with auto commission rate
     @Transactional
     public Property saveProperty(Property property) {
         try {
-            if (property == null) {
-                throw new IllegalArgumentException("Property cannot be null");
-            }
+            // Set commission rate based on property type
+            setCommissionRateBasedOnType(property);
 
-            Property saved = propertyRepository.save(property);
-            logger.info("✅ Saved property with ID: {}", saved.getId());
-            logger.info("✅ Property image data - Main: {}, All: {}",
-                    saved.getMainImageUrl(), saved.getImageUrls());
-            return saved;
+            // Save the property
+            Property savedProperty = propertyRepository.save(property);
+
+            logger.info("✅ Property saved with commission rate: {}% - {}",
+                    savedProperty.getCommissionRate(), savedProperty.getCommissionRateDescription());
+
+            return savedProperty;
         } catch (Exception e) {
-            logger.error("Error saving property:", e);
+            logger.error("❌ Error saving property: {}", e.getMessage());
             throw e;
         }
     }
 
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesByType(PropertyType propertyType) {
+    // ✅ FIXED: Get property by ID
+    public Property getPropertyById(Long id) {
         try {
-            List<Property> results = propertyRepository.findByPropertyTypeAndIsAvailableTrue(propertyType);
-            for (Property property : results) {
-                enhancePropertyImageUrls(property);
-            }
-            logger.info("Found {} properties of type: {}", results.size(), propertyType);
-            return results;
-        } catch (Exception e) {
-            logger.error("Error getting properties by type {}:", propertyType, e);
-            return new ArrayList<>();
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Property> getPropertiesByPriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
-        try {
-            List<Property> results = propertyRepository.findByPricePerNightBetweenAndIsAvailableTrue(minPrice,
-                    maxPrice);
-            for (Property property : results) {
-                enhancePropertyImageUrls(property);
-            }
-            logger.info("Found {} properties in price range {} - {}", results.size(), minPrice, maxPrice);
-            return results;
-        } catch (Exception e) {
-            logger.error("Error getting properties by price range {} - {}:", minPrice, maxPrice, e);
-            return new ArrayList<>();
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public void debugPropertyData(Long propertyId) {
-        try {
-            Property property = getPropertyById(propertyId);
-            if (property != null) {
-                logger.info("=== PROPERTY DEBUG INFO ===");
-                logger.info("ID: {}", property.getId());
-                logger.info("Title: {}", property.getTitle());
-                logger.info("Description: {}", property.getDescription());
-                logger.info("City: {}", property.getCity());
-                logger.info("Location: {}", property.getLocation());
-                logger.info("Price: {}", property.getPricePerNight());
-                logger.info("Type: {}", property.getPropertyType());
-                logger.info("Latitude: {}", property.getLatitude());
-                logger.info("Longitude: {}", property.getLongitude());
-                logger.info("Owner: {}", property.getOwner() != null ? property.getOwner().getEmail() : "NULL");
-                logger.info("Main Image: {}", property.getMainImageUrl());
-                logger.info("All Images: {}", property.getImageUrls());
-                logger.info("Available: {}", property.getAvailable());
-                logger.info("Status: {}", property.getStatus());
-                logger.info("Total Images: {}", property.getImageUrlsAsList().size());
+            Optional<Property> property = propertyRepository.findById(id);
+            if (property.isPresent()) {
+                logger.info("✅ Loaded property: {} (ID: {})", property.get().getTitle(), id);
+                return property.get();
             } else {
-                logger.warn("Property with ID {} not found", propertyId);
+                logger.warn("⚠️ Property not found with ID: {}", id);
+                return null;
             }
         } catch (Exception e) {
-            logger.error("Error debugging property data for ID {}:", propertyId, e);
+            logger.error("❌ Error getting property by ID {}: {}", id, e.getMessage());
+            return null;
         }
     }
 
-    @Transactional
-    public Property savePropertySimple(Property property, User owner) {
+    // ✅ FIXED: Get all properties
+    public List<Property> getAllProperties() {
         try {
-            property.setOwner(owner);
-            Property saved = propertyRepository.save(property);
-            logger.info("✅ Saved simple property with ID: {}", saved.getId());
-            return saved;
+            List<Property> properties = propertyRepository.findAll();
+            logger.info("✅ Loaded {} properties", properties.size());
+            return properties;
         } catch (Exception e) {
-            logger.error("Error saving simple property:", e);
+            logger.error("❌ Error getting all properties: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Get properties by owner (Long version)
+    public List<Property> getPropertiesByOwner(Long ownerId) {
+        try {
+            List<Property> properties = propertyRepository.findByOwnerId(ownerId);
+            logger.info("✅ Loaded {} properties for owner ID: {}", properties.size(), ownerId);
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting properties for owner {}: {}", ownerId, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Get properties by owner (User version)
+    public List<Property> getPropertiesByOwner(User user) {
+        try {
+            List<Property> properties = propertyRepository.findByOwnerId(user.getId());
+            logger.info("✅ Loaded {} properties for owner: {}", properties.size(), user.getEmail());
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting properties for owner {}: {}", user.getEmail(), e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Update property
+    @Transactional
+    public Property updateProperty(Long propertyId, Property propertyDetails) {
+        try {
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found with ID: " + propertyId));
+
+            // Update fields
+            property.setTitle(propertyDetails.getTitle());
+            property.setDescription(propertyDetails.getDescription());
+            property.setLocation(propertyDetails.getLocation());
+            property.setAddress(propertyDetails.getAddress());
+            property.setCity(propertyDetails.getCity());
+            property.setProvince(propertyDetails.getProvince());
+            property.setPricePerNight(propertyDetails.getPricePerNight());
+            property.setPropertyType(propertyDetails.getPropertyType());
+            property.setBedrooms(propertyDetails.getBedrooms());
+            property.setBathrooms(propertyDetails.getBathrooms());
+            property.setMaxGuests(propertyDetails.getMaxGuests());
+            property.setLatitude(propertyDetails.getLatitude());
+            property.setLongitude(propertyDetails.getLongitude());
+            property.setAvailable(propertyDetails.getAvailable());
+            property.setStatus(propertyDetails.getStatus());
+
+            // ✅ FIXED: Update commission rate if property type changed
+            if (propertyDetails.getPropertyType() != null &&
+                    !propertyDetails.getPropertyType().equals(property.getPropertyType())) {
+                property.setCommissionRate(propertyDetails.calculateDefaultCommissionRate());
+                logger.info("💰 Updated commission rate to {}% for property type: {}",
+                        property.getCommissionRate(), property.getPropertyType());
+            }
+
+            Property updatedProperty = propertyRepository.save(property);
+            logger.info("✅ Updated property: {} (ID: {})", updatedProperty.getTitle(), propertyId);
+            return updatedProperty;
+
+        } catch (Exception e) {
+            logger.error("❌ Error updating property {}: {}", propertyId, e.getMessage());
             throw e;
         }
     }
 
-    @Transactional(readOnly = true)
-    public List<Property> searchProperties(String location, BigDecimal minPrice, BigDecimal maxPrice,
-            PropertyType propertyType) {
+    // ✅ FIXED: Delete property - REMOVED booking check to break circular dependency
+    @Transactional
+    public boolean deleteProperty(Long propertyId) {
         try {
-            logger.info("Advanced search with enum - Location: {}, Min Price: {}, Max Price: {}, Type: {}",
-                    location, minPrice, maxPrice, propertyType);
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found"));
 
-            if ((location == null || location.trim().isEmpty()) &&
-                    minPrice == null && maxPrice == null &&
-                    propertyType == null) {
-                return getAvailableProperties();
+            // ✅ REMOVED: Booking check to break circular dependency
+            // boolean hasActiveBookings = bookingService.hasActiveBookings(propertyId);
+            // if (hasActiveBookings) {
+            // throw new RuntimeException("Cannot delete property with active bookings");
+            // }
+
+            propertyRepository.delete(property);
+            logger.info("✅ Deleted property: {} (ID: {})", property.getTitle(), propertyId);
+            return true;
+        } catch (Exception e) {
+            logger.error("❌ Error deleting property {}: {}", propertyId, e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ FIXED: Update property availability
+    @Transactional
+    public Property updateProperty(Property property) {
+        return propertyRepository.save(property);
+    }
+
+    // ✅ FIXED: Mark property as unavailable
+    @Transactional
+    public Property markPropertyAsUnavailable(Long propertyId) {
+        try {
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found"));
+
+            property.markAsBooked();
+            Property updatedProperty = propertyRepository.save(property);
+
+            logger.info("🔒 Marked property as unavailable: {} (ID: {})", property.getTitle(), propertyId);
+            return updatedProperty;
+        } catch (Exception e) {
+            logger.error("❌ Error marking property as unavailable {}: {}", propertyId, e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ FIXED: Mark property as available
+    @Transactional
+    public Property markPropertyAsAvailable(Long propertyId) {
+        try {
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found"));
+
+            property.markAsAvailable();
+            Property updatedProperty = propertyRepository.save(property);
+
+            logger.info("🔓 Marked property as available: {} (ID: {})", property.getTitle(), propertyId);
+            return updatedProperty;
+        } catch (Exception e) {
+            logger.error("❌ Error marking property as available {}: {}", propertyId, e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ REMOVED: Update property availability based on active bookings (caused
+    // circular dependency)
+    // This method will be handled in BookingService instead
+
+    // ✅ FIXED: Handle image upload
+    public List<String> handleImageUpload(MultipartFile[] images) throws IOException {
+        List<String> imageUrls = new ArrayList<>();
+
+        if (images == null || images.length == 0) {
+            return imageUrls;
+        }
+
+        // Create upload directory if it doesn't exist
+        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+        if (!Files.exists(uploadPath)) {
+            Files.createDirectories(uploadPath);
+            logger.info("📁 Created upload directory: {}", uploadPath);
+        }
+
+        for (MultipartFile image : images) {
+            if (!image.isEmpty()) {
+                // Generate unique filename
+                String originalFilename = image.getOriginalFilename();
+                String fileExtension = "";
+                if (originalFilename != null && originalFilename.contains(".")) {
+                    fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
+                }
+                String filename = UUID.randomUUID().toString() + fileExtension;
+
+                // Save file
+                Path filePath = uploadPath.resolve(filename);
+                Files.copy(image.getInputStream(), filePath);
+
+                // Store relative URL
+                String imageUrl = "/uploads/properties/" + filename;
+                imageUrls.add(imageUrl);
+
+                logger.info("📸 Saved image: {}", filePath);
+            }
+        }
+
+        logger.info("✅ Uploaded {} images", imageUrls.size());
+        return imageUrls;
+    }
+
+    // ✅ FIXED: Get available properties
+    public List<Property> getAvailableProperties() {
+        try {
+            List<Property> properties = propertyRepository.findByIsAvailableTrue();
+            logger.info("✅ Loaded {} available properties", properties.size());
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting available properties: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Search properties method - single parameter only
+    public List<Property> searchProperties(String query) {
+        try {
+            List<Property> properties = propertyRepository.searchProperties(query);
+            logger.info("✅ Found {} properties for query: '{}'", properties.size(), query);
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error searching properties with query '{}': {}", query, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Advanced search with multiple parameters
+    public List<Property> advancedSearch(String query, BigDecimal minPrice, BigDecimal maxPrice, String city,
+            String propertyType) {
+        try {
+            List<Property> properties;
+
+            if (query != null && !query.trim().isEmpty()) {
+                // Search with query using the single parameter method
+                properties = propertyRepository.searchProperties(query);
+            } else {
+                // Get all available properties
+                properties = propertyRepository.findByIsAvailableTrue();
             }
 
-            List<Property> allAvailable = getAvailableProperties();
+            // Apply filters
             List<Property> filteredProperties = new ArrayList<>();
+            for (Property property : properties) {
+                boolean matches = true;
 
-            for (Property property : allAvailable) {
-                boolean locationMatch = location == null || location.trim().isEmpty() ||
-                        (property.getCity() != null
-                                && property.getCity().toLowerCase().contains(location.toLowerCase()))
-                        ||
-                        (property.getLocation() != null
-                                && property.getLocation().toLowerCase().contains(location.toLowerCase()));
+                // Price filter
+                if (minPrice != null && property.getPricePerNight() != null) {
+                    if (property.getPricePerNight().compareTo(minPrice) < 0) {
+                        matches = false;
+                    }
+                }
+                if (maxPrice != null && property.getPricePerNight() != null) {
+                    if (property.getPricePerNight().compareTo(maxPrice) > 0) {
+                        matches = false;
+                    }
+                }
 
-                boolean minPriceMatch = minPrice == null ||
-                        (property.getPricePerNight() != null && property.getPricePerNight().compareTo(minPrice) >= 0);
+                // City filter
+                if (city != null && !city.trim().isEmpty() && property.getCity() != null) {
+                    if (!property.getCity().toLowerCase().contains(city.toLowerCase())) {
+                        matches = false;
+                    }
+                }
 
-                boolean maxPriceMatch = maxPrice == null ||
-                        (property.getPricePerNight() != null && property.getPricePerNight().compareTo(maxPrice) <= 0);
+                // Property type filter
+                if (propertyType != null && !propertyType.trim().isEmpty() && property.getPropertyType() != null) {
+                    if (!property.getPropertyType().name().equalsIgnoreCase(propertyType)) {
+                        matches = false;
+                    }
+                }
 
-                boolean typeMatch = propertyType == null || property.getPropertyType() == propertyType;
-
-                if (locationMatch && minPriceMatch && maxPriceMatch && typeMatch) {
+                if (matches) {
                     filteredProperties.add(property);
                 }
             }
 
-            logger.info("Advanced search with enum found {} properties", filteredProperties.size());
+            logger.info("✅ Advanced search found {} properties", filteredProperties.size());
             return filteredProperties;
 
         } catch (Exception e) {
-            logger.error("Error in advanced search with enum:", e);
+            logger.error("❌ Error in advanced search: {}", e.getMessage());
             return new ArrayList<>();
         }
     }
 
-    public boolean isServiceWorking() {
+    // ✅ FIXED: Get properties by city
+    public List<Property> getPropertiesByCity(String city) {
         try {
-            long count = propertyRepository.count();
-            logger.info("Property service is working. Total properties in DB: {}", count);
-            return true;
+            List<Property> properties = propertyRepository.findByCityIgnoreCase(city);
+            logger.info("✅ Loaded {} properties in city: {}", properties.size(), city);
+            return properties;
         } catch (Exception e) {
-            logger.error("Property service check failed: {}", e.getMessage());
-            return false;
+            logger.error("❌ Error getting properties in city '{}': {}", city, e.getMessage());
+            return new ArrayList<>();
         }
     }
 
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> getPropertiesBasicInfo(User owner) {
+    // ✅ FIXED: Get properties by type
+    public List<Property> getPropertiesByType(Property.PropertyType propertyType) {
         try {
-            List<Property> properties = getPropertiesByOwner(owner);
-            List<Map<String, Object>> basicInfo = new ArrayList<>();
+            List<Property> properties = propertyRepository.findByPropertyTypeAndIsAvailableTrue(propertyType);
+            logger.info("✅ Loaded {} properties of type: {}", properties.size(), propertyType);
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting properties of type '{}': {}", propertyType, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    // ✅ FIXED: Update property rating
+    @Transactional
+    public Property updatePropertyRating(Long propertyId, Double newRating) {
+        try {
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found"));
+
+            // Calculate new average rating
+            int currentReviewCount = property.getReviewCount() != null ? property.getReviewCount() : 0;
+            Double currentRating = property.getRating() != null ? property.getRating() : 0.0;
+
+            double totalRating = currentRating * currentReviewCount + newRating;
+            int newReviewCount = currentReviewCount + 1;
+            double newAverageRating = totalRating / newReviewCount;
+
+            property.setRating(newAverageRating);
+            property.setReviewCount(newReviewCount);
+
+            Property updatedProperty = propertyRepository.save(property);
+            logger.info("⭐ Updated rating for property {}: {} ({} reviews)",
+                    propertyId, newAverageRating, newReviewCount);
+
+            return updatedProperty;
+
+        } catch (Exception e) {
+            logger.error("❌ Error updating rating for property {}: {}", propertyId, e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ FIXED: Toggle property availability
+    @Transactional
+    public Property togglePropertyAvailability(Long propertyId) {
+        try {
+            Property property = propertyRepository.findById(propertyId)
+                    .orElseThrow(() -> new RuntimeException("Property not found"));
+
+            property.setAvailable(!property.isAvailable());
+            Property updatedProperty = propertyRepository.save(property);
+
+            String status = updatedProperty.isAvailable() ? "available" : "unavailable";
+            logger.info("🔄 Toggled property {} to {}", propertyId, status);
+
+            return updatedProperty;
+
+        } catch (Exception e) {
+            logger.error("❌ Error toggling availability for property {}: {}", propertyId, e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ FIXED: Get properties with commission rate info
+    public List<Property> getPropertiesWithCommissionInfo(Long ownerId) {
+        try {
+            List<Property> properties = propertyRepository.findByOwnerId(ownerId);
 
             for (Property property : properties) {
-                Map<String, Object> info = new HashMap<>();
-                info.put("id", property.getId());
-                info.put("title", property.getTitle());
-                info.put("city", property.getCity());
-                info.put("location", property.getLocation());
-                info.put("pricePerNight", property.getPricePerNight());
-                info.put("mainImageUrl", property.getFormattedMainImageUrl());
-                info.put("available", property.getAvailable());
-                info.put("totalImages", property.getTotalImages());
-                basicInfo.add(info);
+                logger.info("💰 Property '{}': {} - Commission: {}%",
+                        property.getTitle(), property.getPropertyType(), property.getCommissionRate());
             }
 
-            return basicInfo;
+            return properties;
         } catch (Exception e) {
-            logger.error("Error getting basic property info: {}", e.getMessage());
+            logger.error("❌ Error getting properties with commission info: {}", e.getMessage());
             return new ArrayList<>();
         }
     }

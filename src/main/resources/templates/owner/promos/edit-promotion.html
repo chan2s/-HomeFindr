@@ -313,7 +313,7 @@
         </div>
 
         <div class="content-section">
-            <form th:action="@{/owner/promos/edit/{id}(id=${promotion.id})}" 
+          <form th:action="@{/owner/promos/update/{id}(id=${promotion.id})}" 
                   th:object="${promotion}" method="post">
                 
                 <div class="form-row">

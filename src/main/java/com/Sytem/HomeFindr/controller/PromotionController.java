@@ -56,6 +56,8 @@ public class PromotionController {
             // Get promotions count for each property
             Map<Long, Long> promotionCounts = new HashMap<>();
             Map<Long, Long> activePromotionCounts = new HashMap<>();
+            Map<Long, Boolean> hasActivePromotion = new HashMap<>();
+            Map<Long, Promotion.PropertyType> propertyTypes = new HashMap<>();
 
             long totalPromotions = 0;
             long totalActivePromotions = 0;
@@ -70,6 +72,8 @@ public class PromotionController {
 
                 promotionCounts.put(property.getId(), propPromoCount);
                 activePromotionCounts.put(property.getId(), propActiveCount);
+                hasActivePromotion.put(property.getId(), propActiveCount > 0);
+                propertyTypes.put(property.getId(), promotionService.determinePropertyType(property));
 
                 totalPromotions += propPromoCount;
                 totalActivePromotions += propActiveCount;
@@ -82,6 +86,8 @@ public class PromotionController {
             model.addAttribute("properties", properties);
             model.addAttribute("promotionCounts", promotionCounts);
             model.addAttribute("activePromotionCounts", activePromotionCounts);
+            model.addAttribute("hasActivePromotion", hasActivePromotion);
+            model.addAttribute("propertyTypes", propertyTypes);
             model.addAttribute("totalPromotions", totalPromotions);
             model.addAttribute("totalActivePromotions", totalActivePromotions);
             model.addAttribute("today", LocalDate.now());
@@ -118,10 +124,14 @@ public class PromotionController {
 
             List<Promotion> promotions = promotionService.getPromotionsByProperty(propertyId);
             List<Promotion> activePromotions = promotionService.getCurrentlyActivePromotions(propertyId);
+            Optional<Promotion> currentActivePromo = promotionService.getActivePromotion(propertyId);
+            Promotion.PropertyType propertyType = promotionService.determinePropertyType(property);
 
             model.addAttribute("property", property);
             model.addAttribute("promotions", promotions);
             model.addAttribute("activePromotions", activePromotions);
+            model.addAttribute("currentActivePromo", currentActivePromo.orElse(null));
+            model.addAttribute("propertyType", propertyType);
             model.addAttribute("user", user.get());
             model.addAttribute("today", LocalDate.now());
 
@@ -134,7 +144,7 @@ public class PromotionController {
         }
     }
 
-    // Show create promotion form - FIXED PATH
+    // Show create promotion form
     @GetMapping("/{propertyId}/create")
     public String showCreateForm(@PathVariable Long propertyId,
             Principal principal,
@@ -154,20 +164,34 @@ public class PromotionController {
                 return "redirect:/owner/properties?error=access_denied";
             }
 
+            // ✅ NEW: Determine property type
+            Promotion.PropertyType propertyType = promotionService.determinePropertyType(property);
+            List<Promotion.PromoType> availablePromoTypes = Promotion.getPromoTypesForProperty(propertyType);
+
+            // ✅ NEW: Check if property already has active promotion
+            boolean hasActivePromotion = promotionService.hasActivePromotion(propertyId);
+            Optional<Promotion> activePromo = promotionService.getActivePromotion(propertyId);
+
             Promotion promotion = new Promotion();
             promotion.setProperty(property);
+            promotion.setPropertyType(propertyType);
             promotion.setStartDate(LocalDate.now());
             promotion.setEndDate(LocalDate.now().plusDays(30));
+            promotion.setIsActive(!hasActivePromotion);
 
             model.addAttribute("promotion", promotion);
             model.addAttribute("property", property);
             model.addAttribute("user", user.get());
             model.addAttribute("today", LocalDate.now());
-            model.addAttribute("promoTypes", Promotion.PromoType.values());
+            model.addAttribute("promoTypes", availablePromoTypes);
+            model.addAttribute("propertyType", propertyType);
+            model.addAttribute("hasActivePromotion", hasActivePromotion);
+            model.addAttribute("activePromo", activePromo.orElse(null));
 
-            logger.info("✅ Loaded create promotion form for property: {}", property.getTitle());
+            logger.info("✅ Loaded create promotion form for property: {} ({})",
+                    property.getTitle(), propertyType.getDisplayName());
 
-            return "owner/promos/create-promotion"; // FIXED: Changed to correct path
+            return "owner/promos/create-promotion";
         } catch (Exception e) {
             logger.error("❌ Error loading create promotion form for property {}: {}", propertyId, e.getMessage());
             return "redirect:/owner/properties?error=form_load_failed";
@@ -201,8 +225,12 @@ public class PromotionController {
             logger.info("✅ Successfully created promotion: {} for property {}",
                     savedPromotion.getTitle(), propertyId);
 
-            redirectAttributes.addFlashAttribute("success",
-                    "Promotion '" + savedPromotion.getTitle() + "' created successfully!");
+            String message = "Promotion '" + savedPromotion.getTitle() + "' created successfully!";
+            if (!savedPromotion.getIsActive()) {
+                message += " Note: Promotion was created as inactive because there's already an active promotion for this property.";
+            }
+
+            redirectAttributes.addFlashAttribute("success", message);
             return "redirect:/owner/promos/" + propertyId + "/list";
 
         } catch (Exception e) {
@@ -213,7 +241,7 @@ public class PromotionController {
         }
     }
 
-    // Edit promotion form - FIXED PATH
+    // Edit promotion form
     @GetMapping("/edit/{promotionId}")
     public String showEditForm(@PathVariable Long promotionId,
             Principal principal,
@@ -241,15 +269,26 @@ public class PromotionController {
                 return "redirect:/owner/properties?error=access_denied";
             }
 
+            // ✅ NEW: Get available promo types for this property type
+            List<Promotion.PromoType> availablePromoTypes = Promotion
+                    .getPromoTypesForProperty(promotion.getPropertyType());
+
+            // ✅ NEW: Check if there's already an active promotion
+            boolean hasActivePromotion = promotionService.hasActivePromotion(property.getId());
+            Optional<Promotion> activePromo = promotionService.getActivePromotion(property.getId());
+
             model.addAttribute("promotion", promotion);
             model.addAttribute("property", property);
             model.addAttribute("user", user.get());
             model.addAttribute("today", LocalDate.now());
-            model.addAttribute("promoTypes", Promotion.PromoType.values());
+            model.addAttribute("promoTypes", availablePromoTypes);
+            model.addAttribute("propertyType", promotion.getPropertyType());
+            model.addAttribute("hasActivePromotion", hasActivePromotion);
+            model.addAttribute("activePromo", activePromo.orElse(null));
 
             logger.info("✅ Loaded edit form for promotion: {}", promotion.getTitle());
 
-            return "owner/promos/edit-promotion"; // FIXED: Changed to correct path
+            return "owner/promos/edit-promotion";
         } catch (Exception e) {
             logger.error("❌ Error loading edit form for promotion {}: {}", promotionId, e.getMessage());
             return "redirect:/owner/properties?error=edit_form_failed";
@@ -289,6 +328,52 @@ public class PromotionController {
         }
     }
 
+    // ✅ NEW: Activate promotion endpoint
+    @PostMapping("/{promotionId}/activate")
+    public String activatePromotion(@PathVariable Long promotionId,
+            Principal principal,
+            RedirectAttributes redirectAttributes) {
+        try {
+            logger.info("🟢 Activating promotion ID: {}", promotionId);
+
+            if (principal == null)
+                return "redirect:/login";
+
+            Optional<User> user = userService.findByEmail(principal.getName());
+            if (user.isEmpty())
+                return "redirect:/login";
+
+            Optional<Promotion> promotionOpt = promotionService.getPromotionById(promotionId);
+            if (promotionOpt.isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "Promotion not found");
+                return "redirect:/owner/promos";
+            }
+
+            Promotion promotion = promotionOpt.get();
+            Long propertyId = promotion.getProperty().getId();
+
+            // Verify ownership
+            if (!promotion.getProperty().getOwner().getId().equals(user.get().getId())) {
+                redirectAttributes.addFlashAttribute("error", "Access denied");
+                return "redirect:/owner/promos";
+            }
+
+            Promotion activatedPromotion = promotionService.activatePromotion(promotionId);
+
+            logger.info("✅ Successfully activated promotion ID: {}", promotionId);
+
+            redirectAttributes.addFlashAttribute("success",
+                    "Promotion '" + activatedPromotion.getTitle() + "' activated successfully!");
+            return "redirect:/owner/promos/" + propertyId + "/list";
+
+        } catch (Exception e) {
+            logger.error("❌ Error activating promotion {}: {}", promotionId, e.getMessage());
+            redirectAttributes.addFlashAttribute("error",
+                    "Failed to activate promotion: " + e.getMessage());
+            return "redirect:/owner/promos";
+        }
+    }
+
     // Deactivate promotion
     @PostMapping("/{promotionId}/deactivate")
     public String deactivatePromotion(@PathVariable Long promotionId,
@@ -319,7 +404,6 @@ public class PromotionController {
                 return "redirect:/owner/promos";
             }
 
-            // Implement deactivation logic (set end date to today, etc.)
             promotionService.deactivatePromotion(promotionId);
 
             logger.info("✅ Successfully deactivated promotion ID: {}", promotionId);

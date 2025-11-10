@@ -4,70 +4,82 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - HomeFindr</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/login.css}">
 </head>
 <body>
 <div class="container">
-    <h2>Login - HomeFindr</h2>
-    
-    <!-- Error/Success Messages -->
-    <div th:if="${param.error}" style="color:red; background: #ffe6e6; padding: 10px; border-radius: 5px;">
-        ❌ Invalid email or password. Please try again.
-    </div>
-    <div th:if="${param.logout}" style="color:green; background: #e6ffe6; padding: 10px; border-radius: 5px;">
-        ✅ You have been logged out successfully.
+    <div class="logo">
+        <h2>HomeFindr</h2>
+        <p class="subtitle">Sign in to continue</p>
     </div>
     
     <!-- Login Form -->
     <form method="post" th:action="@{/login}">
-        <div style="margin-bottom: 15px;">
-            <label for="email" style="display: block; margin-bottom: 5px;"><strong>Email:</strong></label>
+        <div class="form-group">
+            <label for="email">Email</label>
             <input type="email" 
                    id="email" 
                    name="email" 
-                   placeholder="Enter admin email" 
+                   placeholder="admin@homefindr.com" 
                    autocomplete="email"
                    required
-                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;"
                    th:value="${param.email != null} ? ${param.email} : ''">
         </div>
         
-        <div style="margin-bottom: 20px;">
-            <label for="password" style="display: block; margin-bottom: 5px;"><strong>Password:</strong></label>
+        <div class="form-group">
+            <label for="password">Password</label>
             <input type="password" 
                    id="password" 
                    name="password" 
-                   placeholder="Enter password" 
+                   placeholder="Enter your password" 
                    autocomplete="current-password"
-                   required
-                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                   required>
         </div>
         
-        <button type="submit" 
-                style="width: 100%; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
-            🔐 Login as Admin
+        <button type="submit" class="btn-primary">
+            Sign In
         </button>
     </form>
 
-    <p style="text-align: center; margin-top: 20px;">
-        <a th:href="@{/register}" style="color: #007bff; text-decoration: none;">Register new account</a>
-    </p>
+    <div class="divider">
+        <span>or</span>
+    </div>
 
-    <!-- Admin Test Credentials (remove in production) -->
-    <!-- <div style="margin-top: 20px; padding: 10px; background: #f8f9fa; border-radius: 5px; font-size: 12px;">
-        <strong>Test Admin Credentials:</strong><br>
-        Email: admin@homefindr.com<br>
-        Password: password
-    </div> -->
+    <div class="register-link">
+        <a th:href="@{/register}">Create a new account</a>
+    </div>
 </div>
 
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
 <script>
-    // document.querySelector('form').addEventListener('submit', function(e) {
-    //     console.log('=== 🚀 ADMIN LOGIN ATTEMPT ===');
-    //     console.log('Email:', document.getElementById('email').value);
-    //     console.log('Password entered:', document.getElementById('password').value ? 'YES' : 'NO');
-    //     console.log('Form action:', this.action);
-    // });
+    function showToast(message, type = 'error') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        
+        toast.innerHTML = `
+            <div class="toast-content">${message}</div>
+            <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+        `;
+        
+        container.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.animation = 'toastSlideIn 0.3s ease-out reverse';
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    }
+
+    // Check for error or logout parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('error')) {
+        showToast('Invalid email or password. Please try again.', 'error');
+    }
+    if (urlParams.has('logout')) {
+        showToast('You have been logged out successfully.', 'success');
+    }
 </script>
 </body>
 </html>

@@ -1,7 +1,11 @@
 package com.Sytem.HomeFindr.controller;
 
+import com.Sytem.HomeFindr.entity.Booking;
+import com.Sytem.HomeFindr.entity.Property;
 import com.Sytem.HomeFindr.entity.User;
+import com.Sytem.HomeFindr.service.BookingService;
 import com.Sytem.HomeFindr.service.MessageService;
+import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -11,6 +15,11 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/owner")
@@ -23,6 +32,12 @@ public class OwnerController {
 
     @Autowired
     private MessageService messageService;
+
+    @Autowired
+    private BookingService bookingService;
+
+    @Autowired
+    private PropertyService propertyService;
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
@@ -38,8 +53,39 @@ public class OwnerController {
             // Get unread message count for notification badge
             long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
 
+            // Get owner's properties
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+
+            // Get booking statistics
+            int totalBookings = 0;
+            int pendingBookings = 0;
+            BigDecimal totalEarnings = BigDecimal.ZERO;
+
+            // ✅ FIXED: Use proper stream collection to avoid flatMap issues
+            List<Booking> allPropertyBookings = new ArrayList<>();
+            for (Property property : ownerProperties) {
+                List<Booking> propertyBookings = bookingService.getBookingsByPropertyId(property.getId());
+                allPropertyBookings.addAll(propertyBookings);
+                totalBookings += propertyBookings.size();
+
+                pendingBookings += propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING)
+                        .count();
+
+                BigDecimal propertyEarnings = propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                                b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .map(Booking::getTotalPrice)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalEarnings = totalEarnings.add(propertyEarnings);
+            }
+
             model.addAttribute("user", currentUser);
             model.addAttribute("unreadCount", unreadCount);
+            model.addAttribute("totalProperties", ownerProperties.size());
+            model.addAttribute("totalBookings", totalBookings);
+            model.addAttribute("pendingBookings", pendingBookings);
+            model.addAttribute("totalEarnings", totalEarnings);
             model.addAttribute("message", "Welcome to your Owner Dashboard!");
 
             logger.info("Owner {} viewing dashboard", currentUser.getEmail());
@@ -61,7 +107,29 @@ public class OwnerController {
             User currentUser = userService.findByEmail(currentUsername)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
+            // Get owner's properties and calculate earnings
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            BigDecimal totalEarnings = BigDecimal.ZERO;
+            int completedBookings = 0;
+
+            for (Property property : ownerProperties) {
+                List<Booking> propertyBookings = bookingService.getBookingsByPropertyId(property.getId());
+                BigDecimal propertyEarnings = propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                                b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .map(Booking::getTotalPrice)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalEarnings = totalEarnings.add(propertyEarnings);
+
+                completedBookings += propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .count();
+            }
+
             model.addAttribute("user", currentUser);
+            model.addAttribute("totalEarnings", totalEarnings);
+            model.addAttribute("completedBookings", completedBookings);
+            model.addAttribute("totalProperties", ownerProperties.size());
             model.addAttribute("message", "View your earnings and payouts");
 
             return "owner/earnings";
@@ -82,7 +150,39 @@ public class OwnerController {
             User currentUser = userService.findByEmail(currentUsername)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
+            // Get all bookings for owner's properties
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+
+            // ✅ FIXED: Use proper collection to avoid stream issues
+            List<Booking> allBookings = new ArrayList<>();
+            for (Property property : ownerProperties) {
+                List<Booking> propertyBookings = bookingService.getBookingsByPropertyId(property.getId());
+                allBookings.addAll(propertyBookings);
+            }
+
+            // Sort by creation date (newest first)
+            allBookings.sort((b1, b2) -> b2.getCreatedAt().compareTo(b1.getCreatedAt()));
+
+            // Get booking counts by status
+            long pendingCount = allBookings.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING)
+                    .count();
+            long confirmedCount = allBookings.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED)
+                    .count();
+            long cancelledCount = allBookings.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.CANCELLED)
+                    .count();
+            long completedCount = allBookings.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
+                    .count();
+
             model.addAttribute("user", currentUser);
+            model.addAttribute("bookings", allBookings);
+            model.addAttribute("pendingCount", pendingCount);
+            model.addAttribute("confirmedCount", confirmedCount);
+            model.addAttribute("cancelledCount", cancelledCount);
+            model.addAttribute("completedCount", completedCount);
             model.addAttribute("message", "Manage your property bookings");
 
             return "owner/bookings";
@@ -92,6 +192,102 @@ public class OwnerController {
             model.addAttribute("error", "Error loading bookings");
             return "owner/bookings";
         }
+    }
+
+    @PostMapping("/bookings/{id}/confirm")
+    public String confirmBooking(@PathVariable Long id, Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            // Verify the booking belongs to owner's property
+            Booking booking = bookingService.getBookingById(id)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            boolean isOwnerProperty = ownerProperties.stream()
+                    .anyMatch(property -> property.getId().equals(booking.getProperty().getId()));
+
+            if (!isOwnerProperty) {
+                throw new RuntimeException("Unauthorized to manage this booking");
+            }
+
+            bookingService.confirmBooking(id);
+            model.addAttribute("success", "Booking confirmed successfully!");
+
+        } catch (Exception e) {
+            logger.error("Error confirming booking: {}", e.getMessage());
+            model.addAttribute("error", "Error confirming booking: " + e.getMessage());
+        }
+
+        return "redirect:/owner/bookings";
+    }
+
+    @PostMapping("/bookings/{id}/cancel")
+    public String cancelBooking(@PathVariable Long id, Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            // Verify the booking belongs to owner's property
+            Booking booking = bookingService.getBookingById(id)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            boolean isOwnerProperty = ownerProperties.stream()
+                    .anyMatch(property -> property.getId().equals(booking.getProperty().getId()));
+
+            if (!isOwnerProperty) {
+                throw new RuntimeException("Unauthorized to manage this booking");
+            }
+
+            bookingService.cancelBooking(id);
+            model.addAttribute("success", "Booking cancelled successfully!");
+
+        } catch (Exception e) {
+            logger.error("Error cancelling booking: {}", e.getMessage());
+            model.addAttribute("error", "Error cancelling booking: " + e.getMessage());
+        }
+
+        return "redirect:/owner/bookings";
+    }
+
+    @PostMapping("/bookings/{id}/complete")
+    public String completeBooking(@PathVariable Long id, Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            // Verify the booking belongs to owner's property
+            Booking booking = bookingService.getBookingById(id)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            boolean isOwnerProperty = ownerProperties.stream()
+                    .anyMatch(property -> property.getId().equals(booking.getProperty().getId()));
+
+            if (!isOwnerProperty) {
+                throw new RuntimeException("Unauthorized to manage this booking");
+            }
+
+            bookingService.completeBooking(id);
+            model.addAttribute("success", "Booking marked as completed!");
+
+        } catch (Exception e) {
+            logger.error("Error completing booking: {}", e.getMessage());
+            model.addAttribute("error", "Error completing booking: " + e.getMessage());
+        }
+
+        return "redirect:/owner/bookings";
     }
 
     @GetMapping("/profile")

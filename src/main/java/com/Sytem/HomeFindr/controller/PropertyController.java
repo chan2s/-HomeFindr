@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.nio.file.Files;
 import com.Sytem.HomeFindr.entity.Property;
-import com.Sytem.HomeFindr.entity.PropertyType;
 import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
@@ -331,63 +330,6 @@ public class PropertyController {
         return "owner/add-property";
     }
 
-    @PostMapping("/delete/{id}")
-    @ResponseBody
-    public Map<String, Object> deletePropertyApi(@PathVariable Long id, Principal principal) {
-        logger.info("=== API DELETE PROPERTY REQUEST ===");
-        logger.info("Deleting property ID: {}", id);
-
-        Map<String, Object> response = new HashMap<>();
-
-        try {
-            if (principal == null) {
-                response.put("success", false);
-                response.put("message", "Not authenticated");
-                return response;
-            }
-
-            String email = principal.getName();
-            Optional<User> userOptional = userService.findByEmail(email);
-
-            if (userOptional.isEmpty()) {
-                response.put("success", false);
-                response.put("message", "User not found");
-                return response;
-            }
-
-            User owner = userOptional.get();
-
-            // Get the property first to verify ownership
-            Property property = propertyService.getPropertyById(id);
-            if (property == null) {
-                response.put("success", false);
-                response.put("message", "Property not found");
-                return response;
-            }
-
-            // Verify the current user owns this property
-            if (!property.getOwner().getId().equals(owner.getId())) {
-                response.put("success", false);
-                response.put("message", "You can only delete your own properties");
-                return response;
-            }
-
-            // Delete the property
-            propertyService.deleteProperty(id);
-
-            logger.info("✅ Successfully deleted property ID: {}", id);
-            response.put("success", true);
-            response.put("message", "Property deleted successfully");
-            return response;
-
-        } catch (Exception e) {
-            logger.error("❌ Error deleting property ID {}: {}", id, e.getMessage(), e);
-            response.put("success", false);
-            response.put("message", "Failed to delete property: " + e.getMessage());
-            return response;
-        }
-    }
-
     @PostMapping("/add")
     public String addProperty(
             @RequestParam String title,
@@ -475,7 +417,7 @@ public class PropertyController {
             property.setLocation(location);
             property.setProvince(province != null ? province : "");
             property.setPricePerNight(price);
-            property.setPropertyType(PropertyType.valueOf(propertyType));
+            property.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
             property.setBedrooms(bedrooms != null ? bedrooms : 0);
             property.setBathrooms(bathrooms != null ? bathrooms : 0);
             property.setMaxGuests(maxGuests != null ? maxGuests : 1);
@@ -555,6 +497,291 @@ public class PropertyController {
             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                     pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
             return "redirect:/owner/properties/add";
+        }
+    }
+
+    // ✅ NEW: Show edit property form
+    @GetMapping("/edit/{id}")
+    public String showEditPropertyForm(@PathVariable Long id, Principal principal, Model model,
+            RedirectAttributes redirectAttributes) {
+        try {
+            logger.info("📝 Loading edit form for property ID: {}", id);
+
+            if (principal == null) {
+                return "redirect:/login";
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                return "redirect:/login";
+            }
+
+            User user = userOptional.get();
+            Property property = propertyService.getPropertyById(id);
+
+            if (property == null) {
+                logger.warn("Property not found with ID: {}", id);
+                redirectAttributes.addFlashAttribute("error", "Property not found");
+                return "redirect:/owner/properties";
+            }
+
+            // Verify ownership
+            if (!property.getOwner().getId().equals(user.getId())) {
+                logger.warn("User {} attempted to edit property {} they don't own", user.getEmail(), id);
+                redirectAttributes.addFlashAttribute("error", "Access denied");
+                return "redirect:/owner/properties";
+            }
+
+            model.addAttribute("property", property);
+            model.addAttribute("user", user);
+
+            logger.info("✅ Loaded edit form for property: {}", property.getTitle());
+            return "owner/edit-property";
+
+        } catch (Exception e) {
+            logger.error("❌ Error loading edit form for property {}: {}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Error loading property");
+            return "redirect:/owner/properties";
+        }
+    }
+
+    // ✅ NEW: Update property
+    @PostMapping("/edit/{id}")
+    public String updateProperty(
+            @PathVariable Long id,
+            @RequestParam String title,
+            @RequestParam String description,
+            @RequestParam String address,
+            @RequestParam String city,
+            @RequestParam String location,
+            @RequestParam String pricePerNight,
+            @RequestParam String propertyType,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) Integer bedrooms,
+            @RequestParam(required = false) Integer bathrooms,
+            @RequestParam(required = false) Integer maxGuests,
+            @RequestParam(required = false) MultipartFile[] images,
+            @RequestParam(required = false) String existingImages,
+            Principal principal,
+            RedirectAttributes redirectAttributes) {
+
+        logger.info("=== UPDATE PROPERTY FORM SUBMISSION ===");
+
+        try {
+            if (principal == null) {
+                redirectAttributes.addFlashAttribute("error", "Please log in to update properties");
+                return "redirect:/owner/properties";
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "User not found");
+                return "redirect:/owner/properties";
+            }
+
+            User user = userOptional.get();
+
+            // Verify ownership
+            Property existingProperty = propertyService.getPropertyById(id);
+            if (existingProperty == null || !existingProperty.getOwner().getId().equals(user.getId())) {
+                redirectAttributes.addFlashAttribute("error", "Property not found or access denied");
+                return "redirect:/owner/properties";
+            }
+
+            BigDecimal price;
+            try {
+                price = new BigDecimal(pricePerNight);
+                if (price.compareTo(BigDecimal.ZERO) < 0) {
+                    throw new IllegalArgumentException("Price cannot be negative");
+                }
+            } catch (NumberFormatException e) {
+                redirectAttributes.addFlashAttribute("error", "Invalid price format. Please enter a valid number.");
+                return "redirect:/owner/properties/edit/" + id;
+            }
+
+            // Update property fields
+            existingProperty.setTitle(title);
+            existingProperty.setDescription(description);
+            existingProperty.setAddress(address);
+            existingProperty.setCity(city);
+            existingProperty.setLocation(location);
+            existingProperty.setProvince(province != null ? province : "");
+            existingProperty.setPricePerNight(price);
+            existingProperty.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
+            existingProperty.setBedrooms(bedrooms != null ? bedrooms : 0);
+            existingProperty.setBathrooms(bathrooms != null ? bathrooms : 0);
+            existingProperty.setMaxGuests(maxGuests != null ? maxGuests : 1);
+
+            if (latitude != null && longitude != null) {
+                existingProperty.setLatitude(latitude);
+                existingProperty.setLongitude(longitude);
+            }
+
+            // Handle image updates
+            List<String> allImageFilenames = new ArrayList<>();
+
+            // Keep existing images if provided
+            if (existingImages != null && !existingImages.trim().isEmpty()) {
+                String[] existingImageArray = existingImages.split(",");
+                for (String image : existingImageArray) {
+                    if (!image.trim().isEmpty()) {
+                        allImageFilenames.add(image.trim());
+                    }
+                }
+            }
+
+            // Add new images
+            if (images != null && images.length > 0) {
+                logger.info("Processing {} new images for update", images.length);
+
+                Path uploadPath = Paths.get(uploadDir).resolve("properties");
+                if (!Files.exists(uploadPath)) {
+                    Files.createDirectories(uploadPath);
+                }
+
+                for (MultipartFile image : images) {
+                    if (!image.isEmpty() && image.getSize() > 0) {
+                        try {
+                            String originalFilename = image.getOriginalFilename();
+                            String fileExtension = "";
+                            if (originalFilename != null && originalFilename.contains(".")) {
+                                fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
+                            }
+                            String uniqueFilename = UUID.randomUUID().toString() + fileExtension;
+
+                            Path filePath = uploadPath.resolve(uniqueFilename);
+                            Files.copy(image.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+
+                            allImageFilenames.add(uniqueFilename);
+                            logger.info("✅ Added new image: {}", filePath.toAbsolutePath());
+
+                        } catch (Exception e) {
+                            logger.error("❌ Failed to save new image: {}", image.getOriginalFilename(), e);
+                        }
+                    }
+                }
+            }
+
+            // Update image URLs
+            if (!allImageFilenames.isEmpty()) {
+                existingProperty.setMainImageUrl(allImageFilenames.get(0));
+                existingProperty.setImageUrls(String.join(",", allImageFilenames));
+                logger.info("✅ Updated images: {} total images", allImageFilenames.size());
+            }
+
+            Property updatedProperty = propertyService.updateProperty(id, existingProperty);
+            logger.info("✅ Property updated successfully: {} (ID: {})", updatedProperty.getTitle(), id);
+
+            redirectAttributes.addFlashAttribute("success", "Property updated successfully!");
+            return "redirect:/owner/properties";
+
+        } catch (IllegalArgumentException e) {
+            logger.error("❌ Invalid property type: {}", propertyType, e);
+            redirectAttributes.addFlashAttribute("error", "Invalid property type: " + propertyType);
+            return "redirect:/owner/properties/edit/" + id;
+
+        } catch (Exception e) {
+            logger.error("❌ Error updating property {}: {}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Failed to update property: " + e.getMessage());
+            return "redirect:/owner/properties/edit/" + id;
+        }
+    }
+
+    // ✅ NEW: Delete property
+    @PostMapping("/delete/{id}")
+    public String deleteProperty(@PathVariable Long id, Principal principal, RedirectAttributes redirectAttributes) {
+        try {
+            logger.info("🗑️ Attempting to delete property ID: {}", id);
+
+            if (principal == null) {
+                redirectAttributes.addFlashAttribute("error", "Please log in to delete properties");
+                return "redirect:/owner/properties";
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "User not found");
+                return "redirect:/owner/properties";
+            }
+
+            User user = userOptional.get();
+
+            // Verify ownership
+            Property property = propertyService.getPropertyById(id);
+            if (property == null) {
+                redirectAttributes.addFlashAttribute("error", "Property not found");
+                return "redirect:/owner/properties";
+            }
+
+            if (!property.getOwner().getId().equals(user.getId())) {
+                logger.warn("User {} attempted to delete property {} they don't own", user.getEmail(), id);
+                redirectAttributes.addFlashAttribute("error", "Access denied");
+                return "redirect:/owner/properties";
+            }
+
+            propertyService.deleteProperty(id);
+            logger.info("✅ Property deleted successfully: {} (ID: {})", property.getTitle(), id);
+
+            redirectAttributes.addFlashAttribute("success", "Property deleted successfully!");
+            return "redirect:/owner/properties";
+
+        } catch (Exception e) {
+            logger.error("❌ Error deleting property {}: {}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Failed to delete property: " + e.getMessage());
+            return "redirect:/owner/properties";
+        }
+    }
+
+    // ✅ NEW: Toggle property availability
+    @PostMapping("/toggle-availability/{id}")
+    public String toggleAvailability(@PathVariable Long id, Principal principal,
+            RedirectAttributes redirectAttributes) {
+        try {
+            logger.info("🔄 Toggling availability for property ID: {}", id);
+
+            if (principal == null) {
+                redirectAttributes.addFlashAttribute("error", "Please log in");
+                return "redirect:/owner/properties";
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "User not found");
+                return "redirect:/owner/properties";
+            }
+
+            User user = userOptional.get();
+
+            // Verify ownership
+            Property property = propertyService.getPropertyById(id);
+            if (property == null || !property.getOwner().getId().equals(user.getId())) {
+                redirectAttributes.addFlashAttribute("error", "Property not found or access denied");
+                return "redirect:/owner/properties";
+            }
+
+            Property updatedProperty = propertyService.togglePropertyAvailability(id);
+            String status = updatedProperty.isAvailable() ? "available" : "unavailable";
+
+            logger.info("✅ Toggled property {} to {}", id, status);
+            redirectAttributes.addFlashAttribute("success",
+                    "Property '" + updatedProperty.getTitle() + "' is now " + status);
+
+            return "redirect:/owner/properties";
+
+        } catch (Exception e) {
+            logger.error("❌ Error toggling availability for property {}: {}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Failed to update availability");
+            return "redirect:/owner/properties";
         }
     }
 

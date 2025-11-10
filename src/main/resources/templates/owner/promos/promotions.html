@@ -443,17 +443,31 @@
                     </div>
                 </div>
                 
-                <div class="promo-actions">
-                    <a th:href="@{/owner/promos/edit/{id}(id=${promo.id})}" class="btn btn-primary btn-sm">
-                        <i class="fas fa-edit"></i> Edit
-                    </a>
-                    <form th:action="@{/owner/promos/{id}/deactivate(id=${promo.id})}" method="post" style="margin: 0;">
-                        <button type="submit" class="btn btn-danger btn-sm" 
-                                onclick="return confirm('Deactivate this promotion?')">
-                            <i class="fas fa-pause"></i> Deactivate
-                        </button>
-                    </form>
-                </div>
+                    <div class="promo-actions">
+                        <a th:href="@{/owner/promos/edit/{id}(id=${promo.id})}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-edit"></i> Edit
+                        </a>
+                        <form th:action="@{/owner/promos/{id}/deactivate(id=${promo.id})}" method="post" style="margin: 0;">
+                            <button type="submit" class="btn btn-danger btn-sm" 
+                                    onclick="return confirm('Deactivate this promotion?')">
+                                <i class="fas fa-pause"></i> Deactivate
+                            </button>
+                        </form>
+                                <form th:if="${!promo.isActive}" th:action="@{/owner/promos/{id}/activate(id=${promo.id})}" method="post" style="margin: 0;">
+                                    <button type="submit" class="btn btn-success btn-sm" 
+                                            onclick="return confirm('Activate this promotion? This will deactivate any currently active promotion.')">
+                                        <i class="fas fa-play"></i> Activate
+                                    </button>
+                                </form>
+                                  <form th:action="@{/owner/promos/delete/{id}(id=${promo.id})}" method="post" style="margin: 0;">
+                                    <button type="submit" class="btn btn-danger btn-sm" 
+                                            onclick="return confirm('Delete this promotion? This action cannot be undone.')">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </form>
+                    </div>
+
+                        
             </div>
         </div>
 

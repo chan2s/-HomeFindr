@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HomeFindr - Find Your Perfect Stay</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -13,25 +12,33 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
             line-height: 1.6;
-            color: #333;
+            color: #000;
+            background: #fff;
         }
 
         /* Header & Navigation */
         .header {
-            background: white;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background: #fff;
+            border-bottom: 1px solid #e0e0e0;
             position: fixed;
             width: 100%;
             top: 0;
             z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .header.scrolled {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
         }
 
         .nav-container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 0 20px;
+            padding: 0 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -39,72 +46,70 @@
         }
 
         .logo {
-            font-size: 28px;
-            font-weight: bold;
-            color: #667eea;
+            font-size: 24px;
+            font-weight: 600;
+            color: #000;
             text-decoration: none;
-        }
-
-        .logo span {
-            color: #764ba2;
+            letter-spacing: -0.5px;
         }
 
         .nav-links {
             display: flex;
             list-style: none;
-            gap: 30px;
+            gap: 40px;
         }
 
         .nav-links a {
             text-decoration: none;
-            color: #333;
+            color: #000;
             font-weight: 500;
-            transition: color 0.3s ease;
+            font-size: 15px;
+            transition: opacity 0.2s ease;
         }
 
         .nav-links a:hover {
-            color: #667eea;
+            opacity: 0.6;
         }
 
         .auth-buttons {
             display: flex;
-            gap: 15px;
+            gap: 12px;
         }
 
         .btn {
             padding: 10px 20px;
-            border-radius: 25px;
+            border-radius: 4px;
             text-decoration: none;
             font-weight: 500;
-            transition: all 0.3s ease;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            display: inline-block;
         }
 
         .btn-login {
             background: transparent;
-            color: #667eea;
-            border: 2px solid #667eea;
+            color: #000;
+            border: 1px solid #d0d0d0;
         }
 
         .btn-login:hover {
-            background: #667eea;
-            color: white;
+            background: #f8f8f8;
         }
 
         .btn-register {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
+            background: #000;
+            color: #fff;
+            border: 1px solid #000;
         }
 
         .btn-register:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            background: #333;
         }
 
         /* Hero Section */
         .hero {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #000;
+            color: #fff;
             padding: 150px 0 100px;
             text-align: center;
         }
@@ -112,247 +117,260 @@
         .hero-content {
             max-width: 800px;
             margin: 0 auto;
-            padding: 0 20px;
+            padding: 0 24px;
         }
 
         .hero h1 {
-            font-size: 3.5rem;
+            font-size: 56px;
             margin-bottom: 20px;
-            font-weight: 700;
+            font-weight: 600;
+            letter-spacing: -1px;
         }
 
         .hero p {
-            font-size: 1.3rem;
-            margin-bottom: 30px;
-            opacity: 0.9;
+            font-size: 18px;
+            margin-bottom: 40px;
+            color: #ccc;
+            line-height: 1.6;
         }
 
         .search-box {
-            background: white;
-            border-radius: 50px;
-            padding: 10px;
+            background: #fff;
+            border-radius: 4px;
+            padding: 8px;
             display: flex;
             max-width: 600px;
             margin: 0 auto;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border: 1px solid #e0e0e0;
         }
 
         .search-input {
             flex: 1;
             border: none;
-            padding: 15px 20px;
-            border-radius: 50px;
-            font-size: 16px;
+            padding: 12px 16px;
+            font-size: 15px;
             outline: none;
+            background: transparent;
         }
 
         .search-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #000;
+            color: #fff;
             border: none;
-            padding: 15px 30px;
-            border-radius: 50px;
+            padding: 12px 24px;
+            border-radius: 4px;
             cursor: pointer;
-            font-weight: 600;
-            transition: transform 0.3s ease;
+            font-weight: 500;
+            font-size: 14px;
+            transition: background 0.2s ease;
         }
 
         .search-btn:hover {
-            transform: translateY(-2px);
+            background: #333;
         }
 
         /* Featured Properties Section */
         .featured-section {
             padding: 80px 0;
-            background: #f8f9fa;
+            background: #fff;
         }
 
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 0 20px;
+            padding: 0 24px;
         }
 
         .section-title {
             text-align: center;
-            margin-bottom: 50px;
+            margin-bottom: 60px;
         }
 
         .section-title h2 {
-            font-size: 2.5rem;
-            color: #333;
-            margin-bottom: 15px;
+            font-size: 36px;
+            color: #000;
+            margin-bottom: 12px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
         }
 
         .section-title p {
             color: #666;
-            font-size: 1.1rem;
+            font-size: 16px;
         }
 
         .properties-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-            gap: 30px;
+            gap: 32px;
             margin-top: 40px;
         }
 
         .property-card {
-            background: white;
-            border-radius: 15px;
+            background: #fff;
+            border-radius: 4px;
             overflow: hidden;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1px solid #e0e0e0;
+            transition: all 0.3s ease;
         }
 
         .property-card:hover {
-            transform: translateY(-10px);
-            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
         }
 
         .property-image {
             width: 100%;
             height: 250px;
             object-fit: cover;
+            border-bottom: 1px solid #e0e0e0;
         }
 
         .property-info {
-            padding: 20px;
+            padding: 24px;
         }
 
         .property-header {
             display: flex;
             justify-content: space-between;
             align-items: start;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
 
         .property-title {
-            font-size: 1.3rem;
+            font-size: 20px;
             font-weight: 600;
-            color: #333;
+            color: #000;
         }
 
         .property-price {
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: #667eea;
+            font-size: 20px;
+            font-weight: 600;
+            color: #000;
+            white-space: nowrap;
+        }
+
+        .property-price span {
+            font-size: 14px;
+            font-weight: 400;
+            color: #666;
         }
 
         .property-location {
             color: #666;
-            margin-bottom: 15px;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .property-location i {
-            color: #667eea;
+            margin-bottom: 12px;
+            font-size: 14px;
         }
 
         .property-rating {
             display: flex;
             align-items: center;
-            gap: 5px;
-            margin-bottom: 15px;
+            gap: 8px;
+            margin-bottom: 16px;
+            font-size: 14px;
         }
 
         .stars {
-            color: #ffc107;
+            color: #000;
         }
 
         .rating-value {
             font-weight: 600;
-            color: #333;
+            color: #000;
+        }
+
+        .rating-count {
+            color: #666;
         }
 
         .property-features {
             display: flex;
-            gap: 15px;
-            margin-bottom: 15px;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
         }
 
         .feature {
-            display: flex;
-            align-items: center;
-            gap: 5px;
             color: #666;
-            font-size: 0.9rem;
-        }
-
-        .feature i {
-            color: #667eea;
+            font-size: 14px;
         }
 
         .view-details {
             display: block;
             text-align: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #000;
+            color: #fff;
             padding: 12px;
-            border-radius: 8px;
+            border-radius: 4px;
             text-decoration: none;
-            font-weight: 600;
-            transition: all 0.3s ease;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s ease;
         }
 
         .view-details:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            background: #333;
         }
 
         /* About Section */
         .about-section {
             padding: 80px 0;
-            background: white;
+            background: #f8f8f8;
         }
 
         .about-content {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 50px;
+            gap: 60px;
             align-items: center;
         }
 
         .about-text h2 {
-            font-size: 2.5rem;
-            margin-bottom: 20px;
-            color: #333;
+            font-size: 36px;
+            margin-bottom: 24px;
+            color: #000;
+            font-weight: 600;
+            letter-spacing: -0.5px;
         }
 
         .about-text p {
             color: #666;
             margin-bottom: 20px;
-            font-size: 1.1rem;
+            font-size: 16px;
+            line-height: 1.7;
         }
 
         .about-stats {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-top: 30px;
+            gap: 32px;
+            margin-top: 40px;
         }
 
         .stat {
             text-align: center;
+            padding: 24px;
+            background: #fff;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
         }
 
         .stat-number {
-            font-size: 2rem;
-            font-weight: 700;
-            color: #667eea;
-            margin-bottom: 5px;
+            font-size: 32px;
+            font-weight: 600;
+            color: #000;
+            margin-bottom: 8px;
         }
 
         .stat-label {
             color: #666;
-            font-size: 0.9rem;
+            font-size: 14px;
         }
 
         .about-image {
-            border-radius: 15px;
+            border-radius: 4px;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
         }
 
         .about-image img {
@@ -363,21 +381,29 @@
 
         /* Footer */
         .footer {
-            background: #2c3e50;
-            color: white;
+            background: #000;
+            color: #fff;
             padding: 60px 0 30px;
         }
 
         .footer-content {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 40px;
+            gap: 48px;
             margin-bottom: 40px;
         }
 
         .footer-column h3 {
             margin-bottom: 20px;
-            font-size: 1.2rem;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .footer-column p {
+            color: #999;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 20px;
         }
 
         .footer-links {
@@ -385,40 +411,52 @@
         }
 
         .footer-links li {
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
 
         .footer-links a {
-            color: #bdc3c7;
+            color: #999;
             text-decoration: none;
-            transition: color 0.3s ease;
+            font-size: 14px;
+            transition: color 0.2s ease;
         }
 
         .footer-links a:hover {
-            color: #667eea;
+            color: #fff;
         }
 
         .social-links {
             display: flex;
-            gap: 15px;
+            gap: 16px;
             margin-top: 20px;
         }
 
         .social-links a {
-            color: white;
-            font-size: 1.2rem;
-            transition: color 0.3s ease;
+            color: #999;
+            font-size: 18px;
+            transition: color 0.2s ease;
         }
 
         .social-links a:hover {
-            color: #667eea;
+            color: #fff;
         }
 
         .footer-bottom {
             text-align: center;
-            padding-top: 30px;
-            border-top: 1px solid #34495e;
-            color: #bdc3c7;
+            padding-top: 32px;
+            border-top: 1px solid #333;
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* Mobile Menu */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #000;
         }
 
         /* Mobile Responsive */
@@ -427,19 +465,71 @@
                 display: none;
             }
 
+            .mobile-menu-btn {
+                display: block;
+            }
+
             .hero h1 {
-                font-size: 2.5rem;
+                font-size: 36px;
+            }
+
+            .hero p {
+                font-size: 16px;
             }
 
             .about-content {
                 grid-template-columns: 1fr;
             }
 
+            .about-stats {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+
+            .stat {
+                padding: 16px;
+            }
+
+            .stat-number {
+                font-size: 24px;
+            }
+
             .footer-content {
                 grid-template-columns: repeat(2, 1fr);
+                gap: 32px;
             }
 
             .properties-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .search-btn {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero h1 {
+                font-size: 28px;
+            }
+
+            .section-title h2 {
+                font-size: 28px;
+            }
+
+            .about-text h2 {
+                font-size: 28px;
+            }
+
+            .about-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-content {
                 grid-template-columns: 1fr;
             }
         }
@@ -449,7 +539,7 @@
     <!-- Header -->
     <header class="header">
         <nav class="nav-container">
-          <a th:href="@{/}" class="logo">Home<span>Findr</span></a>
+            <a th:href="@{/}" class="logo">HomeFindr</a>
             
             <ul class="nav-links">
                 <li><a href="#">Home</a></li>
@@ -458,13 +548,11 @@
                 <li><a href="#contact">Contact</a></li>
             </ul>
 
+            <button class="mobile-menu-btn">☰</button>
+
             <div class="auth-buttons">
-                <a th:href="@{/login}" class="btn btn-login">
-                    <i class="fas fa-sign-in-alt"></i> Log In
-                </a>
-                <a th:href="@{/register}" class="btn btn-register">
-                    <i class="fas fa-user-plus"></i> Sign Up
-                </a>
+                <a th:href="@{/login}" class="btn btn-login">Log In</a>
+                <a th:href="@{/register}" class="btn btn-register">Sign Up</a>
             </div>
         </nav>
     </header>
@@ -477,9 +565,7 @@
             
             <div class="search-box">
                 <input type="text" class="search-input" placeholder="Search for hotels, cities, or destinations...">
-                <button class="search-btn">
-                    <i class="fas fa-search"></i> Search
-                </button>
+                <button class="search-btn">Search</button>
             </div>
         </div>
     </section>
@@ -488,7 +574,7 @@
     <section id="featured" class="featured-section">
         <div class="container">
             <div class="section-title">
-                <h2>🏆 Top Rated Motels</h2>
+                <h2>Top Rated Motels</h2>
                 <p>Experience the finest accommodations with top-rated service and amenities</p>
             </div>
 
@@ -502,31 +588,16 @@
                             <h3 class="property-title">Seaside Paradise Motel</h3>
                             <div class="property-price">₱1,299<span>/night</span></div>
                         </div>
-                        <div class="property-location">
-                            <i class="fas fa-map-marker-alt"></i>
-                            Boracay, Philippines
-                        </div>
+                        <div class="property-location">Boracay, Philippines</div>
                         <div class="property-rating">
-                            <div class="stars">
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star-half-alt"></i>
-                            </div>
+                            <div class="stars">★★★★★</div>
                             <span class="rating-value">4.5</span>
-                            <span>(128 reviews)</span>
+                            <span class="rating-count">(128 reviews)</span>
                         </div>
                         <div class="property-features">
-                            <div class="feature">
-                                <i class="fas fa-wifi"></i> Free WiFi
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-swimming-pool"></i> Pool
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-car"></i> Parking
-                            </div>
+                            <div class="feature">Free WiFi</div>
+                            <div class="feature">Pool</div>
+                            <div class="feature">Parking</div>
                         </div>
                         <a href="#" class="view-details">View Details</a>
                     </div>
@@ -541,31 +612,16 @@
                             <h3 class="property-title">Mountain View Lodge</h3>
                             <div class="property-price">₱999<span>/night</span></div>
                         </div>
-                        <div class="property-location">
-                            <i class="fas fa-map-marker-alt"></i>
-                            Baguio, Philippines
-                        </div>
+                        <div class="property-location">Baguio, Philippines</div>
                         <div class="property-rating">
-                            <div class="stars">
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                            </div>
+                            <div class="stars">★★★★★</div>
                             <span class="rating-value">5.0</span>
-                            <span>(95 reviews)</span>
+                            <span class="rating-count">(95 reviews)</span>
                         </div>
                         <div class="property-features">
-                            <div class="feature">
-                                <i class="fas fa-utensils"></i> Restaurant
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-snowflake"></i> A/C
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-tv"></i> TV
-                            </div>
+                            <div class="feature">Restaurant</div>
+                            <div class="feature">A/C</div>
+                            <div class="feature">TV</div>
                         </div>
                         <a href="#" class="view-details">View Details</a>
                     </div>
@@ -580,31 +636,16 @@
                             <h3 class="property-title">City Center Inn</h3>
                             <div class="property-price">₱1,599<span>/night</span></div>
                         </div>
-                        <div class="property-location">
-                            <i class="fas fa-map-marker-alt"></i>
-                            Manila, Philippines
-                        </div>
+                        <div class="property-location">Manila, Philippines</div>
                         <div class="property-rating">
-                            <div class="stars">
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="fas fa-star"></i>
-                                <i class="far fa-star"></i>
-                            </div>
+                            <div class="stars">★★★★☆</div>
                             <span class="rating-value">4.0</span>
-                            <span>(210 reviews)</span>
+                            <span class="rating-count">(210 reviews)</span>
                         </div>
                         <div class="property-features">
-                            <div class="feature">
-                                <i class="fas fa-dumbbell"></i> Gym
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-concierge-bell"></i> Room Service
-                            </div>
-                            <div class="feature">
-                                <i class="fas fa-business-time"></i> Business Center
-                            </div>
+                            <div class="feature">Gym</div>
+                            <div class="feature">Room Service</div>
+                            <div class="feature">Business Center</div>
                         </div>
                         <a href="#" class="view-details">View Details</a>
                     </div>
@@ -653,10 +694,10 @@
                     <h3>HomeFindr</h3>
                     <p>Your trusted platform for finding the perfect accommodation across the Philippines.</p>
                     <div class="social-links">
-                        <a href="#"><i class="fab fa-facebook"></i></a>
-                        <a href="#"><i class="fab fa-twitter"></i></a>
-                        <a href="#"><i class="fab fa-instagram"></i></a>
-                        <a href="#"><i class="fab fa-linkedin"></i></a>
+                        <a href="#">f</a>
+                        <a href="#">t</a>
+                        <a href="#">in</a>
+                        <a href="#">ig</a>
                     </div>
                 </div>
                 
@@ -683,9 +724,9 @@
                 <div class="footer-column">
                     <h3>Contact Us</h3>
                     <ul class="footer-links">
-                        <li><i class="fas fa-map-marker-alt"></i> Manila, Philippines</li>
-                        <li><i class="fas fa-phone"></i> +63 912 345 6789</li>
-                        <li><i class="fas fa-envelope"></i> info@homefindr.com</li>
+                        <li><a href="#">Manila, Philippines</a></li>
+                        <li><a href="tel:+639123456789">+63 912 345 6789</a></li>
+                        <li><a href="mailto:info@homefindr.com">info@homefindr.com</a></li>
                     </ul>
                 </div>
             </div>
@@ -701,31 +742,50 @@
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
                 e.preventDefault();
-                document.querySelector(this.getAttribute('href')).scrollIntoView({
-                    behavior: 'smooth'
-                });
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
             });
         });
 
         // Search functionality
-        document.querySelector('.search-btn').addEventListener('click', function() {
-            const searchTerm = document.querySelector('.search-input').value;
+        const searchBtn = document.querySelector('.search-btn');
+        const searchInput = document.querySelector('.search-input');
+        
+        searchBtn.addEventListener('click', function() {
+            const searchTerm = searchInput.value;
             if (searchTerm.trim()) {
-                alert(`Searching for: ${searchTerm}`);
+                console.log('Searching for:', searchTerm);
                 // In real implementation, this would redirect to search results page
+            }
+        });
+
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchBtn.click();
             }
         });
 
         // Add header background on scroll
         window.addEventListener('scroll', function() {
             const header = document.querySelector('.header');
-            if (window.scrollY > 100) {
-                header.style.background = 'rgba(255, 255, 255, 0.95)';
-                header.style.backdropFilter = 'blur(10px)';
+            if (window.scrollY > 50) {
+                header.classList.add('scrolled');
             } else {
-                header.style.background = 'white';
-                header.style.backdropFilter = 'none';
+                header.classList.remove('scrolled');
             }
+        });
+
+        // Mobile menu toggle
+        const mobileMenuBtn = document.querySelector('.mobile-menu-btn');
+        const navLinks = document.querySelector('.nav-links');
+        
+        mobileMenuBtn.addEventListener('click', function() {
+            navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
         });
     </script>
 </body>
