@@ -425,6 +425,54 @@
             background: #5a6268;
         }
 
+        /* Dynamic Form Sections */
+        .form-section {
+            display: none;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+        }
+
+        .form-section.active {
+            display: block;
+        }
+
+        .section-header {
+            margin-bottom: 1rem;
+            color: #333;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        .amenities-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .amenity-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .amenity-item input {
+            width: auto;
+        }
+
+        .contact-section {
+            background: #e8f5e8;
+            border-left-color: #28a745;
+        }
+
+        .boarding-house-section {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
         @media (max-width: 768px) {
             .header { padding: 1rem; }
             .nav { padding: 0 1rem; overflow-x: auto; }
@@ -433,6 +481,7 @@
             .form-actions { flex-direction: column; }
             .form-row { flex-direction: column; gap: 0; }
             .image-preview { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+            .amenities-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -441,8 +490,9 @@
     <div class="header">
         <div class="logo">🏠 HomeFindr</div>
         <div class="user-info">
-            <div>Paul Guillen</div>
-            <div>paulaspera2010@gmail.com</div>
+            <div th:if="${user != null}" th:text="${user.fullName}">User Name</div>
+            <div th:if="${user != null}" th:text="${user.email}">user@email.com</div>
+            <div th:if="${user == null}">Loading user...</div>
         </div>
     </div>
 
@@ -459,7 +509,7 @@
 
     <!-- MAIN CONTENT -->
     <div class="container">
-        <!-- SIMPLE MESSAGES - FIXED -->
+        <!-- SIMPLE MESSAGES -->
         <div th:if="${param.error}" class="alert alert-error">
             ❌ <span th:text="${param.error}"></span>
         </div>
@@ -476,174 +526,220 @@
 
         <!-- FORM -->
         <div class="form-container">
-            <form id="propertyForm" action="/owner/properties/add" method="post" enctype="multipart/form-data">
-                <!-- Property Title -->
-                <div class="form-group">
-                    <label for="title" class="required">Property Title</label>
-                    <input type="text" id="title" name="title" required 
-                           th:value="${param.title ?: ''}"
-                           placeholder="e.g., Beautiful Beachfront Villa">
-                </div>
-
-                <!-- Description -->
-                <div class="form-group">
-                    <label for="description" class="required">Description</label>
-                    <textarea id="description" name="description" required 
-                              th:text="${param.description ?: ''}"
-                              placeholder="Describe your property..."></textarea>
-                </div>
-
-                <!-- OPTIMIZED LOCATION SECTION -->
-                <div class="form-group">
-                    <label class="required">Property Location</label>
-                    
-                    <!-- Location Status -->
-                    <div class="location-status">
-                        <div class="status-indicator" id="locationStatus"></div>
-                        <span id="locationStatusText">No location selected</span>
-                    </div>
-                    
-                    <!-- Map Search -->
-                    <div class="search-container">
-                        <input type="text" id="locationSearch" placeholder="Search for your property location in Philippines...">
-                        <button type="button" class="search-icon" onclick="searchLocation()">🔍</button>
-                    </div>
-                    
-                    <!-- Map -->
-                    <div id="map"></div>
-                    
-                    <!-- Coordinates Display -->
-                    <div class="coordinates-display" id="coordinatesDisplay" style="display: none;">
-                        <strong>Coordinates:</strong> 
-                        <span id="displayCoords">0, 0</span>
-                    </div>
-                    
-                    <div class="map-info">
-                        <strong>Instructions:</strong> Search for your property or click directly on the map. The address details will auto-fill below.
-                    </div>
-                    
-                    <!-- Hidden coordinates -->
-                    <input type="hidden" id="selectedLat" name="latitude">
-                    <input type="hidden" id="selectedLng" name="longitude">
-                </div>
-
-                <!-- AUTO-FILLED ADDRESS DETAILS -->
-                <div class="address-details" id="addressDetails" style="display: none;">
-                    <h3>📍 Property Address Details</h3>
-                    
-                    <!-- Full Address -->
-                    <div class="form-group">
-                        <label for="address" class="required">Full Address</label>
-                        <textarea id="address" name="address" required readonly
-                                  placeholder="Address will auto-fill when you select a location on the map"></textarea>
-                        <button type="button" class="manual-edit-btn" onclick="toggleEdit('address')">Edit Manually</button>
-                    </div>
-
-                    <!-- City, Area, and Province -->
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="city" class="required">City/Municipality</label>
-                            <input type="text" id="city" name="city" required readonly
-                                   placeholder="City will auto-fill from map selection">
-                            <button type="button" class="manual-edit-btn" onclick="toggleEdit('city')">Edit Manually</button>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="location" class="required">Area/Barangay</label>
-                            <input type="text" id="location" name="location" required readonly
-                                   placeholder="Area will auto-fill from map selection">
-                            <button type="button" class="manual-edit-btn" onclick="toggleEdit('location')">Edit Manually</button>
-                        </div>
-                    </div>
-
-                    <!-- Province Field -->
-                    <div class="form-group">
-                        <label for="province" class="required">Province</label>
-                        <input type="text" id="province" name="province" required readonly
-                               placeholder="Province will auto-fill from map selection">
-                        <button type="button" class="manual-edit-btn" onclick="toggleEdit('province')">Edit Manually</button>
-                    </div>
-                </div>
-
-                <!-- Rating Section (Display Only) -->
-                <div class="rating-section">
-                    <h3>⭐ Property Rating</h3>
-                    <div class="rating-display">
-                        <div class="stars" id="ratingStars">
-                            <!-- Stars will be generated by JavaScript -->
-                        </div>
-                        <span class="rating-text no-rating" id="ratingText">No bookings yet - Be the first to get reviews!</span>
-                    </div>
-                </div>
-
-                <!-- Price -->
-                <div class="form-group">
-                    <label for="pricePerNight" class="required">Price Per Night (₱)</label>
-                    <input type="number" id="pricePerNight" name="pricePerNight" 
-                           step="0.01" min="0" placeholder="0.00" required
-                           th:value="${param.pricePerNight ?: ''}">
-                </div>
-
-                <!-- Property Type -->
+            <form id="propertyForm" action="/owner/properties/add" method="post" enctype="multipart/form-data" novalidate>
+                
+                <!-- Property Type Selection -->
                 <div class="form-group">
                     <label for="propertyType" class="required">Property Type</label>
-                    <select id="propertyType" name="propertyType" required>
+                    <select id="propertyType" name="propertyType" required onchange="toggleFormSections()">
                         <option value="">Select Property Type</option>
-            
                         <option value="HOTEL" th:selected="${param.propertyType == 'HOTEL'}">HOTEL</option>
-                    
                         <option value="BOARDING_HOUSE" th:selected="${param.propertyType == 'BOARDING_HOUSE'}">BOARDING HOUSE</option>
-                       
+                    </select>
                 </div>
+                
+                <!-- Commission Info -->
                 <div id="commissionInfo" class="form-group" style="display: none;">
                     <div style="background: #e8f5e8; padding: 15px; border-radius: 8px; border-left: 4px solid #28a745;">
                         <h4 style="margin: 0 0 10px 0; color: #155724;">💰 Commission Information</h4>
                         <p style="margin: 0; color: #155724;" id="commissionText"></p>
                     </div>
                 </div>
-                <!-- Bedrooms -->
-                <div class="form-group">
-                    <label for="bedrooms">Bedrooms</label>
-                    <input type="number" id="bedrooms" name="bedrooms" 
-                           min="0" placeholder="0"
-                           th:value="${param.bedrooms ?: ''}">
-                </div>
 
-                <!-- Bathrooms -->
-                <div class="form-group">
-                    <label for="bathrooms">Bathrooms</label>
-                    <input type="number" id="bathrooms" name="bathrooms" 
-                           min="0" placeholder="0"
-                           th:value="${param.bathrooms ?: ''}">
-                </div>
-
-                <!-- Max Guests -->
-                <div class="form-group">
-                    <label for="maxGuests">Maximum Guests</label>
-                    <input type="number" id="maxGuests" name="maxGuests" 
-                           min="1" placeholder="1" value="1"
-                           th:value="${param.maxGuests ?: '1'}">
-                </div>
-
-                <!-- Enhanced Images Section -->
-                <div class="form-group">
-                    <label for="images">Property Images</label>
-                    <div class="file-input" id="fileDropZone" onclick="document.getElementById('images').click()">
-                        <p>📷 Click to select images or drag & drop</p>
-                        <p style="font-size: 0.9rem; color: #666;">You can select multiple images (Recommended: 5-10 images)</p>
-                    </div>
-                    <input type="file" id="images" name="images" multiple 
-                           accept="image/*" style="display: none;" onchange="handleImageSelection(this)">
+                <!-- COMMON FIELDS -->
+                <div class="form-section common-section active">
+                    <h3 class="section-header">📍 Basic Information</h3>
                     
-                    <!-- Upload Stats -->
-                    <div class="upload-stats" id="uploadStats" style="display: none;">
-                        <span id="selectedCount">0</span> images selected • 
-                        <span id="totalSize">0 MB</span>
+                    <!-- Property Title -->
+                    <div class="form-group">
+                        <label for="title" class="required">Property Name / Title</label>
+                        <input type="text" id="title" name="title" required 
+                               th:value="${param.title ?: ''}"
+                               placeholder="e.g., Beautiful Beachfront Villa">
                     </div>
-                    
-                    <!-- Image Preview -->
-                    <div class="image-preview" id="imagePreview"></div>
+
+                    <!-- Description -->
+                    <div class="form-group">
+                        <label for="description" class="required">Description</label>
+                        <textarea id="description" name="description" required 
+                                  th:text="${param.description ?: ''}"
+                                  placeholder="Describe your property, rooms, facilities, rules..."></textarea>
+                    </div>
+
+                    <!-- LOCATION SECTION -->
+                    <div class="form-group">
+                        <label class="required">Property Location</label>
+                        
+                        <!-- Location Status -->
+                        <div class="location-status">
+                            <div class="status-indicator" id="locationStatus"></div>
+                            <span id="locationStatusText">No location selected</span>
+                        </div>
+                        
+                        <!-- Map Search -->
+                        <div class="search-container">
+                            <input type="text" id="locationSearch" placeholder="Search for your property location in Philippines...">
+                            <button type="button" class="search-icon" onclick="searchLocation()">🔍</button>
+                        </div>
+                        
+                        <!-- Map -->
+                        <div id="map"></div>
+                        
+                        <!-- Coordinates Display -->
+                        <div class="coordinates-display" id="coordinatesDisplay" style="display: none;">
+                            <strong>Coordinates:</strong> 
+                            <span id="displayCoords">0, 0</span>
+                        </div>
+                        
+                        <div class="map-info">
+                            <strong>Instructions:</strong> Search for your property or click directly on the map. The address details will auto-fill below.
+                        </div>
+                        
+                        <!-- Hidden coordinates -->
+                        <input type="hidden" id="selectedLat" name="latitude">
+                        <input type="hidden" id="selectedLng" name="longitude">
+                    </div>
+
+                    <!-- AUTO-FILLED ADDRESS DETAILS -->
+                    <div class="address-details" id="addressDetails" style="display: none;">
+                        <h3>Property Address Details</h3>
+                        
+                        <!-- Full Address -->
+                        <div class="form-group">
+                            <label for="address" class="required">Full Address</label>
+                            <textarea id="address" name="address" required readonly
+                                      placeholder="Address will auto-fill when you select a location on the map"></textarea>
+                            <button type="button" class="manual-edit-btn" onclick="toggleEdit('address')">Edit Manually</button>
+                        </div>
+
+                        <!-- City, Area, and Province -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="city" class="required">City/Municipality</label>
+                                <input type="text" id="city" name="city" required readonly
+                                       placeholder="City will auto-fill from map selection">
+                                <button type="button" class="manual-edit-btn" onclick="toggleEdit('city')">Edit Manually</button>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="location" class="required">Area/Barangay</label>
+                                <input type="text" id="location" name="location" required readonly
+                                       placeholder="Area will auto-fill from map selection">
+                                <button type="button" class="manual-edit-btn" onclick="toggleEdit('location')">Edit Manually</button>
+                            </div>
+                        </div>
+
+                        <!-- Province Field -->
+                        <div class="form-group">
+                            <label for="province" class="required">Province</label>
+                            <input type="text" id="province" name="province" required readonly
+                                   placeholder="Province will auto-fill from map selection">
+                            <button type="button" class="manual-edit-btn" onclick="toggleEdit('province')">Edit Manually</button>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- HOTEL SPECIFIC FIELDS -->
+                <div class="form-section hotel-section" id="hotelSection">
+                    <h3 class="section-header">🏨 Hotel Details</h3>
+                    
+                    <!-- Price Per Night for Hotels -->
+                    <div class="form-group">
+                        <label for="hotelPrice" class="required">Price Per Night (₱)</label>
+                        <input type="number" id="hotelPrice" name="hotelPrice" 
+                               step="0.01" min="0" placeholder="0.00"
+                               th:value="${param.pricePerNight ?: ''}">
+                    </div>
+
+                    <!-- Bedrooms -->
+                    <div class="form-group">
+                        <label for="bedrooms">Bedrooms</label>
+                        <input type="number" id="bedrooms" name="bedrooms" 
+                               min="0" placeholder="0"
+                               th:value="${param.bedrooms ?: ''}">
+                    </div>
+
+                    <!-- Bathrooms -->
+                    <div class="form-group">
+                        <label for="bathrooms">Bathrooms</label>
+                        <input type="number" id="bathrooms" name="bathrooms" 
+                               min="0" placeholder="0"
+                               th:value="${param.bathrooms ?: ''}">
+                    </div>
+
+                    <!-- Max Guests -->
+                    <div class="form-group">
+                        <label for="maxGuests">Maximum Guests</label>
+                        <input type="number" id="maxGuests" name="maxGuests" 
+                               min="1" placeholder="1" value="1"
+                               th:value="${param.maxGuests ?: '1'}">
+                    </div>
+                </div>
+
+                <!-- BOARDING HOUSE SPECIFIC FIELDS -->
+                <div class="form-section boarding-house-section" id="boardingHouseSection">
+                    <h3 class="section-header">🏠 Boarding House Details</h3>
+                    
+                    <!-- Monthly Rent for Boarding Houses -->
+                    <div class="form-group">
+                        <label for="boardingHousePrice" class="required">Monthly Rent (₱)</label>
+                        <input type="number" id="boardingHousePrice" name="boardingHousePrice" 
+                               step="0.01" min="0" placeholder="0.00"
+                               th:value="${param.pricePerNight ?: ''}">
+                    </div>
+
+                    <!-- Number of Rooms Available -->
+                    <div class="form-group">
+                        <label for="roomsAvailable">Number of Rooms Available</label>
+                        <input type="number" id="roomsAvailable" name="roomsAvailable" 
+                               min="1" placeholder="1"
+                               th:value="${param.bedrooms ?: ''}">
+                    </div>
+
+                    <!-- Capacity Per Room -->
+                    <div class="form-group">
+                        <label for="capacityPerRoom">Capacity Per Room</label>
+                        <input type="number" id="capacityPerRoom" name="capacityPerRoom" 
+                               min="1" placeholder="1"
+                               th:value="${param.maxGuests ?: '1'}">
+                    </div>
+                </div>
+
+                <!-- IMAGES SECTION -->
+                <div class="form-section common-section active">
+                    <h3 class="section-header">📷 Property Images</h3>
+                    
+                    <div class="form-group">
+                        <div class="file-input" id="fileDropZone" onclick="document.getElementById('images').click()">
+                            <p>📷 Click to select images or drag & drop</p>
+                            <p style="font-size: 0.9rem; color: #666;">You can select multiple images (Recommended: 5-10 images)</p>
+                        </div>
+                        <input type="file" id="images" name="images" multiple 
+                               accept="image/*" style="display: none;" onchange="handleImageSelection(this)">
+                        
+                        <!-- Upload Stats -->
+                        <div class="upload-stats" id="uploadStats" style="display: none;">
+                            <span id="selectedCount">0</span> images selected • 
+                            <span id="totalSize">0 MB</span>
+                        </div>
+                        
+                        <!-- Image Preview -->
+                        <div class="image-preview" id="imagePreview"></div>
+                    </div>
+                </div>
+
+                <!-- Rating Section -->
+                <div class="rating-section">
+                    <h3>⭐ Property Rating</h3>
+                    <div class="rating-display">
+                        <div class="stars" id="ratingStars">
+                        </div>
+                        <span class="rating-text no-rating" id="ratingText">No bookings yet - Be the first to get reviews!</span>
+                    </div>
+                </div>
+
+                <!-- Hidden field for price (will be set by JavaScript before submit) -->
+                <input type="hidden" id="pricePerNight" name="pricePerNight">
 
                 <!-- Form Actions -->
                 <div class="form-actions">
@@ -659,491 +755,563 @@
     
     <script>
         // Leaflet Map Variables
-// Leaflet Map Variables
-let map;
-let marker;
-let manualEditMode = {
-    address: false,
-    city: false,
-    location: false,
-    province: false
-};
-
-// Image Management
-let selectedImages = [];
-
-// Initialize Map
-function initMap() {
-    // Default center (Manila, Philippines)
-    const defaultCenter = [14.5995, 120.9842];
-    
-    // Initialize map
-    map = L.map('map').setView(defaultCenter, 12);
-
-    // Add OpenStreetMap tiles
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19
-    }).addTo(map);
-
-    // Add click listener to map
-    map.on('click', function(e) {
-        placeMarker(e.latlng);
-        updateFormFields(e.latlng);
-    });
-
-    // Add initial marker
-    marker = L.marker(defaultCenter, {
-        draggable: true,
-        autoPan: true
-    }).addTo(map);
-
-    // Add dragend listener to marker
-    marker.on('dragend', function(e) {
-        const position = marker.getLatLng();
-        updateFormFields(position);
-    });
-
-    // Update location status
-    updateLocationStatus(false);
-
-    // Initialize rating display
-    initializeRatingDisplay();
-    
-    // Initialize commission info
-    updateCommissionInfo();
-}
-
-// Initialize Rating Display
-function initializeRatingDisplay() {
-    const starsContainer = document.getElementById('ratingStars');
-    starsContainer.innerHTML = '';
-    
-    // Create 5 empty stars
-    for (let i = 1; i <= 5; i++) {
-        const star = document.createElement('i');
-        star.className = 'fas fa-star star';
-        starsContainer.appendChild(star);
-    }
-    
-    // Show "no ratings" message
-    document.getElementById('ratingText').textContent = 'No bookings yet - Be the first to get reviews!';
-    document.getElementById('ratingText').className = 'rating-text no-rating';
-}
-
-// ✅ NEW: Update commission information based on property type
-function updateCommissionInfo() {
-    const propertyType = document.getElementById('propertyType').value;
-    const commissionInfo = document.getElementById('commissionInfo');
-    const commissionText = document.getElementById('commissionText');
-    
-    if (propertyType === 'HOTEL' || propertyType === 'RESORT' || propertyType === 'GUESTHOUSE') {
-        commissionText.innerHTML = `
-            <strong>Hotel Commission Rate: 12.5%</strong><br>
-            • 10% – 15% range for hotel properties<br>
-            • Ideal for startups or local systems — competitive yet profitable<br>
-            • Applied to each booking
-        `;
-        commissionInfo.style.display = 'block';
-    } else if (propertyType === 'BOARDING_HOUSE') {
-        commissionText.innerHTML = `
-            <strong>Boarding House Commission Rate: 7% per month</strong><br>
-            • Safe middle ground — fair to owners and sustainable for you<br>
-            • Applied to monthly rental income<br>
-            • Perfect for long-term stays
-        `;
-        commissionInfo.style.display = 'block';
-    } else {
-        commissionText.innerHTML = `
-            <strong>Standard Commission Rate: 10%</strong><br>
-            • Applied to each booking<br>
-            • Competitive rate for standard property types
-        `;
-        commissionInfo.style.display = 'block';
-    }
-}
-
-// Enhanced Image Handling
-function handleImageSelection(input) {
-    if (!input.files.length) return;
-    
-    Array.from(input.files).forEach(file => {
-        if (file.type.startsWith('image/')) {
-            // Check if file already exists
-            const existingFile = selectedImages.find(img => img.name === file.name && img.size === file.size);
-            if (!existingFile) {
-                selectedImages.push(file);
-            }
-        }
-    });
-    
-    updateImagePreview();
-    updateUploadStats();
-}
-
-function updateImagePreview() {
-    const preview = document.getElementById('imagePreview');
-    preview.innerHTML = '';
-    
-    selectedImages.forEach((file, index) => {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const previewItem = document.createElement('div');
-            previewItem.className = 'preview-item';
-            
-            const img = document.createElement('img');
-            img.src = e.target.result;
-            img.className = 'preview-img';
-            img.alt = file.name;
-            
-            const removeBtn = document.createElement('button');
-            removeBtn.className = 'remove-btn';
-            removeBtn.innerHTML = '×';
-            removeBtn.onclick = () => removeImage(index);
-            
-            const previewInfo = document.createElement('div');
-            previewInfo.className = 'preview-info';
-            
-            const fileName = document.createElement('div');
-            fileName.className = 'preview-name';
-            fileName.textContent = file.name.length > 15 ? 
-                file.name.substring(0, 12) + '...' : file.name;
-            
-            previewInfo.appendChild(fileName);
-            previewItem.appendChild(img);
-            previewItem.appendChild(removeBtn);
-            previewItem.appendChild(previewInfo);
-            preview.appendChild(previewItem);
+        let map;
+        let marker;
+        let manualEditMode = {
+            address: false,
+            city: false,
+            location: false,
+            province: false
         };
-        reader.readAsDataURL(file);
-    });
-}
 
-function removeImage(index) {
-    selectedImages.splice(index, 1);
-    updateImagePreview();
-    updateUploadStats();
-    updateFileInput();
-}
+        // Image Management - FIXED: Use DataTransfer to properly manage files
+        let selectedImages = [];
+        let imageDataTransfer = new DataTransfer();
 
-function updateUploadStats() {
-    const stats = document.getElementById('uploadStats');
-    const selectedCount = document.getElementById('selectedCount');
-    const totalSize = document.getElementById('totalSize');
-    
-    if (selectedImages.length > 0) {
-        const totalSizeBytes = selectedImages.reduce((total, file) => total + file.size, 0);
-        const totalSizeMB = (totalSizeBytes / (1024 * 1024)).toFixed(2);
-        
-        selectedCount.textContent = selectedImages.length;
-        totalSize.textContent = totalSizeMB;
-        stats.style.display = 'block';
-    } else {
-        stats.style.display = 'none';
-    }
-}
-
-function updateFileInput() {
-    // This is a workaround since we can't directly set files property
-    // The actual file handling will be done on the server side
-    console.log('Selected images:', selectedImages.length);
-}
-
-// Drag and Drop functionality
-function setupDragAndDrop() {
-    const dropZone = document.getElementById('fileDropZone');
-    
-    dropZone.addEventListener('dragover', function(e) {
-        e.preventDefault();
-        dropZone.classList.add('dragover');
-    });
-    
-    dropZone.addEventListener('dragleave', function(e) {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-    });
-    
-    dropZone.addEventListener('drop', function(e) {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-        
-        const files = Array.from(e.dataTransfer.files);
-        files.forEach(file => {
-            if (file.type.startsWith('image/')) {
-                selectedImages.push(file);
+        // Toggle form sections based on property type
+        function toggleFormSections() {
+            const propertyType = document.getElementById('propertyType').value;
+            const hotelSection = document.getElementById('hotelSection');
+            const boardingHouseSection = document.getElementById('boardingHouseSection');
+            
+            // Hide all sections first
+            hotelSection.classList.remove('active');
+            boardingHouseSection.classList.remove('active');
+            
+            // Remove required from all price fields
+            document.getElementById('hotelPrice').required = false;
+            document.getElementById('boardingHousePrice').required = false;
+            
+            // Show relevant sections
+            if (propertyType === 'HOTEL') {
+                hotelSection.classList.add('active');
+                document.getElementById('hotelPrice').required = true;
+            } else if (propertyType === 'BOARDING_HOUSE') {
+                boardingHouseSection.classList.add('active');
+                document.getElementById('boardingHousePrice').required = true;
             }
-        });
-        
-        updateImagePreview();
-        updateUploadStats();
-    });
-}
+            
+            updateCommissionInfo();
+        }
 
-// Search location using OpenStreetMap Nominatim
-function searchLocation() {
-    const query = document.getElementById('locationSearch').value.trim();
-    if (!query) return;
+        // Initialize Map
+        function initMap() {
+            const defaultCenter = [14.5995, 120.9842];
+            
+            map = L.map('map').setView(defaultCenter, 12);
 
-    // Show loading
-    const searchInput = document.getElementById('locationSearch');
-    const originalPlaceholder = searchInput.placeholder;
-    searchInput.placeholder = 'Searching...';
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
 
-    // Use OpenStreetMap Nominatim for geocoding
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Philippines')}&limit=5`)
-        .then(response => response.json())
-        .then(data => {
-            if (data && data.length > 0) {
-                const result = data[0];
-                const lat = parseFloat(result.lat);
-                const lng = parseFloat(result.lon);
-                const location = L.latLng(lat, lng);
+            map.on('click', function(e) {
+                placeMarker(e.latlng);
+                updateFormFields(e.latlng);
+            });
 
-                // Center map on result
-                map.setView(location, 16);
+            marker = L.marker(defaultCenter, {
+                draggable: true,
+                autoPan: true
+            }).addTo(map);
 
-                // Place marker
-                placeMarker(location);
-                updateFormFields(location, result.display_name);
+            marker.on('dragend', function(e) {
+                const position = marker.getLatLng();
+                updateFormFields(position);
+            });
+
+            updateLocationStatus(false);
+            initializeRatingDisplay();
+            updateCommissionInfo();
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const propertyType = urlParams.get('propertyType');
+            if (propertyType) {
+                document.getElementById('propertyType').value = propertyType;
+                toggleFormSections();
+            }
+        }
+
+        function initializeRatingDisplay() {
+            const starsContainer = document.getElementById('ratingStars');
+            starsContainer.innerHTML = '';
+            
+            for (let i = 1; i <= 5; i++) {
+                const star = document.createElement('i');
+                star.className = 'fas fa-star star';
+                starsContainer.appendChild(star);
+            }
+            
+            document.getElementById('ratingText').textContent = 'No bookings yet - Be the first to get reviews!';
+            document.getElementById('ratingText').className = 'rating-text no-rating';
+        }
+
+        function updateCommissionInfo() {
+            const propertyType = document.getElementById('propertyType').value;
+            const commissionInfo = document.getElementById('commissionInfo');
+            const commissionText = document.getElementById('commissionText');
+            
+            if (propertyType === 'HOTEL') {
+                commissionText.innerHTML = `
+                    <strong>Hotel Commission Rate: 12.5%</strong><br>
+                    • 10% – 15% range for hotel properties<br>
+                    • Ideal for startups or local systems — competitive yet profitable<br>
+                    • Applied to each booking
+                `;
+                commissionInfo.style.display = 'block';
+            } else if (propertyType === 'BOARDING_HOUSE') {
+                commissionText.innerHTML = `
+                    <strong>Boarding House Commission Rate: 7% per month</strong><br>
+                    • Safe middle ground — fair to owners and sustainable for you<br>
+                    • Applied to monthly rental income<br>
+                    • Perfect for long-term stays
+                `;
+                commissionInfo.style.display = 'block';
             } else {
-                alert('Location not found. Please try a different search term.');
+                commissionInfo.style.display = 'none';
             }
-        })
-        .catch(error => {
-            console.error('Search error:', error);
-            alert('Search failed. Please try again.');
-        })
-        .finally(() => {
-            searchInput.placeholder = originalPlaceholder;
-        });
-}
+        }
 
-// Place marker on map
-function placeMarker(location) {
-    if (marker) {
-        marker.setLatLng(location);
-    } else {
-        marker = L.marker(location, {
-            draggable: true,
-            autoPan: true
-        }).addTo(map);
-    }
-}
+        // FIXED: Enhanced Image Handling with proper file tracking
+        function handleImageSelection(input) {
+            if (!input.files.length) return;
+            
+            console.log('Files selected:', input.files.length);
+            
+            // Add new files to DataTransfer
+            Array.from(input.files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const existingFile = selectedImages.find(img => 
+                        img.name === file.name && img.size === file.size && img.lastModified === file.lastModified
+                    );
+                    if (!existingFile) {
+                        selectedImages.push(file);
+                        imageDataTransfer.items.add(file);
+                        console.log('Added file:', file.name);
+                    }
+                }
+            });
+            
+            // Update the file input with the DataTransfer object
+            const fileInput = document.getElementById('images');
+            fileInput.files = imageDataTransfer.files;
+            
+            console.log('File input now has:', fileInput.files.length, 'files');
+            
+            updateImagePreview();
+            updateUploadStats();
+        }
 
-// Update form fields with location data
-function updateFormFields(location, address = null) {
-    const lat = location.lat ? location.lat : location[0];
-    const lng = location.lng ? location.lng : location[1];
-    
-    // Update hidden fields
-    document.getElementById('selectedLat').value = lat;
-    document.getElementById('selectedLng').value = lng;
-    
-    // Update coordinates display
-    document.getElementById('displayCoords').textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
-    document.getElementById('coordinatesDisplay').style.display = 'block';
-    
-    // If address is provided, use it
-    if (address) {
-        document.getElementById('selectedAddress').value = address;
-        document.getElementById('displayAddress').textContent = address;
-    }
-    
-    // Always reverse geocode to get detailed address
-    reverseGeocode(lat, lng);
-    
-    // Update location status
-    updateLocationStatus(true);
-}
+        function updateImagePreview() {
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '';
+            
+            selectedImages.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const previewItem = document.createElement('div');
+                    previewItem.className = 'preview-item';
+                    
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.className = 'preview-img';
+                    img.alt = file.name;
+                    
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'remove-btn';
+                    removeBtn.innerHTML = '×';
+                    removeBtn.type = 'button';
+                    removeBtn.onclick = () => removeImage(index);
+                    
+                    const previewInfo = document.createElement('div');
+                    previewInfo.className = 'preview-info';
+                    
+                    const fileName = document.createElement('div');
+                    fileName.className = 'preview-name';
+                    fileName.textContent = file.name.length > 15 ? 
+                        file.name.substring(0, 12) + '...' : file.name;
+                    
+                    previewInfo.appendChild(fileName);
+                    previewItem.appendChild(img);
+                    previewItem.appendChild(removeBtn);
+                    previewItem.appendChild(previewInfo);
+                    preview.appendChild(previewItem);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
 
-// Reverse geocode coordinates to address
-function reverseGeocode(lat, lng) {
-    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
-        .then(response => response.json())
-        .then(data => {
-            if (data && data.display_name) {
-                extractLocationInfo(data.address, data.display_name);
+        function removeImage(index) {
+            console.log('Removing image at index:', index);
+            
+            // Remove from selectedImages array
+            const removedFile = selectedImages.splice(index, 1)[0];
+            
+            // Rebuild DataTransfer with remaining files
+            imageDataTransfer = new DataTransfer();
+            selectedImages.forEach(file => {
+                imageDataTransfer.items.add(file);
+            });
+            
+            // Update the file input
+            const fileInput = document.getElementById('images');
+            fileInput.files = imageDataTransfer.files;
+            
+            console.log('After removal - Selected images:', selectedImages.length);
+            console.log('After removal - File input files:', fileInput.files.length);
+            
+            updateImagePreview();
+            updateUploadStats();
+        }
+
+        function updateUploadStats() {
+            const stats = document.getElementById('uploadStats');
+            const selectedCount = document.getElementById('selectedCount');
+            const totalSize = document.getElementById('totalSize');
+            
+            if (selectedImages.length > 0) {
+                const totalSizeBytes = selectedImages.reduce((total, file) => total + file.size, 0);
+                const totalSizeMB = (totalSizeBytes / (1024 * 1024)).toFixed(2);
+                
+                selectedCount.textContent = selectedImages.length;
+                totalSize.textContent = totalSizeMB + ' MB';
+                stats.style.display = 'block';
+                
+                console.log('Upload stats - Images:', selectedImages.length, 'Size:', totalSizeMB + 'MB');
+            } else {
+                stats.style.display = 'none';
+                console.log('Upload stats - No images selected');
             }
-        })
-        .catch(error => {
-            console.error('Reverse geocode error:', error);
-        });
-}
-
-// Extract location info from address components
-function extractLocationInfo(address, fullAddress) {
-    // Show address details section
-    document.getElementById('addressDetails').style.display = 'block';
-    
-    // Build full address if not in manual edit mode
-    if (!manualEditMode.address) {
-        document.getElementById('address').value = fullAddress;
-    }
-    
-    // Extract city/municipality if not in manual edit mode
-    if (!manualEditMode.city) {
-        if (address.city) {
-            document.getElementById('city').value = address.city;
-        } else if (address.town) {
-            document.getElementById('city').value = address.town;
-        } else if (address.municipality) {
-            document.getElementById('city').value = address.municipality;
-        } else {
-            document.getElementById('city').value = 'Unknown';
         }
-    }
-    
-    // Extract area/barangay if not in manual edit mode
-    if (!manualEditMode.location) {
-        if (address.suburb) {
-            document.getElementById('location').value = address.suburb;
-        } else if (address.village) {
-            document.getElementById('location').value = address.village;
-        } else if (address.neighbourhood) {
-            document.getElementById('location').value = address.neighbourhood;
-        } else if (address.city_district) {
-            document.getElementById('location').value = address.city_district;
-        } else {
-            document.getElementById('location').value = 'Unknown';
+
+        // Drag and Drop functionality
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('fileDropZone');
+            
+            dropZone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+            
+            dropZone.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            });
+            
+            dropZone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                
+                const files = Array.from(e.dataTransfer.files);
+                console.log('Files dropped:', files.length);
+                
+                files.forEach(file => {
+                    if (file.type.startsWith('image/')) {
+                        selectedImages.push(file);
+                        imageDataTransfer.items.add(file);
+                    }
+                });
+                
+                // Update the file input
+                const fileInput = document.getElementById('images');
+                fileInput.files = imageDataTransfer.files;
+                
+                console.log('After drop - File input has:', fileInput.files.length, 'files');
+                
+                updateImagePreview();
+                updateUploadStats();
+            });
         }
-    }
 
-    // Extract province if not in manual edit mode
-    if (!manualEditMode.province) {
-        if (address.state) {
-            document.getElementById('province').value = address.state;
-        } else if (address.province) {
-            document.getElementById('province').value = address.province;
-        } else if (address.region) {
-            document.getElementById('province').value = address.region;
-        } else {
-            document.getElementById('province').value = 'Unknown';
+        // Rest of your existing JavaScript functions (searchLocation, placeMarker, updateFormFields, etc.)
+        function searchLocation() {
+            const query = document.getElementById('locationSearch').value.trim();
+            if (!query) return;
+
+            const searchInput = document.getElementById('locationSearch');
+            const originalPlaceholder = searchInput.placeholder;
+            searchInput.placeholder = 'Searching...';
+
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Philippines')}&limit=5`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        const result = data[0];
+                        const lat = parseFloat(result.lat);
+                        const lng = parseFloat(result.lon);
+                        const location = L.latLng(lat, lng);
+
+                        map.setView(location, 16);
+                        placeMarker(location);
+                        updateFormFields(location, result.display_name);
+                    } else {
+                        alert('Location not found. Please try a different search term.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Search error:', error);
+                    alert('Search failed. Please try again.');
+                })
+                .finally(() => {
+                    searchInput.placeholder = originalPlaceholder;
+                });
         }
-    }
-}
 
-// Toggle manual edit mode for address fields
-function toggleEdit(field) {
-    const input = document.getElementById(field);
-    const button = event.target;
-    
-    manualEditMode[field] = !manualEditMode[field];
-    
-    if (manualEditMode[field]) {
-        input.readOnly = false;
-        input.style.background = '#fff';
-        input.style.border = '2px solid #667eea';
-        button.textContent = 'Save & Lock';
-        button.style.background = '#28a745';
-    } else {
-        input.readOnly = true;
-        input.style.background = '#fff';
-        input.style.border = '1px solid #ddd';
-        button.textContent = 'Edit Manually';
-        button.style.background = '#6c757d';
-    }
-}
+        function placeMarker(location) {
+            if (marker) {
+                marker.setLatLng(location);
+            } else {
+                marker = L.marker(location, {
+                    draggable: true,
+                    autoPan: true
+                }).addTo(map);
+            }
+        }
 
-// Update location status indicator
-function updateLocationStatus(hasLocation) {
-    const statusIndicator = document.getElementById('locationStatus');
-    const statusText = document.getElementById('locationStatusText');
-    
-    if (hasLocation) {
-        statusIndicator.className = 'status-indicator active';
-        statusText.textContent = 'Location selected ✓';
-        statusText.style.color = '#28a745';
-    } else {
-        statusIndicator.className = 'status-indicator';
-        statusText.textContent = 'No location selected';
-        statusText.style.color = '#dc3545';
-    }
-}
+        function updateFormFields(location, address = null) {
+            const lat = location.lat ? location.lat : location[0];
+            const lng = location.lng ? location.lng : location[1];
+            
+            document.getElementById('selectedLat').value = lat;
+            document.getElementById('selectedLng').value = lng;
+            
+            const coordsDisplay = document.getElementById('coordinatesDisplay');
+            const displayCoords = document.getElementById('displayCoords');
+            if (coordsDisplay && displayCoords) {
+                displayCoords.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
+                coordsDisplay.style.display = 'block';
+            }
+            
+            reverseGeocode(lat, lng);
+            updateLocationStatus(true);
+        }
 
-// Enter key support for search
-document.getElementById('locationSearch').addEventListener('keypress', function(e) {
-    if (e.key === 'Enter') {
-        e.preventDefault();
-        searchLocation();
-    }
-});
+        function reverseGeocode(lat, lng) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.display_name) {
+                        extractLocationInfo(data.address, data.display_name);
+                    }
+                })
+                .catch(error => {
+                    console.error('Reverse geocode error:', error);
+                });
+        }
 
-// Initialize when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('Add Property page loaded with Leaflet');
-    initMap();
-    setupDragAndDrop();
-    
-    // Populate form fields if they exist in URL parameters
-    populateFormFromUrl();
-});
+        function extractLocationInfo(address, fullAddress) {
+            const addressDetails = document.getElementById('addressDetails');
+            if (addressDetails) {
+                addressDetails.style.display = 'block';
+            }
+            
+            const addressField = document.getElementById('address');
+            if (addressField && !manualEditMode.address) {
+                addressField.value = fullAddress;
+            }
+            
+            const cityField = document.getElementById('city');
+            if (cityField && !manualEditMode.city) {
+                if (address.city) {
+                    cityField.value = address.city;
+                } else if (address.town) {
+                    cityField.value = address.town;
+                } else if (address.municipality) {
+                    cityField.value = address.municipality;
+                } else {
+                    cityField.value = 'Unknown';
+                }
+            }
+            
+            const locationField = document.getElementById('location');
+            if (locationField && !manualEditMode.location) {
+                if (address.suburb) {
+                    locationField.value = address.suburb;
+                } else if (address.village) {
+                    locationField.value = address.village;
+                } else if (address.neighbourhood) {
+                    locationField.value = address.neighbourhood;
+                } else if (address.city_district) {
+                    locationField.value = address.city_district;
+                } else {
+                    locationField.value = 'Unknown';
+                }
+            }
 
-function populateFormFromUrl() {
-    const urlParams = new URLSearchParams(window.location.search);
-    
-    const fields = [
-        'title', 'description', 'address', 'city', 'location', 'province',
-        'pricePerNight', 'propertyType', 'bedrooms', 'bathrooms', 'maxGuests'
-    ];
-    
-    fields.forEach(field => {
-        const value = urlParams.get(field);
-        if (value) {
-            const element = document.getElementById(field);
-            if (element) {
-                element.value = value;
-                // If address fields are populated, show the address section
-                if (field === 'address' || field === 'city' || field === 'location' || field === 'province') {
-                    document.getElementById('addressDetails').style.display = 'block';
-                    updateLocationStatus(true);
+            const provinceField = document.getElementById('province');
+            if (provinceField && !manualEditMode.province) {
+                if (address.state) {
+                    provinceField.value = address.state;
+                } else if (address.province) {
+                    provinceField.value = address.province;
+                } else if (address.region) {
+                    provinceField.value = address.region;
+                } else {
+                    provinceField.value = 'Unknown';
                 }
             }
         }
-    });
-}
 
-// Enhanced form validation
-document.getElementById('propertyForm').addEventListener('submit', function(e) {
-    const title = document.getElementById('title').value.trim();
-    const description = document.getElementById('description').value.trim();
-    const address = document.getElementById('address').value.trim();
-    const city = document.getElementById('city').value.trim();
-    const location = document.getElementById('location').value.trim();
-    const province = document.getElementById('province').value.trim();
-    const price = document.getElementById('pricePerNight').value;
-    const propertyType = document.getElementById('propertyType').value;
-    const selectedLat = document.getElementById('selectedLat').value;
-    const selectedLng = document.getElementById('selectedLng').value;
-    
-    // Basic validation
-    if (!title || !description || !address || !city || !location || !province || !price || !propertyType) {
-        e.preventDefault();
-        alert('Please fill in all required fields.');
-        return false;
-    }
-    
-    if (parseFloat(price) < 0) {
-        e.preventDefault();
-        alert('Price cannot be negative.');
-        return false;
-    }
-    
-    // Check if location is selected on map
-    if (!selectedLat || !selectedLng) {
-        e.preventDefault();
-        alert('Please select a location on the map by clicking or searching for a place.');
-        return false;
-    }
-    
-    // Check if at least one image is selected
-    if (selectedImages.length === 0) {
-        e.preventDefault();
-        alert('Please select at least one image for your property.');
-        return false;
-    }
-    
-    return true;
-});
+        function toggleEdit(field) {
+            const input = document.getElementById(field);
+            const button = event.target;
+            
+            if (!input) return;
+            
+            manualEditMode[field] = !manualEditMode[field];
+            
+            if (manualEditMode[field]) {
+                input.readOnly = false;
+                input.style.background = '#fff';
+                input.style.border = '2px solid #667eea';
+                button.textContent = 'Save & Lock';
+                button.style.background = '#28a745';
+            } else {
+                input.readOnly = true;
+                input.style.background = '#fff';
+                input.style.border = '1px solid #ddd';
+                button.textContent = 'Edit Manually';
+                button.style.background = '#6c757d';
+            }
+        }
+
+        function updateLocationStatus(hasLocation) {
+            const statusIndicator = document.getElementById('locationStatus');
+            const statusText = document.getElementById('locationStatusText');
+            
+            if (statusIndicator && statusText) {
+                if (hasLocation) {
+                    statusIndicator.className = 'status-indicator active';
+                    statusText.textContent = 'Location selected ✓';
+                    statusText.style.color = '#28a745';
+                } else {
+                    statusIndicator.className = 'status-indicator';
+                    statusText.textContent = 'No location selected';
+                    statusText.style.color = '#dc3545';
+                }
+            }
+        }
+
+        document.getElementById('locationSearch').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchLocation();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Add Property page loaded');
+            initMap();
+            setupDragAndDrop();
+            populateFormFromUrl();
+        });
+
+        function populateFormFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            const propertyType = urlParams.get('propertyType');
+            if (propertyType) {
+                document.getElementById('propertyType').value = propertyType;
+                toggleFormSections();
+            }
+            
+            const fields = [
+                'title', 'description', 'address', 'city', 'location', 'province',
+                'bedrooms', 'bathrooms', 'maxGuests'
+            ];
+            
+            fields.forEach(field => {
+                const value = urlParams.get(field);
+                if (value) {
+                    const element = document.getElementById(field);
+                    if (element) {
+                        element.value = value;
+                        if (field === 'address' || field === 'city' || field === 'location' || field === 'province') {
+                            const addressDetails = document.getElementById('addressDetails');
+                            if (addressDetails) {
+                                addressDetails.style.display = 'block';
+                            }
+                            updateLocationStatus(true);
+                        }
+                    }
+                }
+            });
+
+            // Handle price based on property type
+            const priceParam = urlParams.get('pricePerNight');
+            if (priceParam && propertyType) {
+                if (propertyType === 'HOTEL') {
+                    document.getElementById('hotelPrice').value = priceParam;
+                } else if (propertyType === 'BOARDING_HOUSE') {
+                    document.getElementById('boardingHousePrice').value = priceParam;
+                }
+            }
+        }
+
+        // Form submission with price consolidation
+        document.getElementById('propertyForm').addEventListener('submit', function(e) {
+            const propertyType = document.getElementById('propertyType').value;
+            const title = document.getElementById('title').value.trim();
+            const description = document.getElementById('description').value.trim();
+            const address = document.getElementById('address').value.trim();
+            const city = document.getElementById('city').value.trim();
+            const location = document.getElementById('location').value.trim();
+            const province = document.getElementById('province').value.trim();
+            const selectedLat = document.getElementById('selectedLat').value;
+            const selectedLng = document.getElementById('selectedLng').value;
+            
+            // Basic validation
+            if (!propertyType || !title || !description || !address || !city || !location || !province) {
+                e.preventDefault();
+                alert('Please fill in all required fields.');
+                return false;
+            }
+            
+            // Check location
+            if (!selectedLat || !selectedLng) {
+                e.preventDefault();
+                alert('Please select a location on the map.');
+                return false;
+            }
+            
+            // Check images - FIXED: Check the actual file input
+            const fileInput = document.getElementById('images');
+            console.log('Form submission - File input has:', fileInput.files.length, 'files');
+            
+            if (fileInput.files.length === 0) {
+                e.preventDefault();
+                alert('Please select at least one image for your property.');
+                return false;
+            }
+            
+            // Consolidate price into pricePerNight field based on property type
+            let finalPrice;
+            if (propertyType === 'HOTEL') {
+                finalPrice = document.getElementById('hotelPrice').value;
+                if (!finalPrice || parseFloat(finalPrice) <= 0) {
+                    e.preventDefault();
+                    alert('Please enter a valid price per night for hotels.');
+                    return false;
+                }
+            } else if (propertyType === 'BOARDING_HOUSE') {
+                finalPrice = document.getElementById('boardingHousePrice').value;
+                if (!finalPrice || parseFloat(finalPrice) <= 0) {
+                    e.preventDefault();
+                    alert('Please enter a valid monthly rent for boarding houses.');
+                    return false;
+                }
+            }
+            
+            // Set the consolidated price
+            document.getElementById('pricePerNight').value = finalPrice;
+            
+            console.log('Form submitting with:', {
+                price: finalPrice,
+                propertyType: propertyType,
+                images: fileInput.files.length
+            });
+            return true;
+        });
     </script>
 </body>
 </html>

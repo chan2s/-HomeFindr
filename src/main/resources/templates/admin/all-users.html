@@ -115,16 +115,53 @@
             flex-wrap: wrap;
         }
         .btn {
-            padding: 6px 12px;
+            padding: 8px 16px;
             border: none;
             border-radius: 4px;
             cursor: pointer;
             font-size: 12px;
             font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+            transition: all 0.3s;
         }
         .btn-promote { background: #17a2b8; color: white; }
         .btn-demote { background: #6c757d; color: white; }
         .btn-delete { background: #dc3545; color: white; }
+        .btn-view { background: #007bff; color: white; }
+        .btn-view:hover { background: #0056b3; }
+        .btn-promote:hover { background: #138496; }
+        .btn-demote:hover { background: #5a6268; }
+        .btn-delete:hover { background: #c82333; }
+        .license-section {
+            margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        .license-image {
+            max-width: 300px;
+            max-height: 200px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 5px;
+            margin: 10px 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .no-license {
+            color: #dc3545;
+            padding: 10px;
+            background: #f8d7da;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .license-status {
+            font-weight: 600;
+        }
+        .license-status.has-license { color: #28a745; }
+        .license-status.no-license { color: #dc3545; }
     </style>
 </head>
 <body>
@@ -170,7 +207,11 @@
                         <div class="user-stats">
                             <span>ID: <strong th:text="${user.id}"></strong></span>
                             <span>Status: <strong th:text="${user.enabled ? 'Active' : 'Inactive'}"></strong></span>
-                            <span th:if="${user.licenseImage}">📄 Has License</span>
+                            <!-- Show license status ONLY for PENDING_OWNER and OWNER -->
+                            <span th:if="${user.role == 'PENDING_OWNER' or user.role == 'OWNER'}">
+                                <span th:if="${user.licenseImage}" class="license-status has-license">📄 Has License</span>
+                                <span th:unless="${user.licenseImage}" class="license-status no-license">❌ No License</span>
+                            </span>
                         </div>
                     </div>
                     <div>
@@ -183,8 +224,38 @@
                     </div>
                 </div>
 
+                <!-- License Section ONLY for PENDING_OWNER and OWNER with license -->
+                <div th:if="${(user.role == 'PENDING_OWNER' or user.role == 'OWNER') and user.licenseImage != null}" 
+                     class="license-section">
+                    <p><strong>License Document:</strong> <span th:text="${user.licenseImage}"></span></p>
+                    <img th:src="@{/admin/pending/{id}/license(id=${user.id})}" 
+                         alt="License Image" 
+                         class="license-image"
+                         onerror="this.style.display='none';">
+                    <br>
+                    <a th:href="@{/admin/pending/{id}/license(id=${user.id})}" 
+                       class="btn btn-view" 
+                       target="_blank">
+                       🔍 View Full License
+                    </a>
+                </div>
+
+                <!-- Show "No License" message ONLY for PENDING_OWNER and OWNER without license -->
+                <div th:if="${(user.role == 'PENDING_OWNER' or user.role == 'OWNER') and user.licenseImage == null}" 
+                     class="no-license">
+                    ❌ No license document uploaded
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="action-buttons">
+                    <!-- View License Button - Available for ALL users with licenses -->
+                    <a th:href="@{/admin/pending/{id}/license(id=${user.id})}" 
+                       class="btn btn-view" 
+                       target="_blank"
+                       th:if="${user.licenseImage != null}">
+                       📄 View License
+                    </a>
+
                     <div th:switch="${user.role}">
                         <!-- PENDING_OWNER Actions -->
                         <div th:case="PENDING_OWNER">
@@ -204,7 +275,7 @@
                         
                         <!-- OWNER Actions -->
                         <div th:case="OWNER">
-                            <button class="btn btn-demote" disabled>✓ Approved Owner</button>
+                            <button class="btn btn-promote" disabled>✓ Approved Owner</button>
                         </div>
                         
                         <!-- GUEST Actions -->

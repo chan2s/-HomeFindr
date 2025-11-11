@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 
 import java.security.Principal;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -325,8 +326,45 @@ public class PropertyController {
     }
 
     @GetMapping("/add")
-    public String showAddPropertyForm() {
+    public String showAddPropertyForm(Model model, Principal principal) {
         logger.info("=== ADD PROPERTY FORM LOADED ===");
+
+        try {
+            if (principal != null) {
+                String email = principal.getName();
+                Optional<User> userOptional = userService.findByEmail(email);
+
+                if (userOptional.isPresent()) {
+                    User currentUser = userOptional.get();
+                    model.addAttribute("user", currentUser);
+
+                    // Add display name as separate attribute for template
+                    model.addAttribute("userDisplayName", currentUser.getDisplayName());
+                    model.addAttribute("userFullName", currentUser.getFullName());
+
+                    logger.info("User loaded for add property form: {}", currentUser.getEmail());
+                } else {
+                    // Add default values if user not found
+                    model.addAttribute("userDisplayName", "User");
+                    model.addAttribute("userFullName", "User");
+                }
+            } else {
+                // Add default values if not authenticated
+                model.addAttribute("userDisplayName", "User");
+                model.addAttribute("userFullName", "User");
+            }
+
+            // Add empty property object for form binding
+            model.addAttribute("property", new Property());
+
+        } catch (Exception e) {
+            logger.error("Error loading user for add property form: {}", e.getMessage());
+            // Add default values on error
+            model.addAttribute("userDisplayName", "User");
+            model.addAttribute("userFullName", "User");
+            model.addAttribute("property", new Property());
+        }
+
         return "owner/add-property";
     }
 
@@ -345,19 +383,26 @@ public class PropertyController {
             @RequestParam(required = false) Integer bedrooms,
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
-            @RequestParam(required = false) MultipartFile[] images,
+            @RequestParam("images") MultipartFile[] images, // Changed to required = true to ensure proper binding
             Principal principal,
             RedirectAttributes redirectAttributes) {
 
         logger.info("=== ADD PROPERTY FORM SUBMISSION ===");
+        logger.info("Received pricePerNight parameter: '{}'", pricePerNight);
+        logger.info("Received {} images", images != null ? images.length : 0);
 
         try {
-            // File size validation
+            // ✅ FIXED: Enhanced image validation and processing
+            List<String> imageFilenames = new ArrayList<>();
+
             if (images != null && images.length > 0) {
+                logger.info("Processing {} uploaded images", images.length);
+
                 long totalSize = 0;
+                int validImageCount = 0;
+
                 for (MultipartFile image : images) {
-                    if (!image.isEmpty()) {
-                        totalSize += image.getSize();
+                    if (!image.isEmpty() && image.getSize() > 0) {
                         // Check individual file size (10MB limit)
                         if (image.getSize() > 10 * 1024 * 1024) {
                             redirectAttributes.addAttribute("error",
@@ -367,8 +412,22 @@ public class PropertyController {
                                     pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
                             return "redirect:/owner/properties/add";
                         }
+
+                        // Check if file is actually an image
+                        if (!image.getContentType().startsWith("image/")) {
+                            redirectAttributes.addAttribute("error",
+                                    "File '" + image.getOriginalFilename()
+                                            + "' is not a valid image file.");
+                            preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                            return "redirect:/owner/properties/add";
+                        }
+
+                        totalSize += image.getSize();
+                        validImageCount++;
                     }
                 }
+
                 // Check total request size (20MB limit)
                 if (totalSize > 20 * 1024 * 1024) {
                     redirectAttributes.addAttribute("error",
@@ -378,64 +437,10 @@ public class PropertyController {
                             pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
                     return "redirect:/owner/properties/add";
                 }
-                logger.info("Total upload size: {}MB", totalSize / (1024 * 1024));
-            }
 
-            if (principal == null) {
-                redirectAttributes.addAttribute("error", "Please log in to add properties");
-                return "redirect:/owner/properties/add";
-            }
+                logger.info("Total upload size: {}MB for {} valid images", totalSize / (1024 * 1024), validImageCount);
 
-            String email = principal.getName();
-            Optional<User> userOptional = userService.findByEmail(email);
-
-            if (userOptional.isEmpty()) {
-                redirectAttributes.addAttribute("error", "User not found");
-                return "redirect:/owner/properties/add";
-            }
-
-            User owner = userOptional.get();
-
-            BigDecimal price;
-            try {
-                price = new BigDecimal(pricePerNight);
-                if (price.compareTo(BigDecimal.ZERO) < 0) {
-                    throw new IllegalArgumentException("Price cannot be negative");
-                }
-            } catch (NumberFormatException e) {
-                redirectAttributes.addAttribute("error", "Invalid price format. Please enter a valid number.");
-                preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
-                return "redirect:/owner/properties/add";
-            }
-
-            Property property = new Property();
-            property.setTitle(title);
-            property.setDescription(description);
-            property.setAddress(address);
-            property.setCity(city);
-            property.setLocation(location);
-            property.setProvince(province != null ? province : "");
-            property.setPricePerNight(price);
-            property.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
-            property.setBedrooms(bedrooms != null ? bedrooms : 0);
-            property.setBathrooms(bathrooms != null ? bathrooms : 0);
-            property.setMaxGuests(maxGuests != null ? maxGuests : 1);
-            property.setOwner(owner);
-            property.setAvailable(true);
-
-            if (latitude != null && longitude != null) {
-                property.setLatitude(latitude);
-                property.setLongitude(longitude);
-                logger.info("📍 Property coordinates set: {}, {}", latitude, longitude);
-            }
-
-            // ✅ Handle multiple images - save to properties subfolder
-            List<String> imageFilenames = new ArrayList<>();
-            if (images != null && images.length > 0) {
-                logger.info("Processing {} images", images.length);
-
-                // ✅ Save to properties subfolder for organization
+                // ✅ FIXED: Save to properties subfolder for organization
                 Path uploadPath = Paths.get(uploadDir).resolve("properties");
                 if (!Files.exists(uploadPath)) {
                     Files.createDirectories(uploadPath);
@@ -460,29 +465,147 @@ public class PropertyController {
                             // folder)
                             imageFilenames.add(uniqueFilename);
                             processedImages++;
-                            logger.info("✅ Saved image {}/{}: {} -> {}", processedImages, images.length,
+                            logger.info("✅ Saved image {}/{}: {} -> {}", processedImages, validImageCount,
                                     originalFilename, filePath.toAbsolutePath());
 
                         } catch (Exception e) {
                             logger.error("❌ Failed to save image: {}", image.getOriginalFilename(), e);
+                            redirectAttributes.addAttribute("error",
+                                    "Failed to save image: " + image.getOriginalFilename());
+                            preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                            return "redirect:/owner/properties/add";
                         }
                     }
                 }
 
-                if (!imageFilenames.isEmpty()) {
-                    // ✅ Store ONLY filenames in database
-                    property.setMainImageUrl(imageFilenames.get(0));
-                    property.setImageUrls(String.join(",", imageFilenames));
-                    logger.info("✅ Set main image: {}", property.getMainImageUrl());
-                    logger.info("✅ Total images saved: {}", imageFilenames.size());
-                    logger.info("✅ Image URLs stored: {}", property.getImageUrls());
+                if (processedImages == 0) {
+                    redirectAttributes.addAttribute("error",
+                            "No valid images were uploaded. Please select at least one image.");
+                    preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                            pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                    return "redirect:/owner/properties/add";
                 }
+            } else {
+                redirectAttributes.addAttribute("error", "Please select at least one image for your property.");
+                preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                return "redirect:/owner/properties/add";
+            }
+
+            if (principal == null) {
+                redirectAttributes.addAttribute("error", "Please log in to add properties");
+                return "redirect:/owner/properties/add";
+            }
+
+            String email = principal.getName();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                redirectAttributes.addAttribute("error", "User not found");
+                return "redirect:/owner/properties/add";
+            }
+
+            User owner = userOptional.get();
+
+            // ✅ FIXED: Enhanced price handling with proper decimal(10,2) formatting
+            BigDecimal price;
+            try {
+                // Check if pricePerNight is null, empty, or contains only whitespace
+                if (pricePerNight == null || pricePerNight.trim().isEmpty()) {
+                    logger.error("❌ Price parameter is null or empty");
+                    throw new IllegalArgumentException("Price is required. Please enter a valid amount.");
+                }
+
+                String cleanPrice = pricePerNight.trim();
+                logger.info("🔍 Processing price value: '{}'", cleanPrice);
+
+                // Remove any currency symbols or commas
+                cleanPrice = cleanPrice.replaceAll("[₱,]", "").trim();
+
+                // Check if it's a valid number (allows decimals)
+                if (!cleanPrice.matches("-?\\d+(\\.\\d+)?")) {
+                    logger.error("❌ Invalid price format after cleaning: '{}'", cleanPrice);
+                    throw new NumberFormatException("Invalid number format");
+                }
+
+                // Parse to BigDecimal with proper scale for decimal(10,2)
+                price = new BigDecimal(cleanPrice);
+
+                // Set scale to 2 decimal places with rounding
+                price = price.setScale(2, RoundingMode.HALF_UP);
+
+                // Validate price is positive
+                if (price.compareTo(BigDecimal.ZERO) < 0) {
+                    throw new IllegalArgumentException("Price cannot be negative");
+                }
+
+                // Validate price is reasonable (not too high) - max for decimal(10,2) is
+                // 99,999,999.99
+                if (price.compareTo(new BigDecimal("99999999.99")) > 0) {
+                    throw new IllegalArgumentException("Price is too high. Maximum allowed is 99,999,999.99");
+                }
+
+                // Validate price is not zero
+                if (price.compareTo(BigDecimal.ZERO) == 0) {
+                    throw new IllegalArgumentException("Price cannot be zero");
+                }
+
+                logger.info("✅ Price validation successful: {} (formatted for decimal(10,2))", price);
+
+            } catch (NumberFormatException e) {
+                logger.error("❌ Invalid price format: '{}'", pricePerNight);
+                redirectAttributes.addAttribute("error", "Invalid price format '" + pricePerNight
+                        + "'. Please enter a valid number (e.g., 1500 or 1500.00).");
+                preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                return "redirect:/owner/properties/add";
+            } catch (IllegalArgumentException e) {
+                logger.error("❌ Price validation failed: {}", e.getMessage());
+                redirectAttributes.addAttribute("error", e.getMessage());
+                preserveFormData(redirectAttributes, title, description, address, city, location, province,
+                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                return "redirect:/owner/properties/add";
+            }
+
+            Property property = new Property();
+            property.setTitle(title);
+            property.setDescription(description);
+            property.setAddress(address);
+            property.setCity(city);
+            property.setLocation(location);
+            property.setProvince(province != null ? province : "");
+
+            // ✅ FIXED: Set the properly formatted price
+            property.setPricePerNight(price);
+
+            property.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
+            property.setBedrooms(bedrooms != null ? bedrooms : 0);
+            property.setBathrooms(bathrooms != null ? bathrooms : 0);
+            property.setMaxGuests(maxGuests != null ? maxGuests : 1);
+            property.setOwner(owner);
+            property.setAvailable(true);
+
+            if (latitude != null && longitude != null) {
+                property.setLatitude(latitude);
+                property.setLongitude(longitude);
+                logger.info("📍 Property coordinates set: {}, {}", latitude, longitude);
+            }
+
+            // ✅ FIXED: Set image URLs after successful upload
+            if (!imageFilenames.isEmpty()) {
+                property.setMainImageUrl(imageFilenames.get(0));
+                property.setImageUrls(String.join(",", imageFilenames));
+                logger.info("✅ Set main image: {}", property.getMainImageUrl());
+                logger.info("✅ Total images saved: {}", imageFilenames.size());
+                logger.info("✅ Image URLs stored: {}", property.getImageUrls());
             }
 
             Property savedProperty = propertyService.saveProperty(property);
             logger.info("✅ Property saved successfully with ID: {}", savedProperty.getId());
 
-            redirectAttributes.addFlashAttribute("success", "Property added successfully!");
+            redirectAttributes.addFlashAttribute("success",
+                    "Property added successfully with " + imageFilenames.size() + " images!");
             return "redirect:/owner/properties";
 
         } catch (IllegalArgumentException e) {
@@ -564,7 +687,7 @@ public class PropertyController {
             @RequestParam(required = false) Integer bedrooms,
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
-            @RequestParam(required = false) MultipartFile[] images,
+            @RequestParam("images") MultipartFile[] images, // Changed to ensure proper binding
             @RequestParam(required = false) String existingImages,
             Principal principal,
             RedirectAttributes redirectAttributes) {
@@ -596,7 +719,10 @@ public class PropertyController {
 
             BigDecimal price;
             try {
-                price = new BigDecimal(pricePerNight);
+                // Clean and parse price for decimal(10,2)
+                String cleanPrice = pricePerNight.replaceAll("[₱,]", "").trim();
+                price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+
                 if (price.compareTo(BigDecimal.ZERO) < 0) {
                     throw new IllegalArgumentException("Price cannot be negative");
                 }
@@ -623,7 +749,7 @@ public class PropertyController {
                 existingProperty.setLongitude(longitude);
             }
 
-            // Handle image updates
+            // ✅ FIXED: Handle image updates properly
             List<String> allImageFilenames = new ArrayList<>();
 
             // Keep existing images if provided
@@ -634,6 +760,7 @@ public class PropertyController {
                         allImageFilenames.add(image.trim());
                     }
                 }
+                logger.info("Keeping {} existing images", allImageFilenames.size());
             }
 
             // Add new images
@@ -645,6 +772,7 @@ public class PropertyController {
                     Files.createDirectories(uploadPath);
                 }
 
+                int newImagesAdded = 0;
                 for (MultipartFile image : images) {
                     if (!image.isEmpty() && image.getSize() > 0) {
                         try {
@@ -659,6 +787,7 @@ public class PropertyController {
                             Files.copy(image.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
                             allImageFilenames.add(uniqueFilename);
+                            newImagesAdded++;
                             logger.info("✅ Added new image: {}", filePath.toAbsolutePath());
 
                         } catch (Exception e) {
@@ -666,6 +795,7 @@ public class PropertyController {
                         }
                     }
                 }
+                logger.info("Successfully added {} new images", newImagesAdded);
             }
 
             // Update image URLs
@@ -673,6 +803,11 @@ public class PropertyController {
                 existingProperty.setMainImageUrl(allImageFilenames.get(0));
                 existingProperty.setImageUrls(String.join(",", allImageFilenames));
                 logger.info("✅ Updated images: {} total images", allImageFilenames.size());
+            } else {
+                // If no images remain, clear image fields
+                existingProperty.setMainImageUrl(null);
+                existingProperty.setImageUrls(null);
+                logger.info("No images remaining, cleared image fields");
             }
 
             Property updatedProperty = propertyService.updateProperty(id, existingProperty);

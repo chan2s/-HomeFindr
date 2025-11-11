@@ -70,32 +70,10 @@ public class UserService {
         // ✅ Handle license image upload
         if (licenseImage != null && !licenseImage.isEmpty()) {
             logger.info("Processing license image upload");
-            String fileName = UUID.randomUUID() + "_" + licenseImage.getOriginalFilename();
 
-            // Create absolute path
-            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-
-            // Create directory if it doesn't exist
-            if (!Files.exists(uploadPath)) { // ✅ FIXED: Changed 'uuploadPath' to 'uploadPath'
-                Files.createDirectories(uploadPath);
-                logger.info("Created upload directory: {}", uploadPath);
-            }
-
-            // Validate file size (optional - max 5MB)
-            if (licenseImage.getSize() > 5 * 1024 * 1024) {
-                throw new IllegalArgumentException("License image size must be less than 5MB");
-            }
-
-            // Validate file type (optional)
-            String contentType = licenseImage.getContentType();
-            if (contentType != null && !contentType.startsWith("image/")) {
-                throw new IllegalArgumentException("Only image files are allowed for license upload");
-            }
-
-            // Save file
-            Path filePath = uploadPath.resolve(fileName);
-            Files.copy(licenseImage.getInputStream(), filePath);
-            logger.info("License image saved: {}", filePath);
+            // Use the dedicated license directory
+            String fileName = saveLicenseImage(licenseImage);
+            logger.info("License image saved with filename: {}", fileName);
 
             user.setLicenseImage(fileName);
             user.setRole(Role.PENDING_OWNER);
@@ -255,7 +233,7 @@ public class UserService {
 
             // Delete old license image if exists
             if (user.getLicenseImage() != null) {
-                Path oldImagePath = Paths.get(uploadDir).resolve(user.getLicenseImage()).toAbsolutePath();
+                Path oldImagePath = getLicenseUploadPath().resolve(user.getLicenseImage());
                 try {
                     Files.deleteIfExists(oldImagePath);
                     logger.info("Deleted old license image: {}", oldImagePath);
@@ -264,16 +242,8 @@ public class UserService {
                 }
             }
 
-            // Save new license image
-            String fileName = UUID.randomUUID() + "_" + licenseImage.getOriginalFilename();
-            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-
-            if (!Files.exists(uploadPath)) {
-                Files.createDirectories(uploadPath);
-            }
-
-            Path filePath = uploadPath.resolve(fileName);
-            Files.copy(licenseImage.getInputStream(), filePath);
+            // Save new license image using the dedicated license directory
+            String fileName = saveLicenseImage(licenseImage);
             user.setLicenseImage(fileName);
 
             // If user was GUEST and now uploading license, set to PENDING_OWNER
@@ -391,20 +361,40 @@ public class UserService {
     }
 
     /**
-     * Save license image
+     * Save license image - USES DEDICATED LICENSE DIRECTORY
      */
     private String saveLicenseImage(MultipartFile licenseImage) throws IOException {
-        String uploadDir = "D:\\HomeFindr\\RegisterImageUpload";
-        Path uploadPath = Paths.get(uploadDir);
+        String licenseUploadDir = "D:\\HomeFindr\\RegisterImageUpload\\licenses";
+        Path uploadPath = Paths.get(licenseUploadDir).toAbsolutePath().normalize();
 
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
+            logger.info("Created license upload directory: {}", uploadPath);
+        }
+
+        // Validate file size (optional - max 5MB)
+        if (licenseImage.getSize() > 5 * 1024 * 1024) {
+            throw new IllegalArgumentException("License image size must be less than 5MB");
+        }
+
+        // Validate file type (optional)
+        String contentType = licenseImage.getContentType();
+        if (contentType != null && !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("Only image files are allowed for license upload");
         }
 
         String fileName = UUID.randomUUID() + "_" + licenseImage.getOriginalFilename();
         Path filePath = uploadPath.resolve(fileName);
         Files.copy(licenseImage.getInputStream(), filePath);
 
+        logger.info("License image saved to: {}", filePath);
         return fileName;
+    }
+
+    /**
+     * Get the license upload path for consistency
+     */
+    private Path getLicenseUploadPath() {
+        return Paths.get("D:\\HomeFindr\\RegisterImageUpload\\licenses").toAbsolutePath().normalize();
     }
 }

@@ -61,11 +61,11 @@ public class AdminController {
         long approvedOwners = userRepository.findByRole(Role.OWNER).size();
 
         // Add ALL required attributes to the model
-        model.addAttribute("currentUser", currentUser); // ← THIS WAS MISSING!
+        model.addAttribute("currentUser", currentUser);
         model.addAttribute("pendingOwners", pendingOwners);
         model.addAttribute("unreadCount", unreadCount);
-        model.addAttribute("totalUsers", totalUsers); // ← THIS WAS MISSING!
-        model.addAttribute("approvedOwners", approvedOwners); // ← THIS WAS MISSING!
+        model.addAttribute("totalUsers", totalUsers);
+        model.addAttribute("approvedOwners", approvedOwners);
 
         logger.info("Found {} pending owners, {} total users, {} approved owners",
                 pendingOwners.size(), totalUsers, approvedOwners);
@@ -118,7 +118,8 @@ public class AdminController {
                 return ResponseEntity.notFound().build();
             }
 
-            Path imagePath = Paths.get("D:\\HomeFindr\\RegisterImageUpload").resolve(user.getLicenseImage());
+            // Use the dedicated license directory
+            Path imagePath = Paths.get("D:\\HomeFindr\\RegisterImageUpload\\licenses").resolve(user.getLicenseImage());
             logger.info("Looking for license image at: {}", imagePath);
 
             if (!Files.exists(imagePath)) {
