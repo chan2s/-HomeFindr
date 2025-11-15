@@ -12,8 +12,13 @@ import java.util.List;
 @Repository
 public interface PropertyRepository extends JpaRepository<Property, Long> {
 
-        // ✅ FIXED: Find available properties
+        // ✅ FIXED: Find available properties (using 'isAvailable' field)
         List<Property> findByIsAvailableTrue();
+
+        // ✅ Alias for backward compatibility
+        default List<Property> findByAvailableTrue() {
+                return findByIsAvailableTrue();
+        }
 
         // ✅ FIXED: Find properties by owner
         List<Property> findByOwnerId(Long ownerId);
@@ -71,4 +76,25 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
         // ✅ FIXED: Find properties with ratings above threshold
         @Query("SELECT p FROM Property p WHERE p.rating >= :minRating AND p.isAvailable = true ORDER BY p.rating DESC")
         List<Property> findByRatingGreaterThanEqualAndIsAvailableTrue(@Param("minRating") Double minRating);
+
+        // ✅ Alias for backward compatibility
+        default List<Property> findByRatingGreaterThanEqualAndAvailableTrue(@Param("minRating") Double minRating) {
+                return findByRatingGreaterThanEqualAndIsAvailableTrue(minRating);
+        }
+
+        // ✅ NEW: Find boarding houses by rent type
+        @Query("SELECT p FROM Property p WHERE p.propertyType = 'BOARDING_HOUSE' AND p.rentType = :rentType AND p.isAvailable = true")
+        List<Property> findBoardingHousesByRentType(@Param("rentType") Property.RentType rentType);
+
+        // ✅ NEW: Find properties with minimum capacity
+        @Query("SELECT p FROM Property p WHERE (p.totalCapacity >= :minCapacity OR p.maxGuests >= :minCapacity) AND p.isAvailable = true")
+        List<Property> findByMinimumCapacity(@Param("minCapacity") Integer minCapacity);
+
+        // ✅ NEW: Find boarding houses with available beds
+        @Query("SELECT p FROM Property p WHERE p.propertyType = 'BOARDING_HOUSE' AND p.totalCapacity > 0 AND p.isAvailable = true")
+        List<Property> findAvailableBoardingHouses();
+
+        // ✅ NEW: Find properties by city (for similar properties)
+        @Query("SELECT p FROM Property p WHERE p.city = :city AND p.isAvailable = true")
+        List<Property> findByCity(@Param("city") String city);
 }

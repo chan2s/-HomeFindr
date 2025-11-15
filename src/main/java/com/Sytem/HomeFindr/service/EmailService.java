@@ -33,7 +33,7 @@ public class EmailService {
     }
 
     /**
-     * Send approval notification to new owners
+
      */
     public void sendApprovalEmail(String to, String ownerName) {
         String subject = "🎉 Congratulations! Your HomeFindr Owner Account is Approved";

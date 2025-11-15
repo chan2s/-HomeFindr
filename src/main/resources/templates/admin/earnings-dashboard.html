@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earnings Dashboard - HomeFindr Admin</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8fafc;
+            color: #1f2937;
+        }
+
+        .admin-header {
+            background: #111827;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-nav {
+            background: #1f2937;
+            padding: 0 2rem;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            color: #d1d5db;
+            text-decoration: none;
+            padding: 1rem 0;
+            display: block;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: white;
+            border-bottom-color: #3b82f6;
+        }
+
+        .main-content {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 4px solid #3b82f6;
+        }
+
+        .stat-card.hotel {
+            border-left-color: #10b981;
+        }
+
+        .stat-card.boarding {
+            border-left-color: #f59e0b;
+        }
+
+        .stat-card.pending {
+            border-left-color: #ef4444;
+        }
+
+        .stat-card.not-applicable {
+            border-left-color: #6b7280;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-change {
+            font-size: 0.875rem;
+            color: #059669;
+        }
+
+        .stat-note {
+            font-size: 0.75rem;
+            color: #ef4444;
+            font-style: italic;
+            margin-top: 0.25rem;
+        }
+
+        .section {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        .btn:disabled {
+            background: #d1d5db;
+            cursor: not-allowed;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th,
+        .table td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .table th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.875rem;
+        }
+
+        .table td {
+            font-size: 0.875rem;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-pending {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .status-paid {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-processing {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .status-not-applicable {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #6b7280;
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: #d1d5db;
+        }
+
+        .date-filter {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .date-filter input {
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+        }
+
+        .commission-breakdown {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .payout-info {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .payout-info i {
+            color: #0369a1;
+            margin-right: 0.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .commission-breakdown {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-links {
+                flex-direction: column;
+                gap: 0;
+            }
+            
+            .page-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .main-content {
+                padding: 1rem;
+            }
+            
+            .admin-header {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .admin-nav {
+                padding: 0 1rem;
+            }
+            
+            .nav-links {
+                gap: 1rem;
+                overflow-x: auto;
+                padding: 0.5rem 0;
+            }
+            
+            .table {
+                font-size: 0.75rem;
+            }
+            
+            .table th,
+            .table td {
+                padding: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Admin Header -->
+    <header class="admin-header">
+        <div class="logo">
+            <h1>HomeFindr Admin</h1>
+        </div>
+        <div class="user-info">
+            <span>Admin User</span>
+            <a href="/logout" class="btn btn-danger" style="margin-left: 1rem;">Logout</a>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="admin-nav">
+        <ul class="nav-links">
+            <li><a href="/admin/dashboard">Dashboard</a></li>
+            <li><a href="/admin/users">Users</a></li>
+            <li><a href="/admin/properties">Properties</a></li>
+            <li><a href="/admin/bookings">Bookings</a></li>
+            <li><a href="/admin/earnings" class="active">Earnings</a></li>
+            <li><a href="/admin/promotions">Promotions</a></li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i>
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <span th:text="${error}"></span>
+        </div>
+
+        <!-- Payout Policy Info -->
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i>
+            <strong>Payout Policy:</strong> Only hotel bookings are eligible for owner payouts. Boarding house reservations are commission-only.
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">Earnings Dashboard</h1>
+            <div class="actions">
+                <a th:href="@{/admin/earnings/payouts}" class="btn btn-primary">
+                    <i class="fas fa-money-bill-wave"></i>
+                    Hotel Payouts
+                    <span th:if="${stats.pendingPayoutCount > 0}" 
+                          class="status-badge status-pending" 
+                          th:text="${stats.pendingPayoutCount}">
+                    </span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Statistics Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Commission</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.totalCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">All-time earnings</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">Monthly Commission</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.monthlyCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">This month</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">Weekly Commission</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.weeklyCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">Last 7 days</div>
+            </div>
+
+            <div class="stat-card pending">
+                <div class="stat-label">Pending Hotel Payouts</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.pendingPayoutAmount, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change" th:text="${stats.pendingPayoutCount} + ' hotel payouts'">0 payouts</div>
+            </div>
+        </div>
+
+        <!-- Commission Breakdown -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title">Commission Breakdown</h2>
+            </div>
+            <div class="commission-breakdown">
+                <div class="stat-card hotel">
+                    <div class="stat-label">Hotel Commission</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.hotelCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                    <div class="stat-change">12.5% per booking</div>
+                    <div class="stat-note">Owner payouts apply</div>
+                </div>
+                <div class="stat-card boarding">
+                    <div class="stat-label">Boarding House Commission</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.boardingHouseCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                    <div class="stat-change">8% reservation fee</div>
+                    <div class="stat-note">No owner payouts</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Earnings -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title">Recent Earnings</h2>
+                <a th:href="@{/admin/earnings/by-date}" class="btn btn-primary">
+                    <i class="fas fa-calendar"></i>
+                    View All
+                </a>
+            </div>
+
+            <div th:if="${not #lists.isEmpty(recentEarnings)}">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Property Type</th>
+                            <th>Total Amount</th>
+                            <th>Commission</th>
+                            <th>Owner Payout</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="earning : ${recentEarnings}">
+                            <td th:text="${earning.bookingId}">#123</td>
+                            <td>
+                                <span th:if="${earning.propertyType.name() == 'HOTEL'}" class="status-badge status-processing">Hotel</span>
+                                <span th:if="${earning.propertyType.name() == 'BOARDING_HOUSE'}" class="status-badge status-pending">Boarding House</span>
+                            </td>
+                            <td th:text="'₱' + ${#numbers.formatDecimal(earning.totalAmount, 0, 'COMMA', 2, 'POINT')}">₱0.00</td>
+                            <td th:text="'₱' + ${#numbers.formatDecimal(earning.commissionAmount, 0, 'COMMA', 2, 'POINT')}">₱0.00</td>
+                            <td>
+                                <span th:if="${earning.propertyType.name() == 'HOTEL'}" 
+                                      th:text="'₱' + ${#numbers.formatDecimal(earning.ownerPayout, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                                <span th:if="${earning.propertyType.name() == 'BOARDING_HOUSE'}" 
+                                      class="status-badge status-not-applicable">N/A</span>
+                            </td>
+                            <td th:text="${#temporals.format(earning.transactionDate, 'MMM dd, yyyy')}">Jan 01, 2024</td>
+                            <td>
+                                <span th:if="${earning.propertyType.name() == 'HOTEL'}">
+                                    <span th:if="${earning.payoutStatus.name() == 'PENDING'}" class="status-badge status-pending">Pending</span>
+                                    <span th:if="${earning.payoutStatus.name() == 'PAID'}" class="status-badge status-paid">Paid</span>
+                                    <span th:if="${earning.payoutStatus.name() == 'PROCESSING'}" class="status-badge status-processing">Processing</span>
+                                </span>
+                                <span th:if="${earning.propertyType.name() == 'BOARDING_HOUSE'}" 
+                                      class="status-badge status-not-applicable">Commission Only</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(recentEarnings)}" class="empty-state">
+                <i class="fas fa-chart-line"></i>
+                <h3>No earnings yet</h3>
+                <p>Earnings will appear here when bookings are completed.</p>
+            </div>
+        </div>
+
+        <!-- Pending Payouts Preview -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title">Pending Hotel Payouts</h2>
+                <a th:href="@{/admin/earnings/payouts}" class="btn btn-success">
+                    <i class="fas fa-money-check"></i>
+                    Manage Hotel Payouts
+                </a>
+            </div>
+
+            <div class="payout-info">
+                <i class="fas fa-info-circle"></i>
+                <strong>Note:</strong> Only hotel bookings require payouts. Boarding house reservations are commission-only.
+            </div>
+
+            <div th:if="${not #lists.isEmpty(pendingPayouts)}">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Owner ID</th>
+                            <th>Property Type</th>
+                            <th>Payout Amount</th>
+                            <th>Commission</th>
+                            <th>Booking ID</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="payout : ${pendingPayouts}">
+                            <td th:text="${payout.ownerId}">#456</td>
+                            <td>
+                                <span class="status-badge status-processing">Hotel</span>
+                            </td>
+                            <td th:text="'₱' + ${#numbers.formatDecimal(payout.ownerPayout, 0, 'COMMA', 2, 'POINT')}">₱0.00</td>
+                            <td th:text="'₱' + ${#numbers.formatDecimal(payout.commissionAmount, 0, 'COMMA', 2, 'POINT')}">₱0.00</td>
+                            <td th:text="${payout.bookingId}">#123</td>
+                            <td>
+                                <a th:href="@{/admin/earnings/payouts/process/{id}(id=${payout.id})}" 
+                                   class="btn btn-success" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+                                    Pay Now
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(pendingPayouts)}" class="empty-state">
+                <i class="fas fa-check-circle"></i>
+                <h3>No pending hotel payouts</h3>
+                <p>All hotel owner payouts have been processed.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+        });
+    </script>
+</body>
+</html>

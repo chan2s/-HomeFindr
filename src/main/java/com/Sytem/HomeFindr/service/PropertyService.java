@@ -32,16 +32,29 @@ public class PropertyService {
     @Autowired
     private UserService userService;
 
-    // ✅ REMOVED: BookingService dependency to break circular reference
-    // @Autowired
-    // private BookingService bookingService;
-
-    private final String uploadDir = "uploads/properties";
+    // ✅ NEW: Initialize property availability for all properties
+    @Transactional
+    public void initializePropertyAvailability() {
+        List<Property> properties = propertyRepository.findAll();
+        for (Property property : properties) {
+            if (property.getAvailableBeds() == null || property.getAvailableRooms() == null) {
+                if (property.isBoardingHouseType()) {
+                    property.setAvailableBeds(property.getTotalCapacity());
+                    property.setAvailableRooms(property.getRoomCount());
+                } else {
+                    property.setAvailableBeds(property.getMaxGuests());
+                    property.setAvailableRooms(property.getBedrooms());
+                }
+                propertyRepository.save(property);
+                logger.info("✅ Initialized availability for property: {}", property.getId());
+            }
+        }
+    }
 
     // ✅ FIXED: Get featured properties (properties with high ratings)
     public List<Property> getFeaturedProperties() {
         try {
-            // Use the repository method to get properties with rating >= 4.0
+            // ✅ FIXED: Changed method name
             List<Property> featuredProperties = propertyRepository.findByRatingGreaterThanEqualAndIsAvailableTrue(4.0);
 
             // Limit to 6 properties
@@ -63,6 +76,21 @@ public class PropertyService {
             Optional<Property> property = propertyRepository.findById(id);
             if (property.isPresent()) {
                 Property prop = property.get();
+
+                // ✅ FIX: Ensure availability fields are initialized
+                if (prop.getAvailableBeds() == null || prop.getAvailableRooms() == null) {
+                    if (prop.isBoardingHouseType()) {
+                        prop.setAvailableBeds(prop.getTotalCapacity());
+                        prop.setAvailableRooms(prop.getRoomCount());
+                    } else {
+                        prop.setAvailableBeds(prop.getMaxGuests());
+                        prop.setAvailableRooms(prop.getBedrooms());
+                    }
+                    // Save the updated property
+                    prop = propertyRepository.save(prop);
+                    logger.info("✅ Initialized availability for property {}: {} beds, {} rooms",
+                            id, prop.getAvailableBeds(), prop.getAvailableRooms());
+                }
 
                 // Ensure images are loaded (lazy loading might be an issue)
                 if (prop.getImageUrls() != null && !prop.getImageUrls().isEmpty()) {
@@ -92,7 +120,7 @@ public class PropertyService {
                 // Use the repository search method with multiple parameters
                 properties = propertyRepository.searchProperties(location, propertyType, maxPrice, null);
             } else {
-                // Get all available properties
+                // ✅ FIXED: Changed method name
                 properties = propertyRepository.findByIsAvailableTrue();
             }
 
@@ -141,11 +169,36 @@ public class PropertyService {
             // Set commission rate based on property type
             setCommissionRateBasedOnType(property);
 
+            // ✅ NEW: Ensure total capacity is calculated for boarding houses
+            if (property.isBoardingHouseType()) {
+                property.setTotalCapacity(property.calculateTotalCapacity());
+                logger.info("🏠 Boarding house capacity calculated: {} total beds", property.getTotalCapacity());
+            }
+
+            // ✅ FIX: Initialize availability if not set
+            if (property.getAvailableBeds() == null) {
+                if (property.isBoardingHouseType()) {
+                    property.setAvailableBeds(property.getTotalCapacity());
+                } else {
+                    property.setAvailableBeds(property.getMaxGuests() != null ? property.getMaxGuests() : 0);
+                }
+            }
+
+            if (property.getAvailableRooms() == null) {
+                if (property.isBoardingHouseType()) {
+                    property.setAvailableRooms(property.getRoomCount() != null ? property.getRoomCount() : 0);
+                } else {
+                    property.setAvailableRooms(property.getBedrooms() != null ? property.getBedrooms() : 0);
+                }
+            }
+
             // Save the property
             Property savedProperty = propertyRepository.save(property);
 
             logger.info("✅ Property saved with commission rate: {}% - {}",
                     savedProperty.getCommissionRate(), savedProperty.getCommissionRateDescription());
+            logger.info("✅ Property availability: {} beds, {} rooms",
+                    savedProperty.getAvailableBeds(), savedProperty.getAvailableRooms());
 
             return savedProperty;
         } catch (Exception e) {
@@ -159,8 +212,26 @@ public class PropertyService {
         try {
             Optional<Property> property = propertyRepository.findById(id);
             if (property.isPresent()) {
-                logger.info("✅ Loaded property: {} (ID: {})", property.get().getTitle(), id);
-                return property.get();
+                Property prop = property.get();
+
+                // ✅ FIX: Ensure availability is initialized
+                if (prop.getAvailableBeds() == null || prop.getAvailableRooms() == null) {
+                    if (prop.isBoardingHouseType()) {
+                        prop.setAvailableBeds(prop.getTotalCapacity());
+                        prop.setAvailableRooms(prop.getRoomCount());
+                    } else {
+                        prop.setAvailableBeds(prop.getMaxGuests());
+                        prop.setAvailableRooms(prop.getBedrooms());
+                    }
+                    // Save the updated property
+                    prop = propertyRepository.save(prop);
+                    logger.info("✅ Initialized availability for property {}: {} beds, {} rooms",
+                            id, prop.getAvailableBeds(), prop.getAvailableRooms());
+                }
+
+                logger.info("✅ Loaded property: {} (ID: {}) - Type: {}, Capacity: {}, Available Beds: {}",
+                        prop.getTitle(), id, prop.getPropertyType(), prop.getCapacityInfo(), prop.getAvailableBeds());
+                return prop;
             } else {
                 logger.warn("⚠️ Property not found with ID: {}", id);
                 return null;
@@ -226,6 +297,34 @@ public class PropertyService {
             property.setBedrooms(propertyDetails.getBedrooms());
             property.setBathrooms(propertyDetails.getBathrooms());
             property.setMaxGuests(propertyDetails.getMaxGuests());
+
+            // ✅ NEW: Update boarding house specific fields
+            property.setRoomCount(propertyDetails.getRoomCount());
+            property.setBedsPerRoom(propertyDetails.getBedsPerRoom());
+            property.setRentType(propertyDetails.getRentType());
+            property.setTotalCapacity(propertyDetails.getTotalCapacity());
+
+            // ✅ FIX: Update availability fields with proper initialization
+            if (propertyDetails.getAvailableBeds() == null) {
+                if (property.isBoardingHouseType()) {
+                    property.setAvailableBeds(property.getTotalCapacity());
+                } else {
+                    property.setAvailableBeds(property.getMaxGuests() != null ? property.getMaxGuests() : 0);
+                }
+            } else {
+                property.setAvailableBeds(propertyDetails.getAvailableBeds());
+            }
+
+            if (propertyDetails.getAvailableRooms() == null) {
+                if (property.isBoardingHouseType()) {
+                    property.setAvailableRooms(property.getRoomCount() != null ? property.getRoomCount() : 0);
+                } else {
+                    property.setAvailableRooms(property.getBedrooms() != null ? property.getBedrooms() : 0);
+                }
+            } else {
+                property.setAvailableRooms(propertyDetails.getAvailableRooms());
+            }
+
             property.setLatitude(propertyDetails.getLatitude());
             property.setLongitude(propertyDetails.getLongitude());
             property.setAvailable(propertyDetails.getAvailable());
@@ -241,6 +340,8 @@ public class PropertyService {
 
             Property updatedProperty = propertyRepository.save(property);
             logger.info("✅ Updated property: {} (ID: {})", updatedProperty.getTitle(), propertyId);
+            logger.info("✅ Updated availability: {} beds, {} rooms",
+                    updatedProperty.getAvailableBeds(), updatedProperty.getAvailableRooms());
             return updatedProperty;
 
         } catch (Exception e) {
@@ -361,6 +462,7 @@ public class PropertyService {
     // ✅ FIXED: Get available properties
     public List<Property> getAvailableProperties() {
         try {
+            // ✅ FIXED: Changed method name
             List<Property> properties = propertyRepository.findByIsAvailableTrue();
             logger.info("✅ Loaded {} available properties", properties.size());
             return properties;
@@ -392,7 +494,7 @@ public class PropertyService {
                 // Search with query using the single parameter method
                 properties = propertyRepository.searchProperties(query);
             } else {
-                // Get all available properties
+                // ✅ FIXED: Changed method name
                 properties = propertyRepository.findByIsAvailableTrue();
             }
 
@@ -456,6 +558,7 @@ public class PropertyService {
     // ✅ FIXED: Get properties by type
     public List<Property> getPropertiesByType(Property.PropertyType propertyType) {
         try {
+            // ✅ FIXED: Changed to correct method name
             List<Property> properties = propertyRepository.findByPropertyTypeAndIsAvailableTrue(propertyType);
             logger.info("✅ Loaded {} properties of type: {}", properties.size(), propertyType);
             return properties;
@@ -532,4 +635,25 @@ public class PropertyService {
             return new ArrayList<>();
         }
     }
+
+    // ✅ NEW: Get boarding houses with capacity info
+    public List<Property> getBoardingHousesWithCapacity() {
+        try {
+            // ✅ FIXED: Changed to correct method name
+            List<Property> boardingHouses = propertyRepository
+                    .findByPropertyTypeAndIsAvailableTrue(Property.PropertyType.BOARDING_HOUSE);
+
+            for (Property bh : boardingHouses) {
+                logger.info("🏠 Boarding House '{}': {} rooms × {} beds = {} total capacity, Rent Type: {}",
+                        bh.getTitle(), bh.getRoomCount(), bh.getBedsPerRoom(), bh.getTotalCapacity(), bh.getRentType());
+            }
+
+            return boardingHouses;
+        } catch (Exception e) {
+            logger.error("❌ Error getting boarding houses with capacity: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    private final String uploadDir = "uploads/properties";
 }

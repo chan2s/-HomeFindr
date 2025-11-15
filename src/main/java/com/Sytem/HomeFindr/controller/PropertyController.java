@@ -134,11 +134,22 @@ public class PropertyController {
                 propertyData.put("location", property.getLocation());
                 propertyData.put("address", property.getAddress());
                 propertyData.put("pricePerNight", property.getPricePerNight());
+                // ✅ NEW: Add pricePerMonth to API response
+                propertyData.put("pricePerMonth", property.getPricePerMonth());
                 propertyData.put("propertyType",
                         property.getPropertyType() != null ? property.getPropertyType().name() : "UNKNOWN");
                 propertyData.put("bedrooms", property.getBedrooms());
                 propertyData.put("bathrooms", property.getBathrooms());
                 propertyData.put("maxGuests", property.getMaxGuests());
+
+                // ✅ NEW: Add boarding house specific fields
+                propertyData.put("roomCount", property.getRoomCount());
+                propertyData.put("bedsPerRoom", property.getBedsPerRoom());
+                propertyData.put("rentType", property.getRentType() != null ? property.getRentType().name() : null);
+                propertyData.put("totalCapacity", property.getTotalCapacity());
+                propertyData.put("capacityInfo", property.getCapacityInfo());
+                propertyData.put("rentTypeDescription", property.getRentTypeDescription());
+
                 propertyData.put("available", property.getAvailable());
                 propertyData.put("latitude", property.getLatitude());
                 propertyData.put("longitude", property.getLongitude());
@@ -357,17 +368,24 @@ public class PropertyController {
             // Add empty property object for form binding
             model.addAttribute("property", new Property());
 
+            // ✅ NEW: Add property types and rent types for dropdown
+            model.addAttribute("propertyTypes", Property.PropertyType.values());
+            model.addAttribute("rentTypes", Property.RentType.values());
+
         } catch (Exception e) {
             logger.error("Error loading user for add property form: {}", e.getMessage());
             // Add default values on error
             model.addAttribute("userDisplayName", "User");
             model.addAttribute("userFullName", "User");
             model.addAttribute("property", new Property());
+            model.addAttribute("propertyTypes", Property.PropertyType.values());
+            model.addAttribute("rentTypes", Property.RentType.values());
         }
 
         return "owner/add-property";
     }
 
+    // ✅ FIXED: Add property with proper price validation based on property type
     @PostMapping("/add")
     public String addProperty(
             @RequestParam String title,
@@ -375,20 +393,27 @@ public class PropertyController {
             @RequestParam String address,
             @RequestParam String city,
             @RequestParam String location,
-            @RequestParam String pricePerNight,
+            @RequestParam(required = false) String pricePerNight, // ✅ FIXED: Made optional
+            @RequestParam(required = false) String pricePerMonth, // Monthly price for boarding houses
             @RequestParam String propertyType,
+            @RequestParam(required = false) Integer roomCount,
+            @RequestParam(required = false) Integer bedsPerRoom,
+            @RequestParam(required = false) String rentType,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
             @RequestParam(required = false) String province,
             @RequestParam(required = false) Integer bedrooms,
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
-            @RequestParam("images") MultipartFile[] images, // Changed to required = true to ensure proper binding
+            @RequestParam("images") MultipartFile[] images,
             Principal principal,
             RedirectAttributes redirectAttributes) {
 
         logger.info("=== ADD PROPERTY FORM SUBMISSION ===");
         logger.info("Received pricePerNight parameter: '{}'", pricePerNight);
+        logger.info("Received pricePerMonth parameter: '{}'", pricePerMonth);
+        logger.info("Received property type: {}", propertyType);
+        logger.info("Received room count: {}, beds per room: {}, rent type: {}", roomCount, bedsPerRoom, rentType);
         logger.info("Received {} images", images != null ? images.length : 0);
 
         try {
@@ -409,7 +434,9 @@ public class PropertyController {
                                     "File '" + image.getOriginalFilename()
                                             + "' is too large. Maximum size is 10MB per file.");
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                                    pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
+                                    bedrooms, bathrooms,
+                                    maxGuests, latitude, longitude);
                             return "redirect:/owner/properties/add";
                         }
 
@@ -419,7 +446,9 @@ public class PropertyController {
                                     "File '" + image.getOriginalFilename()
                                             + "' is not a valid image file.");
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                                    pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
+                                    bedrooms, bathrooms,
+                                    maxGuests, latitude, longitude);
                             return "redirect:/owner/properties/add";
                         }
 
@@ -434,7 +463,9 @@ public class PropertyController {
                             "Total files size too large (" + (totalSize / (1024 * 1024))
                                     + "MB). Maximum total size is 20MB.");
                     preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                            pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                            pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
+                            bathrooms,
+                            maxGuests, latitude, longitude);
                     return "redirect:/owner/properties/add";
                 }
 
@@ -473,7 +504,9 @@ public class PropertyController {
                             redirectAttributes.addAttribute("error",
                                     "Failed to save image: " + image.getOriginalFilename());
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                                    pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
+                                    bedrooms, bathrooms,
+                                    maxGuests, latitude, longitude);
                             return "redirect:/owner/properties/add";
                         }
                     }
@@ -483,13 +516,17 @@ public class PropertyController {
                     redirectAttributes.addAttribute("error",
                             "No valid images were uploaded. Please select at least one image.");
                     preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                            pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                            pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
+                            bathrooms,
+                            maxGuests, latitude, longitude);
                     return "redirect:/owner/properties/add";
                 }
             } else {
                 redirectAttributes.addAttribute("error", "Please select at least one image for your property.");
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                        pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
+                        bathrooms, maxGuests,
+                        latitude, longitude);
                 return "redirect:/owner/properties/add";
             }
 
@@ -508,63 +545,115 @@ public class PropertyController {
 
             User owner = userOptional.get();
 
-            // ✅ FIXED: Enhanced price handling with proper decimal(10,2) formatting
-            BigDecimal price;
+            // ✅ FIXED: Enhanced price handling based on property type
+            BigDecimal price = BigDecimal.ZERO;
+            BigDecimal monthlyPrice = BigDecimal.ZERO;
+            Property.PropertyType parsedPropertyType = Property.PropertyType.valueOf(propertyType);
+
             try {
-                // Check if pricePerNight is null, empty, or contains only whitespace
-                if (pricePerNight == null || pricePerNight.trim().isEmpty()) {
-                    logger.error("❌ Price parameter is null or empty");
-                    throw new IllegalArgumentException("Price is required. Please enter a valid amount.");
+                if (parsedPropertyType == Property.PropertyType.BOARDING_HOUSE) {
+                    // For boarding houses, require pricePerMonth
+                    if (pricePerMonth == null || pricePerMonth.trim().isEmpty()) {
+                        logger.error("❌ Price per month parameter is null or empty for boarding house");
+                        throw new IllegalArgumentException("Price per month is required for boarding houses");
+                    }
+
+                    // Process monthly price
+                    String cleanMonthlyPrice = pricePerMonth.replaceAll("[₱,]", "").trim();
+                    logger.info("🔍 Processing price per month value: '{}'", cleanMonthlyPrice);
+
+                    if (!cleanMonthlyPrice.matches("-?\\d+(\\.\\d+)?")) {
+                        logger.error("❌ Invalid price per month format after cleaning: '{}'", cleanMonthlyPrice);
+                        throw new NumberFormatException("Invalid number format for price per month");
+                    }
+
+                    monthlyPrice = new BigDecimal(cleanMonthlyPrice).setScale(2, RoundingMode.HALF_UP);
+
+                    // Validate monthly price
+                    if (monthlyPrice.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("Price per month cannot be negative");
+                    }
+                    if (monthlyPrice.compareTo(new BigDecimal("99999999.99")) > 0) {
+                        throw new IllegalArgumentException(
+                                "Price per month is too high. Maximum allowed is 99,999,999.99");
+                    }
+                    if (monthlyPrice.compareTo(BigDecimal.ZERO) == 0) {
+                        throw new IllegalArgumentException("Price per month cannot be zero");
+                    }
+
+                    logger.info("✅ Price per month validation successful: {}", monthlyPrice);
+
+                    // Process pricePerNight if provided (optional for boarding houses)
+                    if (pricePerNight != null && !pricePerNight.trim().isEmpty()) {
+                        String cleanPrice = pricePerNight.replaceAll("[₱,]", "").trim();
+                        if (!cleanPrice.matches("-?\\d+(\\.\\d+)?")) {
+                            logger.error("❌ Invalid price per night format: '{}'", pricePerNight);
+                            throw new NumberFormatException("Invalid number format for price per night");
+                        }
+                        price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+
+                        if (price.compareTo(BigDecimal.ZERO) < 0) {
+                            throw new IllegalArgumentException("Price per night cannot be negative");
+                        }
+                        logger.info("✅ Optional price per night validation successful: {}", price);
+                    }
+
+                } else {
+                    // For hotels, require pricePerNight
+                    if (pricePerNight == null || pricePerNight.trim().isEmpty()) {
+                        logger.error("❌ Price per night parameter is null or empty for hotel");
+                        throw new IllegalArgumentException("Price per night is required for hotels");
+                    }
+
+                    String cleanPrice = pricePerNight.trim();
+                    logger.info("🔍 Processing price per night value: '{}'", cleanPrice);
+
+                    // Remove any currency symbols or commas
+                    cleanPrice = cleanPrice.replaceAll("[₱,]", "").trim();
+
+                    if (!cleanPrice.matches("-?\\d+(\\.\\d+)?")) {
+                        logger.error("❌ Invalid price per night format after cleaning: '{}'", cleanPrice);
+                        throw new NumberFormatException("Invalid number format for price per night");
+                    }
+
+                    price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+
+                    // Validate price is positive
+                    if (price.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("Price per night cannot be negative");
+                    }
+
+                    // Validate price is reasonable (not too high) - max for decimal(10,2) is
+                    // 99,999,999.99
+                    if (price.compareTo(new BigDecimal("99999999.99")) > 0) {
+                        throw new IllegalArgumentException(
+                                "Price per night is too high. Maximum allowed is 99,999,999.99");
+                    }
+
+                    // Validate price is not zero
+                    if (price.compareTo(BigDecimal.ZERO) == 0) {
+                        throw new IllegalArgumentException("Price per night cannot be zero");
+                    }
+
+                    logger.info("✅ Price per night validation successful: {}", price);
                 }
-
-                String cleanPrice = pricePerNight.trim();
-                logger.info("🔍 Processing price value: '{}'", cleanPrice);
-
-                // Remove any currency symbols or commas
-                cleanPrice = cleanPrice.replaceAll("[₱,]", "").trim();
-
-                // Check if it's a valid number (allows decimals)
-                if (!cleanPrice.matches("-?\\d+(\\.\\d+)?")) {
-                    logger.error("❌ Invalid price format after cleaning: '{}'", cleanPrice);
-                    throw new NumberFormatException("Invalid number format");
-                }
-
-                // Parse to BigDecimal with proper scale for decimal(10,2)
-                price = new BigDecimal(cleanPrice);
-
-                // Set scale to 2 decimal places with rounding
-                price = price.setScale(2, RoundingMode.HALF_UP);
-
-                // Validate price is positive
-                if (price.compareTo(BigDecimal.ZERO) < 0) {
-                    throw new IllegalArgumentException("Price cannot be negative");
-                }
-
-                // Validate price is reasonable (not too high) - max for decimal(10,2) is
-                // 99,999,999.99
-                if (price.compareTo(new BigDecimal("99999999.99")) > 0) {
-                    throw new IllegalArgumentException("Price is too high. Maximum allowed is 99,999,999.99");
-                }
-
-                // Validate price is not zero
-                if (price.compareTo(BigDecimal.ZERO) == 0) {
-                    throw new IllegalArgumentException("Price cannot be zero");
-                }
-
-                logger.info("✅ Price validation successful: {} (formatted for decimal(10,2))", price);
 
             } catch (NumberFormatException e) {
-                logger.error("❌ Invalid price format: '{}'", pricePerNight);
-                redirectAttributes.addAttribute("error", "Invalid price format '" + pricePerNight
-                        + "'. Please enter a valid number (e.g., 1500 or 1500.00).");
+                logger.error("❌ Invalid price format: '{}'", e.getMessage());
+                redirectAttributes.addAttribute("error",
+                        "Invalid price format. Please enter a valid number (e.g., 1500 or 1500.00).");
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                        pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
+                        bathrooms, maxGuests,
+                        latitude, longitude);
                 return "redirect:/owner/properties/add";
             } catch (IllegalArgumentException e) {
                 logger.error("❌ Price validation failed: {}", e.getMessage());
                 redirectAttributes.addAttribute("error", e.getMessage());
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                        pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                        pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
+                        bathrooms, maxGuests,
+                        latitude, longitude);
                 return "redirect:/owner/properties/add";
             }
 
@@ -576,13 +665,39 @@ public class PropertyController {
             property.setLocation(location);
             property.setProvince(province != null ? province : "");
 
-            // ✅ FIXED: Set the properly formatted price
+            // ✅ FIXED: Set prices based on property type
             property.setPricePerNight(price);
+            if (monthlyPrice != null && monthlyPrice.compareTo(BigDecimal.ZERO) > 0) {
+                property.setPricePerMonth(monthlyPrice);
+            }
 
-            property.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
-            property.setBedrooms(bedrooms != null ? bedrooms : 0);
-            property.setBathrooms(bathrooms != null ? bathrooms : 0);
-            property.setMaxGuests(maxGuests != null ? maxGuests : 1);
+            // Set property type
+            property.setPropertyType(parsedPropertyType);
+
+            // ✅ NEW: Set boarding house specific fields
+            if (parsedPropertyType == Property.PropertyType.BOARDING_HOUSE) {
+                property.setRoomCount(roomCount != null ? roomCount : 1);
+                property.setBedsPerRoom(bedsPerRoom != null ? bedsPerRoom : 1);
+
+                if (rentType != null && !rentType.trim().isEmpty()) {
+                    property.setRentType(Property.RentType.valueOf(rentType));
+                } else {
+                    property.setRentType(Property.RentType.PER_PERSON); // Default for boarding houses
+                }
+
+                // Calculate total capacity
+                property.setTotalCapacity(property.calculateTotalCapacity());
+                logger.info(
+                        "✅ Boarding house setup: {} rooms × {} beds = {} total capacity, Rent Type: {}, Monthly Price: ₱{}",
+                        property.getRoomCount(), property.getBedsPerRoom(), property.getTotalCapacity(),
+                        property.getRentType(), property.getPricePerMonth());
+            } else {
+                // For hotels, use traditional fields
+                property.setBedrooms(bedrooms != null ? bedrooms : 0);
+                property.setBathrooms(bathrooms != null ? bathrooms : 0);
+                property.setMaxGuests(maxGuests != null ? maxGuests : 1);
+            }
+
             property.setOwner(owner);
             property.setAvailable(true);
 
@@ -611,14 +726,18 @@ public class PropertyController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addAttribute("error", "Invalid property type: " + propertyType);
             preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                    pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms, bathrooms,
+                    maxGuests,
+                    latitude, longitude);
             return "redirect:/owner/properties/add";
 
         } catch (Exception e) {
             logger.error("❌ Error adding property:", e);
             redirectAttributes.addAttribute("error", "Failed to add property: " + e.getMessage());
             preserveFormData(redirectAttributes, title, description, address, city, location, province,
-                    pricePerNight, propertyType, bedrooms, bathrooms, maxGuests, latitude, longitude);
+                    pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms, bathrooms,
+                    maxGuests,
+                    latitude, longitude);
             return "redirect:/owner/properties/add";
         }
     }
@@ -659,6 +778,8 @@ public class PropertyController {
 
             model.addAttribute("property", property);
             model.addAttribute("user", user);
+            model.addAttribute("propertyTypes", Property.PropertyType.values());
+            model.addAttribute("rentTypes", Property.RentType.values());
 
             logger.info("✅ Loaded edit form for property: {}", property.getTitle());
             return "owner/edit-property";
@@ -670,7 +791,7 @@ public class PropertyController {
         }
     }
 
-    // ✅ NEW: Update property
+    // ✅ UPDATED: Update property with proper price validation
     @PostMapping("/edit/{id}")
     public String updateProperty(
             @PathVariable Long id,
@@ -679,15 +800,19 @@ public class PropertyController {
             @RequestParam String address,
             @RequestParam String city,
             @RequestParam String location,
-            @RequestParam String pricePerNight,
+            @RequestParam(required = false) String pricePerNight, // ✅ FIXED: Made optional
+            @RequestParam(required = false) String pricePerMonth, // Monthly price for boarding houses
             @RequestParam String propertyType,
+            @RequestParam(required = false) Integer roomCount,
+            @RequestParam(required = false) Integer bedsPerRoom,
+            @RequestParam(required = false) String rentType,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
             @RequestParam(required = false) String province,
             @RequestParam(required = false) Integer bedrooms,
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
-            @RequestParam("images") MultipartFile[] images, // Changed to ensure proper binding
+            @RequestParam("images") MultipartFile[] images,
             @RequestParam(required = false) String existingImages,
             Principal principal,
             RedirectAttributes redirectAttributes) {
@@ -717,17 +842,68 @@ public class PropertyController {
                 return "redirect:/owner/properties";
             }
 
-            BigDecimal price;
-            try {
-                // Clean and parse price for decimal(10,2)
-                String cleanPrice = pricePerNight.replaceAll("[₱,]", "").trim();
-                price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+            // ✅ FIXED: Enhanced price handling based on property type
+            BigDecimal price = existingProperty.getPricePerNight();
+            BigDecimal monthlyPrice = existingProperty.getPricePerMonth();
+            Property.PropertyType parsedPropertyType = Property.PropertyType.valueOf(propertyType);
 
-                if (price.compareTo(BigDecimal.ZERO) < 0) {
-                    throw new IllegalArgumentException("Price cannot be negative");
+            try {
+                if (parsedPropertyType == Property.PropertyType.BOARDING_HOUSE) {
+                    // For boarding houses, require pricePerMonth
+                    if (pricePerMonth == null || pricePerMonth.trim().isEmpty()) {
+                        throw new IllegalArgumentException("Price per month is required for boarding houses");
+                    }
+
+                    // Process monthly price
+                    String cleanMonthlyPrice = pricePerMonth.replaceAll("[₱,]", "").trim();
+                    if (!cleanMonthlyPrice.matches("-?\\d+(\\.\\d+)?")) {
+                        throw new NumberFormatException("Invalid number format for price per month");
+                    }
+                    monthlyPrice = new BigDecimal(cleanMonthlyPrice).setScale(2, RoundingMode.HALF_UP);
+
+                    // Validate monthly price
+                    if (monthlyPrice.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("Price per month cannot be negative");
+                    }
+                    if (monthlyPrice.compareTo(new BigDecimal("99999999.99")) > 0) {
+                        throw new IllegalArgumentException(
+                                "Price per month is too high. Maximum allowed is 99,999,999.99");
+                    }
+                    if (monthlyPrice.compareTo(BigDecimal.ZERO) == 0) {
+                        throw new IllegalArgumentException("Price per month cannot be zero");
+                    }
+
+                    logger.info("✅ Price per month validation successful: {}", monthlyPrice);
+
+                    // Process pricePerNight if provided (optional for boarding houses)
+                    if (pricePerNight != null && !pricePerNight.trim().isEmpty()) {
+                        String cleanPrice = pricePerNight.replaceAll("[₱,]", "").trim();
+                        if (!cleanPrice.matches("-?\\d+(\\.\\d+)?")) {
+                            throw new NumberFormatException("Invalid number format for price per night");
+                        }
+                        price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+                    }
+
+                } else {
+                    // For hotels, require pricePerNight
+                    if (pricePerNight == null || pricePerNight.trim().isEmpty()) {
+                        throw new IllegalArgumentException("Price per night is required for hotels");
+                    }
+
+                    // Process nightly price
+                    String cleanPrice = pricePerNight.replaceAll("[₱,]", "").trim();
+                    price = new BigDecimal(cleanPrice).setScale(2, RoundingMode.HALF_UP);
+
+                    if (price.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("Price cannot be negative");
+                    }
                 }
+
             } catch (NumberFormatException e) {
                 redirectAttributes.addFlashAttribute("error", "Invalid price format. Please enter a valid number.");
+                return "redirect:/owner/properties/edit/" + id;
+            } catch (IllegalArgumentException e) {
+                redirectAttributes.addFlashAttribute("error", e.getMessage());
                 return "redirect:/owner/properties/edit/" + id;
             }
 
@@ -739,10 +915,36 @@ public class PropertyController {
             existingProperty.setLocation(location);
             existingProperty.setProvince(province != null ? province : "");
             existingProperty.setPricePerNight(price);
-            existingProperty.setPropertyType(com.Sytem.HomeFindr.entity.Property.PropertyType.valueOf(propertyType));
-            existingProperty.setBedrooms(bedrooms != null ? bedrooms : 0);
-            existingProperty.setBathrooms(bathrooms != null ? bathrooms : 0);
-            existingProperty.setMaxGuests(maxGuests != null ? maxGuests : 1);
+
+            // ✅ NEW: Set monthly price for boarding houses
+            if (monthlyPrice != null && monthlyPrice.compareTo(BigDecimal.ZERO) > 0) {
+                existingProperty.setPricePerMonth(monthlyPrice);
+            }
+
+            existingProperty.setPropertyType(parsedPropertyType);
+
+            // ✅ NEW: Update boarding house specific fields
+            if (parsedPropertyType == Property.PropertyType.BOARDING_HOUSE) {
+                existingProperty.setRoomCount(roomCount != null ? roomCount : 1);
+                existingProperty.setBedsPerRoom(bedsPerRoom != null ? bedsPerRoom : 1);
+
+                if (rentType != null && !rentType.trim().isEmpty()) {
+                    existingProperty.setRentType(Property.RentType.valueOf(rentType));
+                } else {
+                    existingProperty.setRentType(Property.RentType.PER_PERSON);
+                }
+
+                existingProperty.setTotalCapacity(existingProperty.calculateTotalCapacity());
+                logger.info(
+                        "✅ Updated boarding house setup: {} rooms × {} beds = {} total capacity, Monthly Price: ₱{}",
+                        existingProperty.getRoomCount(), existingProperty.getBedsPerRoom(),
+                        existingProperty.getTotalCapacity(), existingProperty.getPricePerMonth());
+            } else {
+                // For hotels, use traditional fields
+                existingProperty.setBedrooms(bedrooms != null ? bedrooms : 0);
+                existingProperty.setBathrooms(bathrooms != null ? bathrooms : 0);
+                existingProperty.setMaxGuests(maxGuests != null ? maxGuests : 1);
+            }
 
             if (latitude != null && longitude != null) {
                 existingProperty.setLatitude(latitude);
@@ -920,11 +1122,12 @@ public class PropertyController {
         }
     }
 
+    // ✅ UPDATED: preserveFormData method to include pricePerMonth
     private void preserveFormData(RedirectAttributes redirectAttributes,
             String title, String description, String address,
             String city, String location, String province, String pricePerNight,
-            String propertyType, Integer bedrooms, Integer bathrooms,
-            Integer maxGuests, Double latitude, Double longitude) {
+            String pricePerMonth, String propertyType, Integer roomCount, Integer bedsPerRoom, String rentType,
+            Integer bedrooms, Integer bathrooms, Integer maxGuests, Double latitude, Double longitude) {
 
         redirectAttributes.addAttribute("title", title);
         redirectAttributes.addAttribute("description", description);
@@ -933,7 +1136,11 @@ public class PropertyController {
         redirectAttributes.addAttribute("location", location);
         redirectAttributes.addAttribute("province", province);
         redirectAttributes.addAttribute("pricePerNight", pricePerNight);
+        redirectAttributes.addAttribute("pricePerMonth", pricePerMonth); // ✅ NEW
         redirectAttributes.addAttribute("propertyType", propertyType);
+        redirectAttributes.addAttribute("roomCount", roomCount);
+        redirectAttributes.addAttribute("bedsPerRoom", bedsPerRoom);
+        redirectAttributes.addAttribute("rentType", rentType);
 
         if (bedrooms != null)
             redirectAttributes.addAttribute("bedrooms", bedrooms);

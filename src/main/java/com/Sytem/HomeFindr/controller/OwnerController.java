@@ -7,6 +7,7 @@ import com.Sytem.HomeFindr.service.BookingService;
 import com.Sytem.HomeFindr.service.MessageService;
 import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
+import com.Sytem.HomeFindr.service.WalletService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,7 +20,7 @@ import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 @Controller
 @RequestMapping("/owner")
@@ -38,6 +39,9 @@ public class OwnerController {
 
     @Autowired
     private PropertyService propertyService;
+
+    @Autowired
+    private WalletService walletService;
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
@@ -60,6 +64,7 @@ public class OwnerController {
             int totalBookings = 0;
             int pendingBookings = 0;
             BigDecimal totalEarnings = BigDecimal.ZERO;
+            BigDecimal totalCommission = BigDecimal.ZERO;
 
             // ✅ FIXED: Use proper stream collection to avoid flatMap issues
             List<Booking> allPropertyBookings = new ArrayList<>();
@@ -75,10 +80,20 @@ public class OwnerController {
                 BigDecimal propertyEarnings = propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
                                 b.getStatus() == Booking.BookingStatus.COMPLETED)
-                        .map(Booking::getTotalPrice)
+                        .map(Booking::getOwnerEarnings)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 totalEarnings = totalEarnings.add(propertyEarnings);
+
+                BigDecimal propertyCommission = propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                                b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .map(Booking::getCommissionAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalCommission = totalCommission.add(propertyCommission);
             }
+
+            // Get wallet balance
+            BigDecimal walletBalance = walletService.getWalletBalance(currentUser.getId());
 
             model.addAttribute("user", currentUser);
             model.addAttribute("unreadCount", unreadCount);
@@ -86,6 +101,8 @@ public class OwnerController {
             model.addAttribute("totalBookings", totalBookings);
             model.addAttribute("pendingBookings", pendingBookings);
             model.addAttribute("totalEarnings", totalEarnings);
+            model.addAttribute("totalCommission", totalCommission);
+            model.addAttribute("walletBalance", walletBalance);
             model.addAttribute("message", "Welcome to your Owner Dashboard!");
 
             logger.info("Owner {} viewing dashboard", currentUser.getEmail());
@@ -110,6 +127,7 @@ public class OwnerController {
             // Get owner's properties and calculate earnings
             List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
             BigDecimal totalEarnings = BigDecimal.ZERO;
+            BigDecimal totalCommission = BigDecimal.ZERO;
             int completedBookings = 0;
 
             for (Property property : ownerProperties) {
@@ -117,19 +135,34 @@ public class OwnerController {
                 BigDecimal propertyEarnings = propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
                                 b.getStatus() == Booking.BookingStatus.COMPLETED)
-                        .map(Booking::getTotalPrice)
+                        .map(Booking::getOwnerEarnings)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 totalEarnings = totalEarnings.add(propertyEarnings);
+
+                BigDecimal propertyCommission = propertyBookings.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                                b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .map(Booking::getCommissionAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                totalCommission = totalCommission.add(propertyCommission);
 
                 completedBookings += propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
                         .count();
             }
 
+            // Get wallet balance and transaction history
+            BigDecimal walletBalance = walletService.getWalletBalance(currentUser.getId());
+            List<com.Sytem.HomeFindr.entity.Transaction> transactions = walletService
+                    .getTransactionHistory(currentUser.getId());
+
             model.addAttribute("user", currentUser);
             model.addAttribute("totalEarnings", totalEarnings);
+            model.addAttribute("totalCommission", totalCommission);
             model.addAttribute("completedBookings", completedBookings);
             model.addAttribute("totalProperties", ownerProperties.size());
+            model.addAttribute("walletBalance", walletBalance);
+            model.addAttribute("transactions", transactions);
             model.addAttribute("message", "View your earnings and payouts");
 
             return "owner/earnings";
@@ -176,6 +209,9 @@ public class OwnerController {
             long completedCount = allBookings.stream()
                     .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
                     .count();
+            long reservedCount = allBookings.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.RESERVED)
+                    .count();
 
             model.addAttribute("user", currentUser);
             model.addAttribute("bookings", allBookings);
@@ -183,6 +219,7 @@ public class OwnerController {
             model.addAttribute("confirmedCount", confirmedCount);
             model.addAttribute("cancelledCount", cancelledCount);
             model.addAttribute("completedCount", completedCount);
+            model.addAttribute("reservedCount", reservedCount);
             model.addAttribute("message", "Manage your property bookings");
 
             return "owner/bookings";
@@ -227,7 +264,9 @@ public class OwnerController {
     }
 
     @PostMapping("/bookings/{id}/cancel")
-    public String cancelBooking(@PathVariable Long id, Model model) {
+    public String cancelBooking(@PathVariable Long id,
+            @RequestParam(required = false) String cancellationReason,
+            Model model) {
         try {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             String currentUsername = authentication.getName();
@@ -247,7 +286,7 @@ public class OwnerController {
                 throw new RuntimeException("Unauthorized to manage this booking");
             }
 
-            bookingService.cancelBooking(id);
+            bookingService.cancelBooking(id, cancellationReason != null ? cancellationReason : "Cancelled by owner");
             model.addAttribute("success", "Booking cancelled successfully!");
 
         } catch (Exception e) {
@@ -309,6 +348,37 @@ public class OwnerController {
             model.addAttribute("error", "Error loading profile");
             return "owner/profile";
         }
+    }
+
+    // ✅ NEW: Withdraw earnings to bank
+    @PostMapping("/withdraw")
+    public String withdrawEarnings(@RequestParam BigDecimal amount,
+            @RequestParam String bankAccount,
+            Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                model.addAttribute("error", "Withdrawal amount must be positive");
+                return "redirect:/owner/earnings";
+            }
+
+            // Process withdrawal
+            walletService.withdrawFromWallet(currentUser.getId(), amount,
+                    "Withdrawal to bank account: " + bankAccount);
+
+            model.addAttribute("success", "Successfully withdrew ₱" + amount + " to your bank account");
+
+        } catch (Exception e) {
+            logger.error("Error processing withdrawal: {}", e.getMessage());
+            model.addAttribute("error", "Failed to process withdrawal: " + e.getMessage());
+        }
+
+        return "redirect:/owner/earnings";
     }
 
     // Helper method to get current user

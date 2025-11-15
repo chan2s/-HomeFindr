@@ -326,6 +326,8 @@
             </a>
             <a th:href="@{/admin/pending}" class="nav-link">🛠️ Pending Owners</a>
             <a th:href="@{/admin/users}" class="nav-link">👥 All Users</a>
+            <!-- ✅ NEW: Earnings Navigation Link -->
+            <a th:href="@{/admin/earnings}" class="nav-link">💰 Earnings & Payouts</a>
         </div>
 
         <!-- Quick Stats -->
@@ -434,12 +436,12 @@
 
     <script>
         // Initialize WebSocket connection when page loads
-   document.addEventListener('DOMContentLoaded', function() {
-    const currentUserId = document.getElementById('currentUserId').value;
-    if (currentUserId) {
-        window.chatApp.connect(currentUserId);
-    }
-});
+        document.addEventListener('DOMContentLoaded', function() {
+            const currentUserId = document.getElementById('currentUserId').value;
+            if (currentUserId) {
+                window.chatApp.connect(currentUserId);
+            }
+        });
 
         // Listen for new messages to update the badge
         document.addEventListener('newMessage', function(e) {

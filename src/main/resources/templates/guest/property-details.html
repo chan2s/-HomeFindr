@@ -1,844 +1,261 @@
-    <!DOCTYPE html>
-    <html xmlns:th="http://www.thymeleaf.org" lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title th:text="${property.title} + ' - HomeFindr'">Property Details - HomeFindr</title>
-        <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-        <!-- Leaflet CSS -->
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-        <style>
-            * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-            }
-
-            body {
-                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                line-height: 1.6;
-                color: #333;
-                background-color: #f8f9fa;
-            }
-
-            .header {
-                background: white;
-                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-                position: fixed;
-                width: 100%;
-                top: 0;
-                z-index: 1000;
-                transition: all 0.3s ease;
-            }
-
-            .nav-container {
-                max-width: 1200px;
-                margin: 0 auto;
-                padding: 0 20px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                height: 70px;
-            }
-
-            .logo {
-                font-size: 28px;
-                font-weight: bold;
-                color: #000;
-                text-decoration: none;
-            }
-
-            .logo span {
-                color: #333;
-            }
-
-            .nav-links {
-                display: flex;
-                list-style: none;
-                gap: 30px;
-            }
-
-            .nav-links a {
-                text-decoration: none;
-                color: #333;
-                font-weight: 500;
-                transition: color 0.3s ease;
-            }
-
-            .nav-links a:hover,
-            .nav-links a.active {
-                color: #000;
-                font-weight: 600;
-            }
-
-            .user-menu {
-                display: flex;
-                align-items: center;
-                gap: 15px;
-            }
-
-            .user-avatar {
-                width: 40px;
-                height: 40px;
-                background: #333;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                color: white;
-                font-weight: bold;
-            }
-
-            .btn {
-                padding: 10px 20px;
-                border-radius: 25px;
-                text-decoration: none;
-                font-weight: 500;
-                transition: all 0.3s ease;
-                border: none;
-                cursor: pointer;
-                display: inline-block;
-            }
-
-            .btn-logout {
-                background: transparent;
-                color: #333;
-                border: 2px solid #333;
-            }
-
-            .btn-logout:hover {
-                background: #333;
-                color: white;
-            }
-
-            .btn-primary {
-                background: #333;
-                color: white;
-            }
-
-            .btn-primary:hover {
-                background: #000;
-                transform: translateY(-2px);
-                box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-            }
-
-            /* Main Content */
-            .main-container {
-                max-width: 1200px;
-                margin: 100px auto 50px;
-                padding: 0 20px;
-            }
-
-            /* Breadcrumb */
-            .breadcrumb {
-                margin-bottom: 20px;
-                color: #666;
-            }
-
-            .breadcrumb a {
-                color: #333;
-                text-decoration: none;
-                font-weight: 500;
-            }
-
-            .breadcrumb a:hover {
-                color: #000;
-            }
-
-            /* Property Header */
-            .property-header {
-                background: white;
-                border-radius: 10px;
-                padding: 30px;
-                margin-bottom: 30px;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                border: 1px solid #eaeaea;
-            }
-
-            .property-title {
-                font-size: 2.2rem;
-                font-weight: 700;
-                color: #000;
-                margin-bottom: 10px;
-            }
-
-            .property-location {
-                color: #666;
-                font-size: 1.1rem;
-                margin-bottom: 15px;
-            }
-
-            .property-price {
-                font-size: 1.8rem;
-                font-weight: 700;
-                color: #333;
-            }
-
-            /* Image Gallery */
-            .image-gallery {
-                display: grid;
-                grid-template-columns: 2fr 1fr 1fr;
-                gap: 10px;
-                margin-bottom: 30px;
-                height: 500px;
-            }
-
-            .main-image {
-                grid-row: span 2;
-                border-radius: 10px;
-                overflow: hidden;
-                position: relative;
-            }
-
-            .main-image img {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                transition: transform 0.3s ease;
-            }
-
-            .main-image:hover img {
-                transform: scale(1.05);
-            }
-
-            .side-images {
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-            }
-
-            .side-image {
-                border-radius: 8px;
-                overflow: hidden;
-                position: relative;
-                flex: 1;
-                cursor: pointer;
-            }
-
-            .side-image img {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                transition: transform 0.3s ease;
-            }
-
-            .side-image:hover img {
-                transform: scale(1.05);
-            }
-
-            .image-counter {
-                position: absolute;
-                bottom: 10px;
-                right: 10px;
-                background: rgba(0,0,0,0.7);
-                color: white;
-                padding: 5px 10px;
-                border-radius: 15px;
-                font-size: 0.8rem;
-                font-weight: 600;
-                z-index: 10;
-            }
-
-            .image-nav {
-                position: absolute;
-                top: 50%;
-                width: 100%;
-                display: flex;
-                justify-content: space-between;
-                padding: 0 15px;
-                transform: translateY(-50%);
-                z-index: 5;
-            }
-
-            .nav-btn {
-                background: rgba(255,255,255,0.9);
-                border: none;
-                border-radius: 50%;
-                width: 40px;
-                height: 40px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                cursor: pointer;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-                transition: all 0.3s ease;
-                font-size: 1.2rem;
-                color: #333;
-            }
-
-            .nav-btn:hover {
-                background: white;
-                transform: scale(1.1);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            }
-
-            /* Property Details Grid */
-            .details-grid {
-                display: grid;
-                grid-template-columns: 2fr 1fr;
-                gap: 30px;
-                margin-bottom: 40px;
-            }
-
-            /* Property Info */
-            .property-info {
-                background: white;
-                border-radius: 10px;
-                padding: 30px;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                border: 1px solid #eaeaea;
-            }
-
-            .section-title {
-                font-size: 1.5rem;
-                font-weight: 600;
-                margin-bottom: 20px;
-                color: #000;
-                border-bottom: 2px solid #333;
-                padding-bottom: 10px;
-            }
-
-            .property-description {
-                line-height: 1.8;
-                color: #555;
-                margin-bottom: 25px;
-            }
-
-            /* Features Grid */
-            .features-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-                gap: 15px;
-                margin-bottom: 25px;
-            }
-
-            .feature-item {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                padding: 12px;
-                background: #f8f9fa;
-                border-radius: 8px;
-                border: 1px solid #eaeaea;
-            }
-
-            /* Map Section */
-            .map-section {
-                background: white;
-                border-radius: 10px;
-                padding: 30px;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                margin-bottom: 40px;
-                border: 1px solid #eaeaea;
-            }
-
-            #property-map {
-                height: 400px;
-                border-radius: 8px;
-                overflow: hidden;
-                border: 2px solid #e9ecef;
-            }
-
-            .map-placeholder {
-                text-align: center;
-                padding: 40px;
-                color: #666;
-                background: #f8f9fa;
-                border-radius: 8px;
-                border: 1px solid #eaeaea;
-            }
-
-            /* Booking Widget */
-            .booking-widget {
-                background: white;
-                border-radius: 10px;
-                padding: 30px;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                position: sticky;
-                top: 120px;
-                border: 1px solid #eaeaea;
-            }
-
-            .price-display {
-                text-align: center;
-                margin-bottom: 25px;
-            }
-
-            .price-amount {
-                font-size: 2.5rem;
-                font-weight: 700;
-                color: #333;
-            }
-
-            .price-period {
-                color: #666;
-                font-size: 1rem;
-            }
-
-            .booking-form {
-                display: flex;
-                flex-direction: column;
-                gap: 15px;
-            }
-
-            .form-group {
-                display: flex;
-                flex-direction: column;
-                gap: 5px;
-            }
-
-            .form-group label {
-                font-weight: 600;
-                color: #333;
-            }
-
-            .form-group input,
-            .form-group select {
-                padding: 12px 15px;
-                border: 2px solid #e9ecef;
-                border-radius: 8px;
-                font-size: 1rem;
-                transition: border-color 0.3s ease;
-                background: white;
-            }
-
-            .form-group input:focus,
-            .form-group select:focus {
-                outline: none;
-                border-color: #333;
-            }
-
-            .book-btn {
-                background: #333;
-                color: white;
-                border: none;
-                padding: 15px;
-                border-radius: 8px;
-                font-size: 1.1rem;
-                font-weight: 600;
-                cursor: pointer;
-                transition: all 0.3s ease;
-                margin-top: 10px;
-            }
-
-            .book-btn:hover {
-                background: #000;
-                transform: translateY(-2px);
-                box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-            }
-
-            .price-summary {
-                padding: 15px;
-                background: #f8f9fa;
-                border-radius: 8px;
-                border: 1px solid #eaeaea;
-            }
-
-            /* Similar Properties */
-            .similar-properties {
-                margin-bottom: 40px;
-            }
-
-            .properties-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-                gap: 25px;
-                margin-top: 20px;
-            }
-
-            .property-card {
-                background: white;
-                border-radius: 10px;
-                overflow: hidden;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                transition: transform 0.3s ease, box-shadow 0.3s ease;
-                border: 1px solid #eaeaea;
-            }
-
-            .property-card:hover {
-                transform: translateY(-5px);
-                box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-            }
-
-            .property-image {
-                width: 100%;
-                height: 200px;
-                object-fit: cover;
-            }
-
-            .property-card-info {
-                padding: 20px;
-            }
-
-            .property-card-title {
-                font-size: 1.2rem;
-                font-weight: 600;
-                color: #000;
-                margin-bottom: 8px;
-            }
-
-            .property-card-location {
-                color: #666;
-                font-size: 0.9rem;
-                margin-bottom: 10px;
-            }
-
-            .property-card-price {
-                font-size: 1.3rem;
-                font-weight: 700;
-                color: #333;
-            }
-
-            .view-details {
-                display: block;
-                text-align: center;
-                background: #333;
-                color: white;
-                padding: 10px;
-                border-radius: 8px;
-                text-decoration: none;
-                font-weight: 600;
-                transition: all 0.3s ease;
-                margin-top: 10px;
-            }
-
-            .view-details:hover {
-                background: #000;
-                transform: translateY(-2px);
-                box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-            }
-
-            /* Image Modal */
-            .image-modal {
-                display: none;
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(0,0,0,0.9);
-                z-index: 2000;
-                justify-content: center;
-                align-items: center;
-            }
-
-            .modal-content {
-                position: relative;
-                max-width: 90%;
-                max-height: 90%;
-            }
-
-            .modal-close {
-                position: absolute;
-                top: -40px;
-                right: 0;
-                background: white;
-                border: none;
-                border-radius: 50%;
-                width: 30px;
-                height: 30px;
-                cursor: pointer;
-                font-weight: bold;
-            }
-
-            .modal-image {
-                max-width: 100%;
-                max-height: 90vh;
-                border-radius: 8px;
-            }
-
-            .modal-counter {
-                position: absolute;
-                bottom: -40px;
-                left: 0;
-                right: 0;
-                text-align: center;
-                color: white;
-            }
-
-            /* Promo Section Styles (added) */
-            .promo-section {
-                background: white;
-                border-radius: 10px;
-                padding: 30px;
-                box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-                margin-bottom: 40px;
-                border: 1px solid #eaeaea;
-            }
-
-            .promo-card {
-                background: #f8f9fa;
-                border-radius: 8px;
-                padding: 20px;
-                margin-bottom: 16px;
-                border-left: 4px solid #10b981;
-            }
-
-            .promo-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-                margin-bottom: 12px;
-            }
-
-            .promo-title {
-                font-size: 1.3rem;
-                font-weight: 600;
-                color: #333;
-            }
-
-            .discount-tag {
-                background: #ff4757;
-                color: white;
-                padding: 6px 12px;
-                border-radius: 16px;
-                font-weight: 600;
-                font-size: 0.875rem;
-            }
-
-            .promo-description {
-                color: #666;
-                margin-bottom: 12px;
-            }
-
-            .promo-dates {
-                display: flex;
-                gap: 20px;
-                font-size: 0.875rem;
-                color: #6b7280;
-            }
-
-            /* Promo Badge for similar properties */
-            .promo-badge {
-                background: #ff4757;
-                color: white;
-                padding: 5px 10px;
-                border-radius: 15px;
-                font-size: 0.8rem;
-                font-weight: 600;
-                position: absolute;
-                top: 10px;
-                right: 10px;
-                z-index: 1;
-            }
-
-            @media (max-width: 768px) {
-                .nav-links {
-                    display: none;
-                }
-
-                .image-gallery {
-                    grid-template-columns: 1fr;
-                    height: auto;
-                }
-
-                .main-image {
-                    grid-row: auto;
-                    height: 300px;
-                }
-
-                .side-images {
-                    flex-direction: row;
-                }
-
-                .side-image {
-                    height: 150px;
-                }
-
-                .details-grid {
-                    grid-template-columns: 1fr;
-                }
-
-                .booking-widget {
-                    position: static;
-                }
-
-                .properties-grid {
-                    grid-template-columns: 1fr;
-                }
-
-                .promo-dates {
-                    flex-direction: column;
-                    gap: 8px;
-                }
-            }
-        </style>
-    </head>
-    <body>
-        <!-- Header -->
-        <header class="header">
-            <nav class="nav-container">
-                <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
-                
-                    <ul class="nav-links">
-                <li><a th:href="@{/guest/dashboard}" class="active">Dashboard</a></li>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${property.title} + ' - HomeFindr'">Property Details - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" th:href="@{/css/guest/property-details.css}">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+            
+            <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
                 <li><a th:href="@{/guest/search}">Find Stays</a></li>
                 <li><a th:href="@{/guest/bookings}">My Bookings</a></li>
-                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
                 <li><a th:href="@{/guest/profile}">Profile</a></li>
             </ul>
 
-                <div class="user-menu">
-                    <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
-                    <a th:href="@{/logout}" class="btn btn-logout">Logout</a>
-                </div>
-            </nav>
-        </header>
+            <div class="user-menu">
+                <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
+                <a th:href="@{/logout}" class="btn btn-logout">Logout</a>
+            </div>
+        </nav>
+    </header>
 
-        <!-- Main Content -->
-        <div class="main-container">
-            <!-- Breadcrumb -->
-            <div class="breadcrumb">
-                <a th:href="@{/guest/dashboard}">Dashboard</a> &gt; 
-                <a th:href="@{/guest/search}">Find Stays</a> &gt; 
-                <span th:text="${property.title}">Property Details</span>
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Breadcrumb -->
+        <div class="breadcrumb">
+            <a th:href="@{/guest/dashboard}">Dashboard</a> &gt; 
+            <a th:href="@{/guest/search}">Find Stays</a> &gt; 
+            <span th:text="${property.title}">Property Details</span>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i> 
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i> 
+            <span th:text="${error}"></span>
+        </div>
+
+        <div th:if="${warning}" class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i> 
+            <span th:text="${warning}"></span>
+        </div>
+
+        <!-- Property Header -->
+        <div class="property-header">
+            <h1 class="property-title" th:text="${property.title}">Property Title</h1>
+            <div class="property-location">
+                <span th:if="${property.province != null}" 
+                    th:text="${property.city} + ', ' + ${property.province}">Location</span>
+                <span th:unless="${property.province != null}" 
+                    th:text="${property.city}">Location</span>
+                <span class="availability-badge" th:classappend="${property.available} ? 'available' : 'unavailable'"
+                    th:text="${property.available} ? 'Available' : 'Not Available'">
+                    Available
+                </span>
+            </div>
+            <div class="property-price">
+                <!-- ✅ FIXED: Proper monthly price display with fallback -->
+                <span th:if="${property.isBoardingHouseType()}">
+                    <span th:if="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                          th:text="'₱' + ${#numbers.formatDecimal(property.pricePerMonth, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                    <span th:unless="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                          style="color: #666;">Price not set</span>
+                    / month
+                </span>
+                <span th:unless="${property.isBoardingHouseType()}">
+                    <span th:if="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                          th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                    <span th:unless="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                          style="color: #666;">Price not set</span>
+                    / night
+                </span>
+            </div>
+        </div>
+
+        <!-- Image Gallery -->
+        <!-- ✅ FIXED: Use direct image URLs instead of formatted URLs -->
+        <div class="image-gallery" th:if="${property.mainImageUrl != null and not property.mainImageUrl.isEmpty()}">
+            <div class="main-image" id="mainImage">
+                <img th:src="@{${property.mainImageUrl}}" 
+                    th:alt="${property.title}" 
+                    id="currentMainImage"
+                    onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                <div class="image-counter" th:text="${property.getTotalImages()} + ' photos'">0 photos</div>
+                <div class="image-nav" th:if="${property.getTotalImages() > 1}">
+                    <button class="nav-btn prev-btn" onclick="changeImage(-1)">◀</button>
+                    <button class="nav-btn next-btn" onclick="changeImage(1)">▶</button>
+                </div>
             </div>
 
-            <!-- Property Header -->
-            <div class="property-header">
-                <h1 class="property-title" th:text="${property.title}">Property Title</h1>
-                <div class="property-location">
-                    <span th:if="${property.province != null}" 
-                        th:text="${property.city} + ', ' + ${property.province}">Location</span>
-                    <span th:unless="${property.province != null}" 
-                        th:text="${property.city}">Location</span>
+            <div class="side-images">
+                <div th:each="image, iter : ${property.getImageUrlsAsList()}" 
+                    th:if="${iter.index > 0 and iter.index < 3}" 
+                    class="side-image"
+                    th:onclick="|setMainImage(${iter.index})|">
+                    <img th:src="@{${image}}" 
+                        th:alt="${property.title + ' Image ' + iter.index}" 
+                        onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80'">
                 </div>
-                <div class="property-price" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')} + ' / night'">₱0 / night</div>
-            </div>
-
-            <!-- Debug Info - Remove this after testing -->
-            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #333;">
-                <h4 style="margin-bottom: 10px; color: #333;">Location Debug Info</h4>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; font-size: 0.9rem;">
-                    <div><strong>Latitude:</strong> <span th:text="${property.latitude}">N/A</span></div>
-                    <div><strong>Longitude:</strong> <span th:text="${property.longitude}">N/A</span></div>
-                    <div><strong>Coordinates Valid:</strong> 
-                        <span th:if="${property.latitude != null and property.longitude != null}" style="color: green;">✅ Yes</span>
-                        <span th:unless="${property.latitude != null and property.longitude != null}" style="color: red;">❌ No</span>
-                    </div>
-                    <div><strong>City:</strong> <span th:text="${property.city}">N/A</span></div>
-                </div>
-            </div>
-
-            <!-- Image Gallery -->
-            <div class="image-gallery" th:if="${property.getFormattedImageUrls() != null and not #lists.isEmpty(property.getFormattedImageUrls())}">
-                <!-- Main Image -->
-                <div class="main-image" id="mainImage">
-                    <img th:src="${property.getFormattedMainImageUrl()}" 
-                        th:alt="${property.title}" 
-                        id="currentMainImage"
-                        onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
-                    <div class="image-counter" th:text="${property.getFormattedImageUrls().size()} + ' photos'">0 photos</div>
-                    <div class="image-nav" th:if="${property.getFormattedImageUrls().size() > 1}">
-                        <button class="nav-btn prev-btn" onclick="changeImage(-1)">◀</button>
-                        <button class="nav-btn next-btn" onclick="changeImage(1)">▶</button>
-                    </div>
-                </div>
-
-                <!-- Side Images -->
-                <div class="side-images">
-                    <div th:each="image, iter : ${property.getFormattedImageUrls()}" 
-                        th:if="${iter.index > 0 and iter.index < 3}" 
-                        class="side-image"
-                        th:onclick="|setMainImage(${iter.index})|">
-                        <img th:src="${image}" 
-                            th:alt="${property.title + ' Image ' + iter.index}" 
-                            onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80'">
-                    </div>
-                    <div class="side-image view-all" th:if="${property.getFormattedImageUrls().size() > 3}" onclick="showAllImages()">
-                        <div style="width:100%; height:100%; background:#333; display:flex; align-items:center; justify-content:center; color:white; font-weight:600; cursor:pointer;">
-                            View All<br>
-                            <span th:text="'+' + (${property.getFormattedImageUrls().size()} - 3)">+0</span>
-                        </div>
+                <div class="side-image view-all" th:if="${property.getTotalImages() > 3}" onclick="showAllImages()">
+                    <div style="width:100%; height:100%; background:#333; display:flex; align-items:center; justify-content:center; color:white; font-weight:600; cursor:pointer;">
+                        View All<br>
+                        <span th:text="'+' + (${property.getTotalImages()} - 3)">+0</span>
                     </div>
                 </div>
             </div>
+        </div>
 
-            <!-- Fallback for no images -->
-            <div class="image-gallery" th:unless="${property.getFormattedImageUrls() != null and not #lists.isEmpty(property.getFormattedImageUrls())}">
-                <div class="main-image">
-                    <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+        <!-- Fallback for no images -->
+        <div class="image-gallery" th:unless="${property.mainImageUrl != null and not property.mainImageUrl.isEmpty()}">
+            <div class="main-image">
+                <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                    th:alt="${property.title}">
+            </div>
+            <div class="side-images">
+                <div class="side-image">
+                    <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
                         th:alt="${property.title}">
                 </div>
-                <div class="side-images">
-                    <div class="side-image">
-                        <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
-                            th:alt="${property.title}">
+                <div class="side-image">
+                    <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
+                        th:alt="${property.title}">
+                </div>
+            </div>
+        </div>
+
+        <!-- Property Details Grid -->
+        <div class="details-grid">
+            <!-- Left Column - Property Info -->
+            <div class="property-info">
+                <h2 class="section-title">About this property</h2>
+                <p class="property-description" th:text="${property.description}">Property description goes here...</p>
+                
+                <h3 class="section-title">Details</h3>
+                <div class="features-grid">
+                    <div class="feature-item" th:if="${property.bedrooms != null}">
+                        <i class="fas fa-bed"></i>
+                        <span th:text="${property.bedrooms} + ' bedrooms'">2 bedrooms</span>
                     </div>
-                    <div class="side-image">
-                        <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
-                            th:alt="${property.title}">
+                    <div class="feature-item" th:if="${property.bathrooms != null}">
+                        <i class="fas fa-bath"></i>
+                        <span th:text="${property.bathrooms} + ' bathrooms'">2 bathrooms</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.maxGuests != null}">
+                        <i class="fas fa-users"></i>
+                        <span th:text="${property.maxGuests} + ' guests'">4 guests</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.propertyType != null}">
+                        <i class="fas fa-home"></i>
+                        <span th:text="${property.propertyType.displayName}">Apartment</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.isBoardingHouseType() and property.roomCount != null}">
+                        <i class="fas fa-door-closed"></i>
+                        <span th:text="${property.roomCount} + ' rooms'">3 rooms</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.isBoardingHouseType() and property.bedsPerRoom != null}">
+                        <i class="fas fa-bed"></i>
+                        <span th:text="${property.bedsPerRoom} + ' beds per room'">2 beds per room</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.isBoardingHouseType() and property.totalCapacity != null}">
+                        <i class="fas fa-user-friends"></i>
+                        <span th:text="${property.totalCapacity} + ' total capacity'">6 total capacity</span>
+                    </div>
+                    <div class="feature-item" th:if="${property.isBoardingHouseType() and property.rentType != null}">
+                        <i class="fas fa-tag"></i>
+                        <span th:text="'Rent: ' + ${property.rentType.displayName}">Rent: Per Person</span>
+                    </div>
+                </div>
+
+                <!-- Capacity Information -->
+                <div class="capacity-info" th:if="${property.isBoardingHouseType()}">
+                    <h4><i class="fas fa-info-circle"></i> Capacity Information</h4>
+                    <p th:text="${property.capacityInfo}">3 rooms × 2 beds each = 6 total capacity (4 available)</p>
+                </div>
+
+                <!-- Active Promotions Section -->
+                <h3 class="section-title">Active Promotions</h3>
+                <div th:if="${not #lists.isEmpty(activePromotions)}">
+                    <div th:each="promo : ${activePromotions}" class="promo-card">
+                        <div class="promo-header">
+                            <h4 class="promo-title" th:text="${promo.title}">Promotion Title</h4>
+                            <div class="discount-tag" th:text="${promo.discountPercentage} + '% OFF'">10% OFF</div>
+                        </div>
+                        <p class="promo-description" th:text="${promo.description}">Promotion description</p>
+                        <div class="promo-dates">
+                            <span>Start: <span th:text="${#temporals.format(promo.startDate, 'MMM dd, yyyy')}"></span></span>
+                            <span>End: <span th:text="${#temporals.format(promo.endDate, 'MMM dd, yyyy')}"></span></span>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${#lists.isEmpty(activePromotions)}" style="color: #666; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                    No active promotions available for this property.
+                </div>
+
+                <!-- Map Section -->
+                <div class="map-section">
+                    <h3 class="section-title">Location</h3>
+                    <div id="property-map">
+                        <div class="map-placeholder" id="mapPlaceholder">
+                            <p>Loading map...</p>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Property Details Grid -->
-            <div class="details-grid">
-                <!-- Left Column - Property Info -->
-                <div class="property-info">
-                    <h2 class="section-title">About this property</h2>
-                    <p class="property-description" th:text="${property.description}">Property description goes here...</p>
-                    
-                    <h3 class="section-title">Details</h3>
-                    <div class="features-grid">
-                        <div class="feature-item" th:if="${property.bedrooms != null}">
-                            <span th:text="${property.bedrooms} + ' bedrooms'">2 bedrooms</span>
-                        </div>
-                        <div class="feature-item" th:if="${property.bathrooms != null}">
-                            <span th:text="${property.bathrooms} + ' bathrooms'">2 bathrooms</span>
-                        </div>
-                        <div class="feature-item" th:if="${property.maxGuests != null}">
-                            <span th:text="${property.maxGuests} + ' guests'">4 guests</span>
-                        </div>
-                        <div class="feature-item" th:if="${property.propertyType != null}">
-                            <span th:text="${property.propertyType}">Apartment</span>
-                        </div>
+            <!-- Right Column - Booking Widget -->
+            <div class="booking-widget">
+                <!-- Payment Method Information -->
+                <div class="payment-info">
+                    <div class="payment-method">
+                        <i class="fas fa-mobile-alt"></i> Pay with GCash
                     </div>
-
-                    <!-- Active Promotions Section (added) -->
-                    <h3 class="section-title">Active Promotions</h3>
-                    <div th:if="${not #lists.isEmpty(activePromotions)}">
-                        <div th:each="promo : ${activePromotions}" class="promo-card">
-                            <div class="promo-header">
-                                <h4 class="promo-title" th:text="${promo.title}">Promotion Title</h4>
-                                <div class="discount-tag" th:text="${promo.discountPercentage} + '% OFF'">10% OFF</div>
-                            </div>
-                            <p class="promo-description" th:text="${promo.description}">Promotion description</p>
-                            <div class="promo-dates">
-                                <span>Start: <span th:text="${#temporals.format(promo.startDate, 'MMM dd, yyyy')}"></span></span>
-                                <span>End: <span th:text="${#temporals.format(promo.endDate, 'MMM dd, yyyy')}"></span></span>
-                            </div>
-                        </div>
-                    </div>
-                    <div th:if="${#lists.isEmpty(activePromotions)}" style="color: #666; padding: 15px; background: #f8f9fa; border-radius: 8px;">
-                        No active promotions available for this property.
-                    </div>
-
-                    <!-- Map Section -->
-                    <div class="map-section">
-                        <h3 class="section-title">Location</h3>
-                        <div id="property-map">
-                            <div class="map-placeholder" id="mapPlaceholder">
-                                <p>Loading map...</p>
-                            </div>
-                        </div>
+                    <div class="payment-note">
+                        Secure and instant payment processing
                     </div>
                 </div>
 
-                <!-- Right Column - Booking Widget -->
-                <div class="booking-widget">
-                    <div class="price-display">
-                        <div class="price-amount" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0</div>
-                        <div class="price-period">per night</div>
+                <div class="price-display">
+                    <!-- ✅ FIXED: Proper monthly price display with null checking -->
+                    <div class="price-amount" th:if="${property.isBoardingHouseType()}">
+                        <span th:if="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                              th:text="'₱' + ${#numbers.formatDecimal(property.pricePerMonth, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                        <span th:unless="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                              style="color: #ff6b6b; font-size: 1.2rem;">Price not set</span>
                     </div>
+                    <div class="price-amount" th:unless="${property.isBoardingHouseType()}">
+                        <span th:if="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                              th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                        <span th:unless="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                              style="color: #ff6b6b; font-size: 1.2rem;">Price not set</span>
+                    </div>
+                    <!-- Dynamic price label based on property type -->
+                    <div class="price-period" th:if="${property.isBoardingHouseType()}" th:text="'per month'">per month</div>
+                    <div class="price-period" th:unless="${property.isBoardingHouseType()}" th:text="'per night'">per night</div>
+                </div>
+                
+                <form th:action="@{/guest/bookings/create}" method="post" class="booking-form" id="bookingForm">
+                    <input type="hidden" name="propertyId" th:value="${property.id}">
                     
-                    <form th:action="@{/guest/bookings/create}" method="post" class="booking-form">
-                        <input type="hidden" name="propertyId" th:value="${property.id}">
-                        
+                    <!-- Hotel Booking Form -->
+                    <div th:if="${property.isHotelType()}">
+                        <!-- Date inputs for hotels -->
                         <div class="form-group">
                             <label for="checkInDate">Check-in</label>
-                            <input type="date" id="checkInDate" name="checkInDate" required 
-                                th:min="${#temporals.format(today, 'yyyy-MM-dd')}">
+                            <input type="date" id="checkInDate" name="checkInDate" required
+                                   th:min="${#temporals.format(today, 'yyyy-MM-dd')}">
                         </div>
                         
                         <div class="form-group">
@@ -846,207 +263,363 @@
                             <input type="date" id="checkOutDate" name="checkOutDate" required>
                         </div>
                         
+                        <!-- Guest selection for hotels -->
                         <div class="form-group">
-                            <label for="numberOfGuests">Guests</label>
+                            <label for="numberOfGuests">Number of Guests</label>
                             <select id="numberOfGuests" name="numberOfGuests" required>
-                                <option value="1">1 Guest</option>
-                                <option value="2" selected>2 Guests</option>
-                                <option value="3">3 Guests</option>
-                                <option value="4">4 Guests</option>
-                                <option value="5">5 Guests</option>
-                                <option value="6">6 Guests</option>
+                                <option value="">Select guests</option>
+                                <option th:each="i : ${#numbers.sequence(1, property.maxGuests)}" 
+                                        th:value="${i}" 
+                                        th:text="${i} + ' guest(s)'">
+                                    1 guest(s)
+                                </option>
                             </select>
+                            <small style="color: #666; margin-top: 5px;" th:text="${property.maxGuests} + ' guests maximum'">0 guests maximum</small>
+                            <!-- Hidden fields for hotels -->
+                            <input type="hidden" name="reservedBeds" value="1">
+                            <input type="hidden" name="reservedRooms" value="1">
                         </div>
-                        
-                        <div class="price-summary">
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-                                <span id="nightsText">0 nights</span>
-                                <span id="totalPrice">₱0</span>
-                            </div>
-                            <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 1.1rem;">
-                                <span>Total</span>
-                                <span id="finalPrice">₱0</span>
+                    </div>
+                    
+                    <!-- Boarding House Booking Form -->
+                    <div th:if="${property.isBoardingHouseType()}">
+                        <!-- ✅ FIXED: Number of persons for boarding houses -->
+                        <div class="form-group">
+                            <label for="numberOfPersons">Number of Persons</label>
+                            <select id="numberOfPersons" name="numberOfPersons" required>
+                                <option value="">Select persons</option>
+                                <option th:each="i : ${#numbers.sequence(1, property.availableBeds != null ? property.availableBeds : property.totalCapacity)}" 
+                                        th:value="${i}" 
+                                        th:text="${i} + ' person(s)'">
+                                    1 person(s)
+                                </option>
+                            </select>
+                            <small style="color: #666; margin-top: 5px;">
+                                <span th:text="${property.availableBeds != null ? property.availableBeds : property.totalCapacity}">0</span> beds available
+                            </small>
+                            
+                            <!-- Hidden fields for boarding houses -->
+                            <input type="hidden" name="numberOfGuests" th:value="1">
+                            <input type="hidden" name="reservedBeds" th:id="hiddenReservedBeds" value="1">
+                            <input type="hidden" name="reservedRooms" value="0">
+                            <input type="hidden" name="checkInDate" th:value="${#temporals.format(today, 'yyyy-MM-dd')}">
+                            <input type="hidden" name="checkOutDate" th:value="${#temporals.format(today.plusMonths(1), 'yyyy-MM-dd')}">
+                            
+                            <!-- ✅ FIXED: Boarding house pricing information with null checking -->
+                            <div class="boarding-house-info" style="margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                                <h4 style="margin-bottom: 10px; color: #333;">Pricing Breakdown</h4>
+                                <div class="pricing-breakdown">
+                                    <div class="price-item" style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                        <span>Monthly Rent:</span>
+                                        <!-- ✅ FIXED: Proper monthly rent display with null checking -->
+                                        <span th:if="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                                              th:text="'₱' + ${#numbers.formatDecimal(property.pricePerMonth, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                                        <span th:unless="${property.pricePerMonth != null and property.pricePerMonth > 0}" 
+                                              style="color: #ff6b6b;">Not set</span>
+                                    </div>
+                                    <div class="price-item" style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                        <span>Reservation Fee (8%):</span>
+                                        <span id="reservationFeeDisplay">₱0.00</span>
+                                    </div>
+                                    <div class="price-item total-fee" style="display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
+                                        <span><strong>Total to Pay Now:</strong></span>
+                                        <span id="totalFeeDisplay"><strong>₱0.00</strong></span>
+                                    </div>
+                                </div>
+                                <div class="payment-note" style="margin-top: 10px; padding: 10px; background: #e7f3ff; border-radius: 5px; font-size: 0.9rem;">
+                                    <i class="fas fa-info-circle"></i>
+                                    <strong>Note:</strong> Only the reservation fee is paid online. Monthly rent is paid directly to the owner upon check-in.
+                                </div>
                             </div>
                         </div>
-                        
-                        <button type="submit" class="book-btn">Book Now</button>
-                    </form>
-                </div>
+                    </div>
+                    
+                    <div class="price-summary" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <span id="nightsText" th:text="${property.isBoardingHouseType()} ? '1 month' : '0 nights'">0 nights</span>
+                            <span id="totalPrice">₱0.00</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 1.1rem;">
+                            <span>Total</span>
+                            <span id="finalPrice">₱0.00</span>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="book-btn" id="bookButton" 
+                            th:disabled="${!property.available or (property.isBoardingHouseType() and (property.pricePerMonth == null or property.pricePerMonth <= 0))}"
+                            style="width: 100%; padding: 15px; background: #007bff; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; margin-top: 15px;">
+                        <i class="fas fa-mobile-alt"></i>
+                        <span th:if="${property.available and (not property.isBoardingHouseType() or (property.isBoardingHouseType() and property.pricePerMonth != null and property.pricePerMonth > 0))}">
+                            <span th:if="${property.isBoardingHouseType()}">Pay Reservation Fee with GCash</span>
+                            <span th:unless="${property.isBoardingHouseType()}">Book with GCash</span>
+                        </span>
+                        <span th:if="${!property.available}">Not Available</span>
+                        <span th:if="${property.available and property.isBoardingHouseType() and (property.pricePerMonth == null or property.pricePerMonth <= 0)}">Price Not Set</span>
+                    </button>
+                    
+                    <div class="payment-note" style="text-align: center; margin-top: 10px; font-size: 0.9rem; color: #666;">
+                        <small>You will be redirected to GCash payment after booking</small>
+                    </div>
+                </form>
             </div>
+        </div>
 
-            <!-- Similar Properties -->
-            <div class="similar-properties" th:if="${similarProperties != null and not #lists.isEmpty(similarProperties)}">
-                <h2 class="section-title">Similar Properties</h2>
-                <div class="properties-grid">
-                    <div class="property-card" th:each="similarProperty : ${similarProperties}">
-                        <img th:if="${similarProperty.mainImageUrl != null and similarProperty.mainImageUrl != ''}"
-                            th:src="@{${similarProperty.getFormattedMainImageUrl()}}" 
-                            th:alt="${similarProperty.title}" 
-                            class="property-image"
-                            onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
-                        <img th:unless="${similarProperty.mainImageUrl != null and similarProperty.mainImageUrl != ''}"
-                            src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
-                            th:alt="${similarProperty.title}" 
-                            class="property-image">
-                        <span th:if="${similarPropertyPromos[similarProperty.id]}" class="promo-badge">Promo Available!</span>
-                        <div class="property-card-info">
-                            <h3 class="property-card-title" th:text="${similarProperty.title}">Property Title</h3>
-                            <div class="property-card-location">
-                                <span th:text="${similarProperty.city}">Location</span>
-                            </div>
-                            <div class="property-card-price" th:text="'₱' + ${#numbers.formatDecimal(similarProperty.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">₱0/night</div>
-                            <a th:href="@{/guest/property/{id}(id=${similarProperty.id})}" class="view-details">View Details</a>
+        <!-- Similar Properties -->
+        <div class="similar-properties" th:if="${similarProperties != null and not #lists.isEmpty(similarProperties)}">
+            <h2 class="section-title">Similar Properties</h2>
+            <div class="properties-grid">
+                <div class="property-card" th:each="similarProperty : ${similarProperties}">
+                    <img th:if="${similarProperty.mainImageUrl != null and similarProperty.mainImageUrl != ''}"
+                        th:src="@{${similarProperty.mainImageUrl}}" 
+                        th:alt="${similarProperty.title}" 
+                        class="property-image"
+                        onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                    <img th:unless="${similarProperty.mainImageUrl != null and similarProperty.mainImageUrl != ''}"
+                        src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                        th:alt="${similarProperty.title}" 
+                        class="property-image">
+                    <span th:if="${similarPropertyPromos[similarProperty.id]}" class="promo-badge">Promo Available!</span>
+                    <div class="property-card-info">
+                        <h3 class="property-card-title" th:text="${similarProperty.title}">Property Title</h3>
+                        <div class="property-card-location">
+                            <span th:text="${similarProperty.city}">Location</span>
                         </div>
+                        <!-- ✅ FIXED: Similar properties price display with null checking -->
+                        <div class="property-card-price" th:if="${similarProperty.isBoardingHouseType()}">
+                            <span th:if="${similarProperty.pricePerMonth != null and similarProperty.pricePerMonth > 0}" 
+                                  th:text="'₱' + ${#numbers.formatDecimal(similarProperty.pricePerMonth, 0, 'COMMA', 2, 'POINT')} + '/month'">₱0.00/month</span>
+                            <span th:unless="${similarProperty.pricePerMonth != null and similarProperty.pricePerMonth > 0}" 
+                                  style="color: #666;">Price not set</span>
+                        </div>
+                        <div class="property-card-price" th:unless="${similarProperty.isBoardingHouseType()}">
+                            <span th:if="${similarProperty.pricePerNight != null and similarProperty.pricePerNight > 0}" 
+                                  th:text="'₱' + ${#numbers.formatDecimal(similarProperty.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">₱0.00/night</span>
+                            <span th:unless="${similarProperty.pricePerNight != null and similarProperty.pricePerNight > 0}" 
+                                  style="color: #666;">Price not set</span>
+                        </div>
+                        <a th:href="@{/guest/property/{id}(id=${similarProperty.id})}" class="view-details">View Details</a>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- Image Modal -->
-        <div id="imageModal" class="image-modal">
-            <div class="modal-content">
-                <button class="modal-close" onclick="closeModal()">✕</button>
-                <img id="modalImage" class="modal-image" src="">
-                <div class="modal-counter">
-                    <span id="modalImageCount"></span>
-                </div>
+    <!-- Image Modal -->
+    <div id="imageModal" class="image-modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">✕</button>
+            <img id="modalImage" class="modal-image" src="">
+            <div class="modal-counter">
+                <span id="modalImageCount"></span>
             </div>
         </div>
+    </div>
 
-        <!-- Leaflet JS -->
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-        <script>
-            // Image gallery functionality
-            let currentImageIndex = 0;
-            let allImages = [];
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Image gallery functionality
+        let currentImageIndex = 0;
+        let allImages = [];
 
-            // Initialize everything when DOM is loaded
-            document.addEventListener('DOMContentLoaded', function() {
-                console.log('🚀 DOM loaded - initializing components');
-                initializeImageGallery();
-                initializePropertyMap();
-                initializeBookingForm();
+        // Initialize everything when DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 DOM loaded - initializing components');
+            initializeImageGallery();
+            initializePropertyMap();
+            initializeBookingForm();
+        });
+
+        function initializeImageGallery() {
+            const mainImage = document.getElementById('currentMainImage');
+            const imageElements = document.querySelectorAll('.side-image img');
+            
+            allImages = [];
+            
+            if (mainImage && mainImage.src) {
+                allImages.push(mainImage.src);
+            }
+            
+            imageElements.forEach((img, index) => {
+                if (img.src && img.src !== window.location.href) {
+                    allImages.push(img.src);
+                }
             });
 
-            function initializeImageGallery() {
-                const mainImage = document.getElementById('currentMainImage');
-                const imageElements = document.querySelectorAll('.side-image img');
-                
-                allImages = [];
-                
-                if (mainImage && mainImage.src) {
-                    allImages.push(mainImage.src);
-                }
-                
-                imageElements.forEach((img, index) => {
-                    if (img.src && img.src !== window.location.href) {
-                        allImages.push(img.src);
-                    }
-                });
+            console.log('🖼️ Loaded images:', allImages.length);
+        }
 
-                console.log('🖼️ Loaded images:', allImages.length);
+        function initializePropertyMap() {
+            const latitude = /*[[${property.latitude}]]*/ null;
+            const longitude = /*[[${property.longitude}]]*/ null;
+            const propertyTitle = /*[[${property.title}]]*/ 'Property';
+            const propertyCity = /*[[${property.city}]]*/ 'Location';
+            const propertyAddress = /*[[${property.address}]]*/ '';
+
+            console.log('📍 Map Debug:', { 
+                latitude: latitude, 
+                longitude: longitude,
+                coordinatesValid: latitude && longitude && !isNaN(latitude) && !isNaN(longitude)
+            });
+
+            const mapElement = document.getElementById('property-map');
+            const placeholder = document.getElementById('mapPlaceholder');
+
+            if (!latitude || !longitude || isNaN(latitude) || isNaN(longitude)) {
+                console.log('❌ No valid coordinates available');
+                if (placeholder) {
+                    placeholder.innerHTML = `
+                        <p>Location map not available</p>
+                        <small>Property coordinates are not set.</small>
+                    `;
+                }
+                return;
             }
 
-            function initializePropertyMap() {
-                // Get coordinates from Thymeleaf
-                const latitude = /*[[${property.latitude}]]*/ null;
-                const longitude = /*[[${property.longitude}]]*/ null;
-                const propertyTitle = /*[[${property.title}]]*/ 'Property';
-                const propertyCity = /*[[${property.city}]]*/ 'Location';
+            console.log('🗺️ Initializing map with coordinates:', latitude, longitude);
+            
+            // Use setTimeout to ensure DOM is ready
+            setTimeout(() => {
+                try {
+                    if (!mapElement) {
+                        console.error('❌ Map container not found');
+                        return;
+                    }
 
-                console.log('📍 Map Debug:', { 
-                    latitude, 
-                    longitude,
-                    coordinatesValid: latitude && longitude && !isNaN(latitude) && !isNaN(longitude)
-                });
+                    // Clear any existing map
+                    mapElement.innerHTML = '';
+                    
+                    if (typeof L === 'undefined') {
+                        throw new Error('Leaflet library not loaded. Check CDN.');
+                    }
 
-                const mapElement = document.getElementById('property-map');
-                const placeholder = document.getElementById('mapPlaceholder');
+                    // Initialize map with proper error handling
+                    const map = L.map('property-map').setView([latitude, longitude], 15);
+                    
+                    // Add tile layer with error handling
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors',
+                        maxZoom: 19
+                    }).addTo(map);
+                    
+                    // Add marker with popup
+                    const marker = L.marker([latitude, longitude]).addTo(map);
+                    
+                    // Create popup content
+                    let popupContent = `<div style="text-align: center; padding: 10px;">
+                        <strong>${propertyTitle}</strong><br>
+                        ${propertyCity}`;
+                    
+                    if (propertyAddress && propertyAddress.trim() !== '') {
+                        popupContent += `<br><small>${propertyAddress}</small>`;
+                    }
+                    
+                    popupContent += `</div>`;
+                    
+                    marker.bindPopup(popupContent).openPopup();
 
-                // Check if we have valid coordinates
-                if (!latitude || !longitude || isNaN(latitude) || isNaN(longitude)) {
-                    console.log('❌ No valid coordinates available');
+                    console.log('✅ Map initialized successfully at:', latitude, longitude);
+
+                } catch (error) {
+                    console.error('❌ Error initializing map:', error);
                     if (placeholder) {
                         placeholder.innerHTML = `
-                            <p>Location map not available</p>
-                            <small>Property coordinates are not set.</small>
+                            <p>Error loading map</p>
+                            <small>${error.message}</small>
                         `;
                     }
-                    return;
                 }
+            }, 500);
+        }
 
-                console.log('🗺️ Initializing map with coordinates:', latitude, longitude);
+        function initializeBookingForm() {
+            const pricePerNight = /*[[${property.pricePerNight}]]*/ 0;
+            const pricePerMonth = /*[[${property.pricePerMonth}]]*/ 0;
+            const isBoardingHouse = /*[[${property.isBoardingHouseType()}]]*/ false;
+            const isHotel = /*[[${property.isHotelType()}]]*/ false;
+            const availableBeds = /*[[${property.availableBeds}]]*/ 0;
+            const totalCapacity = /*[[${property.totalCapacity}]]*/ 0;
+            
+            console.log('💰 Booking Form Init:', { 
+                pricePerNight, 
+                pricePerMonth,
+                isBoardingHouse, 
+                isHotel,
+                availableBeds, 
+                totalCapacity 
+            });
+            
+            function calculateTotal() {
+                let total = 0;
+                let reservationFee = 0;
                 
-                // Wait for everything to be ready
-                setTimeout(() => {
-                    try {
-                        if (!mapElement) {
-                            console.error('❌ Map container not found');
-                            return;
-                        }
-
-                        // Remove placeholder
-                        if (placeholder) {
-                            placeholder.style.display = 'none';
-                        }
-
-                        // Check if Leaflet is loaded
-                        if (typeof L === 'undefined') {
-                            throw new Error('Leaflet library not loaded. Check CDN.');
-                        }
-
-                        // Initialize map
-                        const map = L.map('property-map').setView([latitude, longitude], 15);
-                        
-                        // Add tile layer
-                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                            attribution: '© OpenStreetMap contributors',
-                            maxZoom: 19
-                        }).addTo(map);
-                        
-                        // Add marker
-                        const marker = L.marker([latitude, longitude]).addTo(map)
-                            .bindPopup(`
-                                <div style="text-align: center; padding: 10px;">
-                                    <strong>${propertyTitle}</strong><br>
-                                    ${propertyCity}
-                                </div>
-                            `)
-                            .openPopup();
-
-                        console.log('✅ Map initialized successfully at:', latitude, longitude);
-
-                    } catch (error) {
-                        console.error('❌ Error initializing map:', error);
-                        if (placeholder) {
-                            placeholder.innerHTML = `
-                                <p>Error loading map</p>
-                                <small>${error.message}</small>
-                            `;
-                        }
+                if (isBoardingHouse) {
+                    const personsSelect = document.getElementById('numberOfPersons');
+                    const persons = personsSelect && personsSelect.value ? parseInt(personsSelect.value) : 1;
+                    
+                    // Update hidden reservedBeds field
+                    const hiddenReservedBeds = document.getElementById('hiddenReservedBeds');
+                    if (hiddenReservedBeds) {
+                        hiddenReservedBeds.value = persons;
                     }
-                }, 300);
-            }
-
-            function initializeBookingForm() {
-                function calculateTotal() {
+                    
+                    // ✅ FIXED: Calculate reservation fee (8% of monthly price) only if price is set
+                    if (pricePerMonth > 0) {
+                        reservationFee = pricePerMonth * 0.08;
+                        total = reservationFee; // Only reservation fee is paid online
+                    }
+                    
+                    // Update boarding house specific displays
+                    const reservationFeeDisplay = document.getElementById('reservationFeeDisplay');
+                    const totalFeeDisplay = document.getElementById('totalFeeDisplay');
+                    
+                    if (reservationFeeDisplay) {
+                        reservationFeeDisplay.textContent = `₱${reservationFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                    }
+                    if (totalFeeDisplay) {
+                        totalFeeDisplay.innerHTML = `<strong>₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong>`;
+                    }
+                    
+                    document.getElementById('nightsText').textContent = '1 month';
+                    document.getElementById('totalPrice').textContent = `₱${reservationFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                    document.getElementById('finalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                } else {
                     const checkIn = new Date(document.getElementById('checkInDate').value);
                     const checkOut = new Date(document.getElementById('checkOutDate').value);
-                    const pricePerNight = /*[[${property.pricePerNight}]]*/ 0;
                     
                     if (checkIn && checkOut && checkOut > checkIn) {
                         const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
-                        const total = pricePerNight * nights;
+                        const guestsSelect = document.getElementById('numberOfGuests');
+                        const guests = guestsSelect && guestsSelect.value ? parseInt(guestsSelect.value) : 1;
+                        
+                        total = pricePerNight * nights;
                         
                         document.getElementById('nightsText').textContent = `${nights} nights`;
-                        document.getElementById('totalPrice').textContent = `₱${total.toLocaleString()}`;
-                        document.getElementById('finalPrice').textContent = `₱${total.toLocaleString()}`;
+                        document.getElementById('totalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                        document.getElementById('finalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                    } else {
+                        document.getElementById('nightsText').textContent = '0 nights';
+                        document.getElementById('totalPrice').textContent = '₱0.00';
+                        document.getElementById('finalPrice').textContent = '₱0.00';
                     }
                 }
+                
+                console.log('📊 Price Calculation:', { total, reservationFee });
+            }
 
-                document.getElementById('checkInDate').addEventListener('change', calculateTotal);
-                document.getElementById('checkOutDate').addEventListener('change', calculateTotal);
-
+            // Event listeners
+            if (isBoardingHouse) {
+                // For boarding houses - persons selection only
+                const personsSelect = document.getElementById('numberOfPersons');
+                
+                if (personsSelect) {
+                    personsSelect.addEventListener('change', calculateTotal);
+                }
+                
+                // Set default calculation
+                calculateTotal();
+            } else {
+                // For hotels - date and guest selection
                 document.getElementById('checkInDate').addEventListener('change', function() {
                     const checkInDate = new Date(this.value);
                     const checkOutField = document.getElementById('checkOutDate');
@@ -1060,88 +633,146 @@
                     
                     calculateTotal();
                 });
-            }
-
-            // Image gallery functions
-            function changeImage(direction) {
-                if (allImages.length <= 1) return;
                 
-                currentImageIndex = (currentImageIndex + direction + allImages.length) % allImages.length;
-                updateMainImage();
-            }
-
-            function setMainImage(index) {
-                currentImageIndex = index;
-                updateMainImage();
-            }
-
-            function updateMainImage() {
-                const mainImage = document.getElementById('currentMainImage');
-                if (mainImage && allImages[currentImageIndex]) {
-                    mainImage.src = allImages[currentImageIndex];
-                }
-            }
-
-            function showAllImages() {
-                const modal = document.getElementById('imageModal');
-                const modalImage = document.getElementById('modalImage');
-                const modalImageCount = document.getElementById('modalImageCount');
+                document.getElementById('checkOutDate').addEventListener('change', calculateTotal);
                 
-                if (allImages.length > 0) {
-                    modalImage.src = allImages[currentImageIndex];
-                    modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
-                    modal.style.display = 'flex';
-                    
-                    document.addEventListener('keydown', handleKeyPress);
+                const guestsSelect = document.getElementById('numberOfGuests');
+                if (guestsSelect) {
+                    guestsSelect.addEventListener('change', calculateTotal);
                 }
             }
 
-            function closeModal() {
-                const modal = document.getElementById('imageModal');
-                modal.style.display = 'none';
-                document.removeEventListener('keydown', handleKeyPress);
-            }
-
-            function handleKeyPress(event) {
-                if (event.key === 'ArrowLeft') {
-                    changeImage(-1);
-                    updateModalImage();
-                } else if (event.key === 'ArrowRight') {
-                    changeImage(1);
-                    updateModalImage();
-                } else if (event.key === 'Escape') {
-                    closeModal();
-                }
-            }
-
-            function updateModalImage() {
-                const modalImage = document.getElementById('modalImage');
-                const modalImageCount = document.getElementById('modalImageCount');
-                
-                if (modalImage && allImages[currentImageIndex]) {
-                    modalImage.src = allImages[currentImageIndex];
-                    modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
-                }
-            }
-
-            // Close modal when clicking outside the image
-            document.getElementById('imageModal').addEventListener('click', function(event) {
-                if (event.target === this) {
-                    closeModal();
-                }
-            });
-
-            // Header scroll effect
-            window.addEventListener('scroll', function() {
-                const header = document.querySelector('.header');
-                if (window.scrollY > 100) {
-                    header.style.background = 'rgba(255, 255, 255, 0.95)';
-                    header.style.backdropFilter = 'blur(10px)';
+            // Form validation before submit
+            document.getElementById('bookingForm').addEventListener('submit', function(e) {
+                if (isBoardingHouse) {
+                    const persons = document.getElementById('numberOfPersons').value;
+                    if (!persons || persons < 1) {
+                        e.preventDefault();
+                        alert('Please select number of persons');
+                        return false;
+                    }
+                    // Additional check for boarding house price
+                    if (pricePerMonth <= 0) {
+                        e.preventDefault();
+                        alert('This property does not have a valid price set. Please contact the property owner.');
+                        return false;
+                    }
                 } else {
-                    header.style.background = 'white';
-                    header.style.backdropFilter = 'none';
+                    const checkIn = document.getElementById('checkInDate').value;
+                    const checkOut = document.getElementById('checkOutDate').value;
+                    const guests = document.getElementById('numberOfGuests').value;
+                    
+                    if (!checkIn || !checkOut) {
+                        e.preventDefault();
+                        alert('Please select check-in and check-out dates');
+                        return false;
+                    }
+                    
+                    if (!guests || guests < 1) {
+                        e.preventDefault();
+                        alert('Please select number of guests');
+                        return false;
+                    }
                 }
+                
+                console.log('✅ Form validation passed, submitting...');
             });
-        </script>
-    </body>
-    </html>
+
+            calculateTotal();
+        }
+
+        // Image gallery functions
+        function changeImage(direction) {
+            if (allImages.length <= 1) return;
+            
+            currentImageIndex = (currentImageIndex + direction + allImages.length) % allImages.length;
+            updateMainImage();
+        }
+
+        function setMainImage(index) {
+            currentImageIndex = index;
+            updateMainImage();
+        }
+
+        function updateMainImage() {
+            const mainImage = document.getElementById('currentMainImage');
+            if (mainImage && allImages[currentImageIndex]) {
+                mainImage.src = allImages[currentImageIndex];
+            }
+        }
+
+        function showAllImages() {
+            const modal = document.getElementById('imageModal');
+            const modalImage = document.getElementById('modalImage');
+            const modalImageCount = document.getElementById('modalImageCount');
+            
+            if (allImages.length > 0) {
+                modalImage.src = allImages[currentImageIndex];
+                modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
+                modal.style.display = 'flex';
+                
+                document.addEventListener('keydown', handleKeyPress);
+            }
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('imageModal');
+            modal.style.display = 'none';
+            document.removeEventListener('keydown', handleKeyPress);
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'ArrowLeft') {
+                changeImage(-1);
+                updateModalImage();
+            } else if (event.key === 'ArrowRight') {
+                changeImage(1);
+                updateModalImage();
+            } else if (event.key === 'Escape') {
+                closeModal();
+            }
+        }
+
+        function updateModalImage() {
+            const modalImage = document.getElementById('modalImage');
+            const modalImageCount = document.getElementById('modalImageCount');
+            
+            if (modalImage && allImages[currentImageIndex]) {
+                modalImage.src = allImages[currentImageIndex];
+                modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
+            }
+        }
+
+        // Close modal when clicking outside the image
+        document.getElementById('imageModal').addEventListener('click', function(event) {
+            if (event.target === this) {
+                closeModal();
+            }
+        });
+
+        // Header scroll effect
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('.header');
+            if (window.scrollY > 100) {
+                header.style.background = 'rgba(255, 255, 255, 0.95)';
+                header.style.backdropFilter = 'blur(10px)';
+            } else {
+                header.style.background = 'white';
+                header.style.backdropFilter = 'none';
+            }
+        });
+
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+        });
+    </script>
+</body>
+</html>

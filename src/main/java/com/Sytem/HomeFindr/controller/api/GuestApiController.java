@@ -19,8 +19,7 @@ public class GuestApiController {
 
     @Autowired
     private PropertyService propertyService;
-
-    // Search properties API (for AJAX calls)
+    
     @GetMapping("/properties/search")
     public ResponseEntity<Map<String, Object>> searchPropertiesApi(
             @AuthenticationPrincipal User user,
@@ -81,17 +80,17 @@ public class GuestApiController {
         return ResponseEntity.ok(featuredProperties);
     }
 
-    // Add property to favorites
+
     @PostMapping("/favorites/{propertyId}")
     public ResponseEntity<Map<String, String>> addToFavorites(@AuthenticationPrincipal User user,
             @PathVariable Long propertyId) {
-        // You'll need to implement favorites functionality
+    
         Map<String, String> response = new HashMap<>();
         response.put("message", "Property added to favorites");
         return ResponseEntity.ok(response);
     }
 
-    // Remove property from favorites
+
     @DeleteMapping("/favorites/{propertyId}")
     public ResponseEntity<Map<String, String>> removeFromFavorites(@AuthenticationPrincipal User user,
             @PathVariable Long propertyId) {

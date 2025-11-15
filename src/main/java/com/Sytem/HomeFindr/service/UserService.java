@@ -34,6 +34,18 @@ public class UserService {
     @Value("${file.upload-dir}")
     private String uploadDir;
 
+    // ✅ NEW: Find admin user method
+    public User findAdminUser() {
+        logger.debug("Finding admin user");
+        // Assuming admin has role "ADMIN" - adjust based on your role implementation
+        List<User> adminUsers = userRepository.findByRole(Role.ADMIN);
+        if (adminUsers.isEmpty()) {
+            logger.warn("No admin user found in database");
+            throw new RuntimeException("Admin user not found");
+        }
+        return adminUsers.get(0); // Return first admin user
+    }
+
     // Save user with encoded password
     public User saveUser(User user) {
         user.setPassword(passwordEncoder.encode(user.getPassword()));

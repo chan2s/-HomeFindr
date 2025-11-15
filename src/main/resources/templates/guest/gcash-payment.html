@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GCash Payment - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 70px;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #000;
+            text-decoration: none;
+        }
+
+        .logo span {
+            color: #333;
+        }
+
+        .payment-container {
+            max-width: 800px;
+            margin: 100px auto 50px;
+            padding: 0 20px;
+        }
+
+        .payment-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .payment-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .payment-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #000;
+            margin-bottom: 10px;
+        }
+
+        .payment-subtitle {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .gcash-logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #00a859, #00a86b);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            color: white;
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .payment-details {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid #e9ecef;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .detail-value {
+            font-weight: 700;
+            color: #000;
+        }
+
+        .amount {
+            font-size: 2rem;
+            color: #00a859;
+        }
+
+        .instructions {
+            background: #e7f3ff;
+            border: 2px solid #b3d9ff;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .instructions-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #004085;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            border-left: 4px solid #00a859;
+        }
+
+        .step-number {
+            background: #00a859;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .step-description {
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .timer-section {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .timer {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #ff4757;
+            margin: 10px 0;
+        }
+
+        .timer-label {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .payment-form {
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .form-group input {
+            width: 100%;
+            max-width: 400px;
+            padding: 15px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #00a859;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.1rem;
+        }
+
+        .btn-primary {
+            background: #00a859;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #008f4c;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,168,89,0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: #666;
+            border: 2px solid #e9ecef;
+        }
+
+        .btn-secondary:hover {
+            background: #f8f9fa;
+            border-color: #666;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-color: #ffc107;
+            color: #856404;
+        }
+
+        @media (max-width: 768px) {
+            .payment-container {
+                margin: 80px auto 30px;
+            }
+
+            .payment-card {
+                padding: 25px;
+            }
+
+            .payment-title {
+                font-size: 2rem;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+
+            .timer {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <div class="payment-container">
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i> 
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i> 
+            <span th:text="${error}"></span>
+        </div>
+
+        <div class="payment-card">
+            <!-- Payment Header -->
+            <div class="payment-header">
+                <div class="gcash-logo">
+                    GC
+                </div>
+                <h1 class="payment-title">GCash Payment</h1>
+                <p class="payment-subtitle">Complete your booking payment securely</p>
+            </div>
+
+            <!-- Payment Status -->
+            <div class="status-indicator status-pending" id="statusIndicator">
+                <i class="fas fa-clock"></i>
+                <span>Awaiting Payment</span>
+            </div>
+
+            <!-- Payment Details -->
+            <div class="payment-details">
+                <div class="detail-row">
+                    <span class="detail-label">Booking ID:</span>
+                    <span class="detail-value" th:text="${booking.id}">#12345</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Property:</span>
+                    <span class="detail-value" th:text="${booking.property.title}">Property Name</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Amount:</span>
+                    <span class="detail-value amount" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0.00</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Reference Number:</span>
+                    <span class="detail-value" th:text="${booking.paymentReference}">REF123456</span>
+                </div>
+            </div>
+
+            <!-- Timer Section -->
+            <div class="timer-section">
+                <div class="timer-label">Complete payment within</div>
+                <div class="timer" id="paymentTimer">60:00</div>
+                <div class="timer-label">minutes</div>
+            </div>
+
+            <!-- Payment Instructions -->
+            <div class="instructions">
+                <h3 class="instructions-title">
+                    <i class="fas fa-mobile-alt"></i>
+                    How to Pay with GCash
+                </h3>
+                
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <div class="step-title">Open GCash App</div>
+                        <div class="step-description">Launch your GCash mobile application</div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <div class="step-title">Go to Send Money</div>
+                        <div class="step-description">Tap on "Send Money" from the main menu</div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <div class="step-title">Enter GCash Number</div>
+                        <div class="step-description">
+                            Send to: <strong th:text="${instructions.gcashNumber}">09123456789</strong><br>
+                            Account: <strong th:text="${instructions.gcashName}">HomeFindr Inc.</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <div class="step-content">
+                        <div class="step-title">Enter Amount</div>
+                        <div class="step-description" th:text="'Amount: ₱' + ${#numbers.formatDecimal(instructions.amount, 0, 'COMMA', 2, 'POINT')}">Amount: ₱0.00</div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <div class="step-number">5</div>
+                    <div class="step-content">
+                        <div class="step-title">Add Reference</div>
+                        <div class="step-description" th:text="'Add note: ' + ${instructions.referenceNumber}">Add note: REF123456</div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <div class="step-number">6</div>
+                    <div class="step-content">
+                        <div class="step-title">Complete Transaction</div>
+                        <div class="step-description">Confirm and complete the payment</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Form -->
+            <form th:action="@{'/guest/payment/gcash/' + ${booking.id} + '/verify'}" method="post" class="payment-form" id="paymentForm">
+                <div class="form-group">
+                    <label for="referenceNumber">
+                        <i class="fas fa-receipt"></i>
+                        Enter GCash Reference Number (Optional)
+                    </label>
+                    <input type="text" 
+                           id="referenceNumber" 
+                           name="referenceNumber" 
+                           placeholder="e.g., 1234567890"
+                           maxlength="20">
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        If you have a reference number from GCash, enter it here for faster verification
+                    </small>
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary" id="verifyButton">
+                        <i class="fas fa-check-circle"></i>
+                        Verify Payment
+                    </button>
+                    <a th:href="@{/guest/bookings}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i>
+                        Back to Bookings
+                    </a>
+                </div>
+            </form>
+
+            <!-- Additional Info -->
+            <div style="text-align: center; margin-top: 30px; color: #666; font-size: 0.9rem;">
+                <p><i class="fas fa-shield-alt"></i> Your payment is secure and encrypted</p>
+                <p>Need help? Contact support at support@homefindr.com</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize payment timer
+        let expiryMinutes = /*[[${instructions.expiryMinutes}]]*/ 60;
+        let totalSeconds = expiryMinutes * 60;
+        
+        function updateTimer() {
+            if (totalSeconds <= 0) {
+                document.getElementById('paymentTimer').textContent = '00:00';
+                document.getElementById('statusIndicator').className = 'status-indicator status-error';
+                document.getElementById('statusIndicator').innerHTML = '<i class="fas fa-exclamation-triangle"></i><span>Payment Expired</span>';
+                document.getElementById('verifyButton').disabled = true;
+                return;
+            }
+            
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            document.getElementById('paymentTimer').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            totalSeconds--;
+            
+            // Change color when less than 5 minutes
+            if (totalSeconds < 300) { // 5 minutes
+                document.getElementById('paymentTimer').style.color = '#ff4757';
+            }
+        }
+        
+        // Update timer every second
+        setInterval(updateTimer, 1000);
+        updateTimer(); // Initial call
+        
+        // Auto-check payment status every 30 seconds
+        function checkPaymentStatus() {
+            const bookingId = /*[[${booking.id}]]*/ 0;
+            
+            fetch(`/guest/payment/${bookingId}/status`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        console.error('Error checking payment status:', data.error);
+                        return;
+                    }
+                    
+                    if (data.isPaid) {
+                        // Payment completed, redirect to bookings
+                        window.location.href = '/guest/bookings?success=Payment verified successfully!';
+                    } else if (data.isExpired) {
+                        // Payment expired
+                        document.getElementById('statusIndicator').className = 'status-indicator status-error';
+                        document.getElementById('statusIndicator').innerHTML = '<i class="fas fa-exclamation-triangle"></i><span>Payment Expired</span>';
+                        document.getElementById('verifyButton').disabled = true;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking payment status:', error);
+                });
+        }
+        
+        // Check payment status every 30 seconds
+        setInterval(checkPaymentStatus, 30000);
+        
+        // Form submission handling
+        document.getElementById('paymentForm').addEventListener('submit', function(e) {
+            const verifyButton = document.getElementById('verifyButton');
+            verifyButton.disabled = true;
+            verifyButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+        });
+        
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+        });
+    </script>
+</body>
+</html>

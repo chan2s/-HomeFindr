@@ -5,6 +5,8 @@ import com.Sytem.HomeFindr.entity.Property;
 import com.Sytem.HomeFindr.entity.Promotion;
 import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.repository.BookingRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,11 +16,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
 public class BookingService {
+
+    private static final Logger logger = LoggerFactory.getLogger(BookingService.class);
 
     @Autowired
     private BookingRepository bookingRepository;
@@ -32,65 +38,344 @@ public class BookingService {
     @Autowired
     private PromotionService promotionService;
 
+    @Autowired
+    private PaymentService paymentService;
+
+    @Autowired
+    private WalletService walletService;
+
+    // ✅ FIXED: Improved availability check for boarding houses
+    public boolean isPropertyAvailable(Long propertyId, LocalDate checkInDate, LocalDate checkOutDate,
+            int reservedBeds, int numberOfPersons) {
+        try {
+            Property property = propertyService.getPropertyById(propertyId);
+            if (property == null || !property.isAvailable()) {
+                logger.warn("❌ Property not found or not available: {}", propertyId);
+                return false;
+            }
+
+            // ✅ FIXED: For boarding houses, only check bed availability
+            if (property.isBoardingHouseType()) {
+                int currentlyAvailableBeds = property.getAvailableBeds() != null ? property.getAvailableBeds() : 0;
+                boolean hasEnoughBeds = currentlyAvailableBeds >= numberOfPersons;
+
+                logger.info("🏠 Boarding house bed check - Property: {}, Available: {}, Requested: {}, Can book: {}",
+                        propertyId, currentlyAvailableBeds, numberOfPersons, hasEnoughBeds);
+
+                return hasEnoughBeds;
+            }
+
+            // For hotels, check for overlapping bookings
+            List<Booking> overlappingBookings = bookingRepository.findOverlappingBookings(
+                    propertyId, checkInDate, checkOutDate);
+
+            if (overlappingBookings.isEmpty()) {
+                logger.info("✅ Hotel property {} available for dates {} to {}", propertyId, checkInDate, checkOutDate);
+                return true;
+            }
+
+            logger.warn("❌ Hotel property {} has overlapping bookings", propertyId);
+            return false;
+
+        } catch (Exception e) {
+            logger.error("❌ Error checking property availability: {}", e.getMessage());
+            return false;
+        }
+    }
+
     @Transactional
     public Booking createBooking(User user, Long propertyId, LocalDate checkIn,
-            LocalDate checkOut, int guests) {
-        Property property = propertyService.getPropertyById(propertyId);
+            LocalDate checkOut, int guests, int reservedBeds, int reservedRooms, int numberOfPersons) {
+        try {
+            logger.info(
+                    "🎯 Creating booking - Property: {}, Dates: {} to {}, Guests: {}, Beds: {}, Rooms: {}, Persons: {}",
+                    propertyId, checkIn, checkOut, guests, reservedBeds, reservedRooms, numberOfPersons);
 
-        if (property == null) {
-            throw new RuntimeException("Property not found");
-        }
-
-        if (!property.getAvailable()) {
-            throw new RuntimeException("Property is not available for booking");
-        }
-
-        if (!isPropertyAvailable(propertyId, checkIn, checkOut)) {
-            throw new RuntimeException("Property not available for selected dates");
-        }
-
-        if (checkIn.isBefore(LocalDate.now())) {
-            throw new RuntimeException("Check-in date cannot be in the past");
-        }
-
-        if (checkOut.isBefore(checkIn) || checkOut.isEqual(checkIn)) {
-            throw new RuntimeException("Check-out date must be after check-in date");
-        }
-
-        BigDecimal basePrice = calculateTotalPrice(property, checkIn, checkOut);
-
-        Booking booking = Booking.builder()
-                .user(user)
-                .property(property)
-                .checkInDate(checkIn)
-                .checkOutDate(checkOut)
-                .numberOfGuests(guests)
-                .status(Booking.BookingStatus.PENDING)
-                .createdAt(LocalDateTime.now())
-                .build();
-
-        // Apply promotion if available
-        List<Promotion> activePromos = promotionService.getCurrentlyActivePromotions(propertyId);
-        if (!activePromos.isEmpty()) {
-            // Select the best promotion (highest discount)
-            Promotion bestPromo = activePromos.stream()
-                    .max(Comparator.comparing(Promotion::getDiscountPercentage))
-                    .orElse(null);
-            if (bestPromo != null) {
-                BigDecimal discount = basePrice.multiply(BigDecimal.valueOf(bestPromo.getDiscountPercentage() / 100));
-                BigDecimal finalPrice = basePrice.subtract(discount);
-                booking.setTotalPrice(finalPrice);
-                booking.setAppliedPromotion(bestPromo);
-                promotionService.incrementUsage(bestPromo.getId());
+            Property property = propertyService.getPropertyById(propertyId);
+            if (property == null) {
+                throw new RuntimeException("Property not found");
             }
+            if (!property.getAvailable()) {
+                throw new RuntimeException("Property is not available for booking");
+            }
+
+            // ✅ FIXED: Skip date validation for boarding houses
+            if (!property.isBoardingHouseType()) {
+                // Only validate dates for hotels
+                if (checkIn.isBefore(LocalDate.now())) {
+                    throw new RuntimeException("Check-in date cannot be in the past");
+                }
+                if (checkOut.isBefore(checkIn) || checkOut.isEqual(checkIn)) {
+                    throw new RuntimeException("Check-out date must be after check-in date");
+                }
+            }
+
+            // ✅ FIXED: Check availability - boarding houses won't fail on overlapping dates
+            boolean isAvailable = isPropertyAvailable(propertyId, checkIn, checkOut, reservedBeds, numberOfPersons);
+            if (!isAvailable) {
+                if (property.isBoardingHouseType()) {
+                    throw new RuntimeException("Not enough beds available. Only " +
+                            (property.getAvailableBeds() != null ? property.getAvailableBeds() : 0)
+                            + " beds remaining.");
+                } else {
+                    throw new RuntimeException("Property not available for selected dates");
+                }
+            }
+
+            // Check capacity
+            if (property.isBoardingHouseType()) {
+                if (property.getAvailableBeds() == null || property.getAvailableBeds() < numberOfPersons) {
+                    throw new RuntimeException("Not enough available beds. Available: " +
+                            (property.getAvailableBeds() != null ? property.getAvailableBeds() : 0) +
+                            ", Requested: " + numberOfPersons);
+                }
+            } else {
+                if (property.getAvailableRooms() == null || property.getAvailableRooms() < reservedRooms) {
+                    throw new RuntimeException("Not enough available rooms. Available: " +
+                            (property.getAvailableRooms() != null ? property.getAvailableRooms() : 0) +
+                            ", Requested: " + reservedRooms);
+                }
+            }
+
+            // Calculate base price
+            BigDecimal basePrice = calculateTotalPrice(property, checkIn, checkOut, guests, reservedBeds,
+                    numberOfPersons);
+
+            // Create booking builder
+            Booking.BookingBuilder bookingBuilder = Booking.builder()
+                    .user(user)
+                    .property(property)
+                    .checkInDate(checkIn)
+                    .checkOutDate(checkOut)
+                    .numberOfGuests(guests)
+                    .reservedBeds(reservedBeds)
+                    .reservedRooms(reservedRooms)
+                    .numberOfPersons(numberOfPersons)
+                    .status(Booking.BookingStatus.PENDING)
+                    .totalPrice(basePrice)
+                    .paymentStatus(Booking.PaymentStatus.AWAITING_PAYMENT)
+                    .paymentMethod(Booking.PaymentMethod.GCASH)
+                    .amountPaid(BigDecimal.ZERO)
+                    .commissionAmount(BigDecimal.ZERO)
+                    .ownerEarnings(BigDecimal.ZERO)
+                    .refundAmount(BigDecimal.ZERO)
+                    .createdAt(LocalDateTime.now());
+
+            // ✅ FIXED: Set boarding house pricing - ALL PAYMENTS TO ADMIN
+            if (property.isBoardingHouseType()) {
+                BigDecimal monthlyPrice = property.getPricePerMonth() != null ? property.getPricePerMonth()
+                        : BigDecimal.ZERO;
+                BigDecimal reservationFee = monthlyPrice.multiply(new BigDecimal("0.08"));
+
+                bookingBuilder
+                        .monthlyPrice(monthlyPrice)
+                        .reservationFee(reservationFee)
+                        .totalPrice(reservationFee); // Only reservation fee to admin
+
+                logger.info("💰 Boarding house pricing - Monthly: ₱{}, Reservation Fee (8%): ₱{}",
+                        monthlyPrice, reservationFee);
+            }
+
+            Booking booking = bookingBuilder.build();
+
+            // Apply promotion if available (only for hotels)
+            if (!property.isBoardingHouseType()) {
+                List<Promotion> activePromos = promotionService.getCurrentlyActivePromotions(propertyId);
+                if (!activePromos.isEmpty()) {
+                    Promotion bestPromo = activePromos.stream()
+                            .max(Comparator.comparing(Promotion::getDiscountPercentage))
+                            .orElse(null);
+                    if (bestPromo != null) {
+                        BigDecimal discount = basePrice
+                                .multiply(BigDecimal.valueOf(bestPromo.getDiscountPercentage() / 100.0));
+                        BigDecimal finalPrice = basePrice.subtract(discount);
+                        booking.setTotalPrice(finalPrice);
+                        booking.setAppliedPromotion(bestPromo);
+                        promotionService.incrementUsage(bestPromo.getId());
+                        logger.info("🎉 Applied promotion: {}% discount", bestPromo.getDiscountPercentage());
+                    }
+                }
+            }
+
+            // Reserve property resources
+            if (property.isBoardingHouseType()) {
+                if (!property.reserveBeds(numberOfPersons)) {
+                    throw new RuntimeException("Failed to reserve beds");
+                }
+            } else {
+                if (!property.reserveRooms(reservedRooms)) {
+                    throw new RuntimeException("Failed to reserve rooms");
+                }
+            }
+
+            propertyService.updateProperty(property);
+            Booking savedBooking = bookingRepository.save(booking);
+
+            // ✅ FIXED: Process payment to ADMIN wallet
+            processPaymentToAdminWallet(savedBooking);
+
+            logger.info("✅ Created booking with ID: {} for property: {}", savedBooking.getId(), propertyId);
+            return savedBooking;
+
+        } catch (Exception e) {
+            logger.error("❌ Error creating booking: {}", e.getMessage());
+            throw e;
+        }
+    }
+
+    // ✅ NEW: Process payment to admin wallet
+    private void processPaymentToAdminWallet(Booking booking) {
+        try {
+            // Get admin user (you might need to adjust this based on your admin
+            // identification)
+            User admin = userService.findAdminUser(); // You'll need to implement this method
+
+            if (admin != null) {
+                BigDecimal amountToAdmin = booking.getDisplayTotalPrice();
+
+                // Add payment to admin wallet
+                walletService.addToWallet(admin.getId(), amountToAdmin,
+                        "Payment for booking #" + booking.getId() + " - " +
+                                (booking.isBoardingHouseReservation() ? "Reservation Fee" : "Hotel Booking"));
+
+                logger.info("💰 Payment of ₱{} added to admin wallet for booking {}", amountToAdmin, booking.getId());
+            } else {
+                logger.warn("⚠️ Admin user not found - payment not added to wallet");
+            }
+        } catch (Exception e) {
+            logger.error("❌ Error processing payment to admin wallet: {}", e.getMessage());
+        }
+    }
+
+    public boolean isPropertyAvailable(Long propertyId, LocalDate checkIn, LocalDate checkOut) {
+        List<Booking> conflictingBookings = bookingRepository
+                .findConflictingBookings(propertyId, checkIn, checkOut);
+        return conflictingBookings.isEmpty();
+    }
+
+    public BigDecimal calculateTotalPrice(Property property, LocalDate checkIn, LocalDate checkOut,
+            int guests, int reservedBeds, int numberOfPersons) {
+
+        if (property.isBoardingHouseType()) {
+            // Only reservation fee to admin
+            BigDecimal monthlyPrice = property.getPricePerMonth() != null ? property.getPricePerMonth()
+                    : BigDecimal.ZERO;
+            BigDecimal reservationFee = monthlyPrice.multiply(new BigDecimal("0.08"));
+            logger.info("🏠 Boarding house reservation fee calculation: ₱{} monthly × 8% = ₱{}",
+                    monthlyPrice, reservationFee);
+            return reservationFee;
         } else {
-            booking.setTotalPrice(basePrice);
+            // Full amount to admin for hotels
+            long days = ChronoUnit.DAYS.between(checkIn, checkOut);
+            if (days <= 0) {
+                throw new RuntimeException("Invalid date range");
+            }
+            BigDecimal basePrice = property.getPricePerNight().multiply(BigDecimal.valueOf(days));
+            logger.info("🏨 Hotel price calculation: ₱{} × {} days = ₱{}",
+                    property.getPricePerNight(), days, basePrice);
+            return basePrice;
+        }
+    }
+
+    public List<Booking> getUserBookings(Long userId) {
+        return bookingRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    public Optional<Booking> getBookingById(Long bookingId) {
+        return bookingRepository.findById(bookingId);
+    }
+
+    public Booking updateBooking(Booking booking) {
+        return bookingRepository.save(booking);
+    }
+
+    public List<Booking> getBookingsByPropertyId(Long propertyId) {
+        return bookingRepository.findByPropertyIdOrderByCreatedAtDesc(propertyId);
+    }
+
+    public List<Booking> getBookingsByOwnerId(Long ownerId) {
+        return bookingRepository.findByPropertyOwnerIdOrderByCreatedAtDesc(ownerId);
+    }
+
+    public boolean hasActiveBookings(Long propertyId) {
+        List<Booking> activeBookings = bookingRepository.findByPropertyIdAndStatusIn(
+                propertyId,
+                List.of(Booking.BookingStatus.PENDING, Booking.BookingStatus.CONFIRMED,
+                        Booking.BookingStatus.RESERVED));
+        return !activeBookings.isEmpty();
+    }
+
+    public List<Booking> getAllBookings() {
+        return bookingRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    public List<Booking> getBookingsByStatus(Booking.BookingStatus status) {
+        return bookingRepository.findByStatusOrderByCreatedAtDesc(status);
+    }
+
+    public List<Booking> getUpcomingUserBookings(Long userId) {
+        return bookingRepository.findByUserIdAndCheckInDateAfterOrderByCheckInDateAsc(userId, LocalDate.now());
+    }
+
+    public List<Booking> getPastUserBookings(Long userId) {
+        return bookingRepository.findByUserIdAndCheckOutDateBeforeOrderByCheckOutDateDesc(userId, LocalDate.now());
+    }
+
+    public List<Booking> getCurrentUserBookings(Long userId) {
+        LocalDate today = LocalDate.now();
+        return bookingRepository
+                .findByUserIdAndCheckInDateLessThanEqualAndCheckOutDateGreaterThanEqualOrderByCheckInDateAsc(
+                        userId, today, today);
+    }
+
+    @Transactional
+    public Booking cancelBooking(Long bookingId, String reason) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
+            throw new RuntimeException("Booking is already cancelled");
         }
 
-        // Mark property as unavailable when booking is created
-        propertyService.markPropertyAsUnavailable(propertyId);
+        // Calculate refund amount
+        BigDecimal refundAmount = booking.calculateRefundAmount();
+        booking.setRefundAmount(refundAmount);
+        booking.markAsCancelled(reason);
 
-        return bookingRepository.save(booking);
+        // Release property resources
+        Property property = booking.getProperty();
+        if (property.isBoardingHouseType()) {
+            property.releaseBeds(
+                    booking.getNumberOfPersons() != null ? booking.getNumberOfPersons() : booking.getReservedBeds());
+        } else {
+            property.releaseRooms(booking.getReservedRooms());
+        }
+        propertyService.updateProperty(property);
+
+        // ✅ FIXED: Process refund from admin wallet if needed
+        if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+            processRefundFromAdminWallet(booking, refundAmount);
+        }
+
+        Booking cancelledBooking = bookingRepository.save(booking);
+        logger.info("✅ Cancelled booking: {} with refund: {}", bookingId, refundAmount);
+        return cancelledBooking;
+    }
+
+    // ✅ NEW: Process refund from admin wallet
+    private void processRefundFromAdminWallet(Booking booking, BigDecimal refundAmount) {
+        try {
+            User admin = userService.findAdminUser();
+            if (admin != null) {
+                // Deduct from admin wallet for refund
+                walletService.deductFromWallet(admin.getId(), refundAmount,
+                        "Refund for cancelled booking #" + booking.getId());
+                logger.info("💰 Refund of ₱{} processed from admin wallet for booking {}", refundAmount,
+                        booking.getId());
+            }
+        } catch (Exception e) {
+            logger.error("❌ Error processing refund from admin wallet: {}", e.getMessage());
+        }
     }
 
     @Transactional
@@ -98,26 +383,20 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
 
-        // Property should already be unavailable, but ensure it stays that way
-        Property property = booking.getProperty();
-        if (property.getAvailable()) {
-            propertyService.markPropertyAsUnavailable(property.getId());
+        if (!booking.isPaid()) {
+            throw new RuntimeException("Booking must be paid before confirmation");
         }
 
-        booking.setStatus(Booking.BookingStatus.CONFIRMED);
-        return bookingRepository.save(booking);
-    }
+        Property property = booking.getProperty();
+        if (property.isBoardingHouseType()) {
+            booking.setStatus(Booking.BookingStatus.RESERVED);
+        } else {
+            booking.setStatus(Booking.BookingStatus.CONFIRMED);
+        }
 
-    @Transactional
-    public Booking cancelBooking(Long bookingId) {
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Mark property as available again when booking is cancelled
-        propertyService.markPropertyAsAvailable(booking.getProperty().getId());
-
-        booking.setStatus(Booking.BookingStatus.CANCELLED);
-        return bookingRepository.save(booking);
+        Booking confirmedBooking = bookingRepository.save(booking);
+        logger.info("✅ Confirmed booking: {}", bookingId);
+        return confirmedBooking;
     }
 
     @Transactional
@@ -125,87 +404,172 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
 
-        // Mark property as available again when booking is completed
-        propertyService.markPropertyAsAvailable(booking.getProperty().getId());
+        // Release property resources
+        Property property = booking.getProperty();
+        if (property.isBoardingHouseType()) {
+            property.releaseBeds(
+                    booking.getNumberOfPersons() != null ? booking.getNumberOfPersons() : booking.getReservedBeds());
+        } else {
+            property.releaseRooms(booking.getReservedRooms());
+        }
+        propertyService.updateProperty(property);
 
         booking.setStatus(Booking.BookingStatus.COMPLETED);
-        return bookingRepository.save(booking);
+        Booking completedBooking = bookingRepository.save(booking);
+        logger.info("✅ Completed booking: {}", bookingId);
+        return completedBooking;
     }
 
-    // ✅ ADDED: Get user bookings
-    public List<Booking> getUserBookings(Long userId) {
-        return bookingRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    public String getCancellationInfo(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return booking.getCancellationPolicyDescription();
     }
 
-    // ✅ ADDED: Get booking by ID
-    public Optional<Booking> getBookingById(Long bookingId) {
-        return bookingRepository.findById(bookingId);
+    public boolean canCancelBooking(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return booking.isActive() &&
+                (booking.canCancelWithFullRefund() || booking.canCancelWithPartialRefund());
     }
 
-    // ✅ ADDED: Update booking
-    public Booking updateBooking(Booking booking) {
-        return bookingRepository.save(booking);
+    public BigDecimal getRefundAmount(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return booking.calculateRefundAmount();
     }
 
-    // ✅ ADDED: Check if property is available for dates
-    public boolean isPropertyAvailable(Long propertyId, LocalDate checkIn, LocalDate checkOut) {
-        List<Booking> conflictingBookings = bookingRepository
-                .findConflictingBookings(propertyId, checkIn, checkOut);
-        return conflictingBookings.isEmpty();
+    @Transactional
+    public Booking verifyGcashPayment(Long bookingId, String referenceNumber) {
+        return paymentService.verifyGcashPayment(bookingId, referenceNumber);
     }
 
-    // ✅ ADDED: Calculate total price
-    public BigDecimal calculateTotalPrice(Property property, LocalDate checkIn, LocalDate checkOut) {
-        long days = ChronoUnit.DAYS.between(checkIn, checkOut);
-        if (days <= 0) {
-            throw new RuntimeException("Invalid date range");
+    public PaymentService.GcashPaymentInstructions getGcashPaymentInstructions(Long bookingId) {
+        return paymentService.getGcashPaymentInstructions(bookingId);
+    }
+
+    public Booking.PaymentStatus checkPaymentStatus(Long bookingId) {
+        return paymentService.checkPaymentStatus(bookingId);
+    }
+
+    @Transactional
+    public Booking processManualPayment(Long bookingId, BigDecimal amount, String paymentMethod) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        booking.setAmountPaid(amount);
+        booking.setPaymentStatus(Booking.PaymentStatus.PAID);
+        booking.setPaidAt(LocalDateTime.now());
+
+        if ("GCASH".equalsIgnoreCase(paymentMethod)) {
+            booking.setPaymentMethod(Booking.PaymentMethod.GCASH);
+        } else if ("PAYMAYA".equalsIgnoreCase(paymentMethod)) {
+            booking.setPaymentMethod(Booking.PaymentMethod.PAYMAYA);
+        } else if ("BANK_TRANSFER".equalsIgnoreCase(paymentMethod)) {
+            booking.setPaymentMethod(Booking.PaymentMethod.BANK_TRANSFER);
         }
-        return property.getPricePerNight().multiply(BigDecimal.valueOf(days));
+
+        // Calculate commission and owner earnings
+        booking.setCommissionAmount(booking.calculateCommission());
+        booking.setOwnerEarnings(booking.calculateOwnerEarnings());
+
+        // Process payment to admin wallet
+        processPaymentToAdminWallet(booking);
+
+        // Auto-confirm if fully paid
+        if (amount.compareTo(booking.getTotalPrice()) >= 0) {
+            if (booking.getProperty().isBoardingHouseType()) {
+                booking.setStatus(Booking.BookingStatus.RESERVED);
+            } else {
+                booking.setStatus(Booking.BookingStatus.CONFIRMED);
+            }
+        }
+
+        Booking paidBooking = bookingRepository.save(booking);
+        logger.info("✅ Manual payment processed for booking {}: ₱{} via {}", bookingId, amount, paymentMethod);
+        return paidBooking;
     }
 
-    // ✅ ADDED: Get bookings by property ID
-    public List<Booking> getBookingsByPropertyId(Long propertyId) {
-        return bookingRepository.findByPropertyIdOrderByCreatedAtDesc(propertyId);
+    @Transactional
+    public Booking extendPaymentExpiry(Long bookingId, int additionalHours) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        if (booking.getPaymentExpiry() == null) {
+            booking.setPaymentExpiry(LocalDateTime.now().plusHours(additionalHours));
+        } else {
+            booking.setPaymentExpiry(booking.getPaymentExpiry().plusHours(additionalHours));
+        }
+
+        Booking updatedBooking = bookingRepository.save(booking);
+        logger.info("✅ Extended payment expiry for booking {} by {} hours", bookingId, additionalHours);
+        return updatedBooking;
     }
 
-    // ✅ ADDED: Get bookings by owner ID
-    public List<Booking> getBookingsByOwnerId(Long ownerId) {
-        return bookingRepository.findByPropertyOwnerIdOrderByCreatedAtDesc(ownerId);
+    public Map<String, Object> getBookingStatistics(Long userId) {
+        Map<String, Object> stats = new HashMap<>();
+        List<Booking> userBookings = getUserBookings(userId);
+
+        long totalBookings = userBookings.size();
+        long upcomingBookings = getUpcomingUserBookings(userId).size();
+        long currentBookings = getCurrentUserBookings(userId).size();
+        long completedBookings = getPastUserBookings(userId).size();
+        long cancelledBookings = userBookings.stream()
+                .filter(b -> b.getStatus() == Booking.BookingStatus.CANCELLED)
+                .count();
+
+        BigDecimal totalSpent = userBookings.stream()
+                .filter(b -> b.getPaymentStatus() == Booking.PaymentStatus.PAID)
+                .map(Booking::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        stats.put("totalBookings", totalBookings);
+        stats.put("upcomingBookings", upcomingBookings);
+        stats.put("currentBookings", currentBookings);
+        stats.put("completedBookings", completedBookings);
+        stats.put("cancelledBookings", cancelledBookings);
+        stats.put("totalSpent", totalSpent);
+
+        return stats;
     }
 
-    // ✅ ADDED: Check if property has active bookings
-    public boolean hasActiveBookings(Long propertyId) {
-        List<Booking> activeBookings = bookingRepository.findByPropertyIdAndStatusIn(
-                propertyId,
-                List.of(Booking.BookingStatus.PENDING, Booking.BookingStatus.CONFIRMED));
-        return !activeBookings.isEmpty();
+    @Transactional
+    public void cleanupExpiredBookings() {
+        try {
+            LocalDateTime now = LocalDateTime.now();
+            List<Booking> expiredBookings = bookingRepository.findByPaymentStatusAndPaymentExpiryBefore(
+                    Booking.PaymentStatus.AWAITING_PAYMENT, now);
+
+            for (Booking booking : expiredBookings) {
+                booking.markAsPaymentExpired();
+                booking.setStatus(Booking.BookingStatus.CANCELLED);
+                booking.setCancellationReason("Payment not completed within time limit");
+
+                // Release property resources
+                Property property = booking.getProperty();
+                if (property.isBoardingHouseType()) {
+                    property.releaseBeds(booking.getNumberOfPersons() != null ? booking.getNumberOfPersons()
+                            : booking.getReservedBeds());
+                } else {
+                    property.releaseRooms(booking.getReservedRooms());
+                }
+                propertyService.updateProperty(property);
+
+                logger.info("🔄 Cleaned up expired booking: {}", booking.getId());
+            }
+
+            bookingRepository.saveAll(expiredBookings);
+            logger.info("✅ Cleaned up {} expired bookings", expiredBookings.size());
+        } catch (Exception e) {
+            logger.error("❌ Error cleaning up expired bookings: {}", e.getMessage());
+        }
     }
 
-    // ✅ ADDED: Get all bookings (for admin purposes)
-    public List<Booking> getAllBookings() {
-        return bookingRepository.findAllByOrderByCreatedAtDesc();
+    public List<Booking> getBookingsByPaymentStatus(Booking.PaymentStatus paymentStatus) {
+        return bookingRepository.findByPaymentStatusOrderByCreatedAtDesc(paymentStatus);
     }
 
-    // ✅ ADDED: Get bookings by status
-    public List<Booking> getBookingsByStatus(Booking.BookingStatus status) {
-        return bookingRepository.findByStatusOrderByCreatedAtDesc(status);
-    }
-
-    // ✅ ADDED: Get upcoming bookings for user
-    public List<Booking> getUpcomingUserBookings(Long userId) {
-        return bookingRepository.findByUserIdAndCheckInDateAfterOrderByCheckInDateAsc(userId, LocalDate.now());
-    }
-
-    // ✅ ADDED: Get past bookings for user
-    public List<Booking> getPastUserBookings(Long userId) {
-        return bookingRepository.findByUserIdAndCheckOutDateBeforeOrderByCheckOutDateDesc(userId, LocalDate.now());
-    }
-
-    // ✅ ADDED: Get current bookings for user (ongoing stays)
-    public List<Booking> getCurrentUserBookings(Long userId) {
-        LocalDate today = LocalDate.now();
-        return bookingRepository
-                .findByUserIdAndCheckInDateLessThanEqualAndCheckOutDateGreaterThanEqualOrderByCheckInDateAsc(
-                        userId, today, today);
+    public List<Booking> getBookingsAwaitingPayment() {
+        return bookingRepository.findByPaymentStatus(Booking.PaymentStatus.AWAITING_PAYMENT);
     }
 }

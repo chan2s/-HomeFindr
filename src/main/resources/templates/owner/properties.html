@@ -12,8 +12,8 @@
         <header class="header">
             <div class="logo">HomeFindr</div>
             <div class="user-info">
-                <div class="user-name" th:text="${user.fullName}">Paul Guillen</div>
-                <div class="user-email" th:text="${user.email}">paulaspera2010@gmail.com</div>
+                <div class="user-name" th:text="${user.fullName}"></div>
+                <div class="user-email" th:text="${user.email}"></div>
             </div>
         </header>
 
@@ -303,6 +303,20 @@
             return labelMap[type?.toUpperCase()] || type || 'Property';
         }
 
+        // NEW: Function to get price period based on property type
+function getPricePeriod(propertyType) {
+    return propertyType?.toUpperCase() === 'BOARDING_HOUSE' ? 'month' : 'night';
+}
+
+        // NEW: Function to get price display text
+function getPriceDisplay(property) {
+    const isBoardingHouse = property.propertyType?.toUpperCase() === 'BOARDING_HOUSE';
+    const price = isBoardingHouse ? property.pricePerMonth : property.pricePerNight;
+    const period = isBoardingHouse ? 'month' : 'night';
+    return `₱${Number(price || 0).toLocaleString()} <span class="price-period">/ ${period}</span>`;
+}
+
+
         function createCard(p) {
             const card = document.createElement('div');
             card.className = 'property-card';
@@ -355,7 +369,8 @@
                         ${p.maxGuests ? `<div class="detail-item">👥 ${p.maxGuests}</div>` : ''}
                     </div>
 
-                    <div class="property-price">₱${Number(p.pricePerNight || 0).toLocaleString()} <span class="price-period">/ night</span></div>
+                    <!-- UPDATED: Price display with dynamic period -->
+                 <div class="property-price">${getPriceDisplay(p)}</div>
 
                     <div class="property-actions">
                         <a href="/owner/properties/edit/${p.id}" class="btn btn-edit">✏️ Edit</a>

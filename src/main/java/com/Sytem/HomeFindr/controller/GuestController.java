@@ -8,6 +8,7 @@ import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
 import com.Sytem.HomeFindr.service.BookingService;
 import com.Sytem.HomeFindr.service.PromotionService;
+import com.Sytem.HomeFindr.service.PaymentService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +49,9 @@ public class GuestController {
 
     @Autowired
     private PromotionService promotionService;
+
+    @Autowired
+    private PaymentService paymentService;
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -509,98 +514,204 @@ public class GuestController {
         }
     }
 
-    // Show booking creation form
-    @GetMapping("/bookings/create/{propertyId}")
-    public String showBookingForm(@AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable Long propertyId,
-            @RequestParam(required = false) String checkIn,
-            @RequestParam(required = false) String checkOut,
-            @RequestParam(required = false) Integer guests,
-            Model model) {
-        try {
-            if (userDetails == null) {
-                return "redirect:/login";
-            }
-
-            User user = getUserFromUserDetails(userDetails);
-            if (user == null) {
-                return "redirect:/login?error=user_not_found";
-            }
-
-            Property property = propertyService.getPropertyById(propertyId);
-            if (property == null) {
-                return "redirect:/guest/search?error=Property not found";
-            }
-
-            model.addAttribute("user", user);
-            model.addAttribute("property", property);
-            model.addAttribute("propertyId", propertyId);
-
-            // Set default values
-            if (checkIn != null)
-                model.addAttribute("checkIn", checkIn);
-            if (checkOut != null)
-                model.addAttribute("checkOut", checkOut);
-            if (guests != null)
-                model.addAttribute("guests", guests);
-
-            return "guest/create-booking";
-        } catch (Exception e) {
-            logger.error("ERROR in showBookingForm: ", e);
-            return "redirect:/guest/search?error=Unable to load booking form";
-        }
-    }
-
-    // Create a new booking
+    // ✅ UPDATED: Create a new booking with dynamic property type handling and
+    // number of persons
     @PostMapping("/bookings/create")
-    public String createBooking(@AuthenticationPrincipal UserDetails userDetails,
+    public String createBooking(
+            @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam Long propertyId,
-            @RequestParam String checkInDate,
-            @RequestParam String checkOutDate,
+            @RequestParam(required = false) String checkInDate,
+            @RequestParam(required = false) String checkOutDate,
             @RequestParam Integer numberOfGuests,
+            @RequestParam Integer reservedBeds,
+            @RequestParam Integer reservedRooms,
+            @RequestParam(required = false, defaultValue = "1") Integer numberOfPersons, // ✅ NEW: Number of persons
             RedirectAttributes redirectAttributes) {
-        try {
-            logger.info("Creating booking for property: {}, dates: {} to {}, guests: {}",
-                    propertyId, checkInDate, checkOutDate, numberOfGuests);
 
+        logger.info("=== CREATE BOOKING REQUEST ===");
+        logger.info("Property ID: {}, Check-in: {}, Check-out: {}, Guests: {}, Beds: {}, Rooms: {}, Persons: {}",
+                propertyId, checkInDate, checkOutDate, numberOfGuests, reservedBeds, reservedRooms, numberOfPersons);
+
+        try {
             if (userDetails == null) {
+                redirectAttributes.addFlashAttribute("error", "Please log in to make a booking");
                 return "redirect:/login";
             }
 
-            User user = getUserFromUserDetails(userDetails);
-            if (user == null) {
-                return "redirect:/login?error=user_not_found";
+            String email = userDetails.getUsername();
+            Optional<User> userOptional = userService.findByEmail(email);
+
+            if (userOptional.isEmpty()) {
+                redirectAttributes.addFlashAttribute("error", "User not found");
+                return "redirect:/guest/dashboard";
             }
 
-            LocalDate checkIn = LocalDate.parse(checkInDate);
-            LocalDate checkOut = LocalDate.parse(checkOutDate);
+            User user = userOptional.get();
+            Property property = propertyService.getPropertyById(propertyId);
 
-            // ✅ FIXED: Use the correct method name
-            Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut, numberOfGuests);
-
-            if (booking.getAppliedPromotion() != null) {
-                logger.info("Promotion applied to booking {}: {}% discount (ID: {})",
-                        booking.getId(), booking.getAppliedPromotion().getDiscountPercentage(),
-                        booking.getAppliedPromotion().getId());
+            if (property == null) {
+                redirectAttributes.addFlashAttribute("error", "Property not found");
+                return "redirect:/guest/dashboard";
             }
 
-            logger.info("Booking created successfully with ID: {}", booking.getId());
-            redirectAttributes.addFlashAttribute("success",
-                    "Booking created successfully! Your booking ID is: " + booking.getId());
+            // ✅ FIXED: Handle date parsing based on property type
+            LocalDate checkIn = null;
+            LocalDate checkOut = null;
 
-            return "redirect:/guest/bookings";
+            if (property.isBoardingHouseType()) {
+                // For boarding houses, use auto-generated dates (current date + 1 month)
+                checkIn = LocalDate.now();
+                checkOut = checkIn.plusMonths(1);
+                logger.info("🏠 Boarding house booking - Auto dates: {} to {}", checkIn, checkOut);
+
+                // ✅ NEW: Validate number of persons for boarding house
+                if (numberOfPersons == null || numberOfPersons < 1) {
+                    redirectAttributes.addFlashAttribute("error",
+                            "Number of persons is required for boarding house booking");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+
+                if (numberOfPersons > property.getAvailableBeds()) {
+                    redirectAttributes.addFlashAttribute("error",
+                            "Not enough beds available. Only " + property.getAvailableBeds() + " beds left.");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+            } else {
+                // For hotels, parse the provided dates
+                if (checkInDate == null || checkInDate.trim().isEmpty()) {
+                    redirectAttributes.addFlashAttribute("error", "Check-in date is required");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+                if (checkOutDate == null || checkOutDate.trim().isEmpty()) {
+                    redirectAttributes.addFlashAttribute("error", "Check-out date is required");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+
+                try {
+                    checkIn = LocalDate.parse(checkInDate);
+                    checkOut = LocalDate.parse(checkOutDate);
+
+                    if (checkOut.isBefore(checkIn) || checkOut.isEqual(checkIn)) {
+                        redirectAttributes.addFlashAttribute("error", "Check-out date must be after check-in date");
+                        return "redirect:/guest/property/" + propertyId;
+                    }
+                } catch (DateTimeParseException e) {
+                    logger.error("❌ Date parsing error: {}", e.getMessage());
+                    redirectAttributes.addFlashAttribute("error", "Invalid date format");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+
+                // Hotel capacity validation
+                if (numberOfGuests > property.getMaxGuests()) {
+                    redirectAttributes.addFlashAttribute("error",
+                            "Number of guests exceeds property maximum of " + property.getMaxGuests());
+                    return "redirect:/guest/property/" + propertyId;
+                }
+            }
+
+            // ✅ FIXED: Create booking using the service method with numberOfPersons
+            Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut,
+                    numberOfGuests, reservedBeds, reservedRooms, numberOfPersons);
+
+            // ✅ FIXED: Automatically decrement available beds for boarding houses
+            if (property.isBoardingHouseType()) {
+                boolean bedsReserved = property.reserveBeds(numberOfPersons);
+                if (!bedsReserved) {
+                    redirectAttributes.addFlashAttribute("error",
+                            "Failed to reserve beds. Please try again.");
+                    return "redirect:/guest/property/" + propertyId;
+                }
+                // Save the updated property with decremented beds
+                propertyService.updateProperty(property);
+                logger.info("✅ Reserved {} beds for property {}. Remaining: {}",
+                        numberOfPersons, propertyId, property.getAvailableBeds());
+            }
+
+            logger.info("✅ Booking created successfully: ID {}", booking.getId());
+
+            // ✅ NEW: Show appropriate success message based on property type
+            if (property.isBoardingHouseType()) {
+                BigDecimal monthlyPrice = property.getPricePerMonth() != null ? property.getPricePerMonth()
+                        : BigDecimal.ZERO;
+                BigDecimal reservationFee = monthlyPrice.multiply(new BigDecimal("0.08"));
+                redirectAttributes.addFlashAttribute("success",
+                        "Boarding house reservation created successfully! " +
+                                "Reservation fee (8% of monthly rent): ₱" + reservationFee + ". " +
+                                "Monthly rent of ₱" + monthlyPrice
+                                + " will be paid directly to the owner upon check-in. " +
+                                "Redirecting to payment...");
+            } else {
+                redirectAttributes.addFlashAttribute("success",
+                        "Booking created successfully! Redirecting to payment...");
+            }
+
+            // Redirect to payment page
+            return "redirect:/guest/payment/gcash/" + booking.getId();
+
         } catch (Exception e) {
-            logger.error("ERROR in createBooking: ", e);
-            redirectAttributes.addFlashAttribute("error",
-                    "Failed to create booking: " + e.getMessage());
+            logger.error("❌ Error creating booking: {}", e.getMessage(), e);
+            redirectAttributes.addFlashAttribute("error", "Failed to create booking: " + e.getMessage());
             return "redirect:/guest/property/" + propertyId;
         }
     }
 
-    // Cancel a booking
-    @PostMapping("/bookings/{bookingId}/cancel")
-    public String cancelBooking(@AuthenticationPrincipal UserDetails userDetails,
+    // ✅ NEW: GCash Payment Page
+    @GetMapping("/payment/gcash/{bookingId}")
+    public String showGcashPayment(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long bookingId, Model model, RedirectAttributes redirectAttributes) {
+        try {
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            // Verify the booking belongs to the user
+            Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
+            if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                return "redirect:/guest/bookings?error=Booking not found or access denied";
+            }
+
+            Booking booking = bookingOpt.get();
+
+            // Check if booking can process payment
+            if (!booking.canProcessPayment()) {
+                if (booking.isPaymentExpired()) {
+                    redirectAttributes.addFlashAttribute("error", "Payment has expired. Please create a new booking.");
+                    return "redirect:/guest/bookings";
+                } else if (booking.isPaid()) {
+                    redirectAttributes.addFlashAttribute("success", "Booking is already paid and confirmed!");
+                    return "redirect:/guest/bookings";
+                } else {
+                    redirectAttributes.addFlashAttribute("error", "Cannot process payment for this booking.");
+                    return "redirect:/guest/bookings";
+                }
+            }
+
+            // Get GCash payment instructions
+            PaymentService.GcashPaymentInstructions instructions = paymentService
+                    .getGcashPaymentInstructions(bookingId);
+
+            model.addAttribute("user", user);
+            model.addAttribute("booking", booking);
+            model.addAttribute("instructions", instructions);
+
+            return "guest/gcash-payment";
+        } catch (Exception e) {
+            logger.error("ERROR in showGcashPayment: ", e);
+            redirectAttributes.addFlashAttribute("error", "Unable to load payment page: " + e.getMessage());
+            return "redirect:/guest/bookings";
+        }
+    }
+
+    // ✅ NEW: Verify GCash Payment
+    @PostMapping("/payment/gcash/{bookingId}/verify")
+    public String verifyGcashPayment(@AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long bookingId,
+            @RequestParam(required = false) String referenceNumber,
             RedirectAttributes redirectAttributes) {
         try {
             if (userDetails == null) {
@@ -613,16 +724,125 @@ public class GuestController {
             }
 
             // Verify the booking belongs to the user
-            // ✅ FIXED: Use the correct method name
             Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
             if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
                 redirectAttributes.addFlashAttribute("error", "Booking not found or access denied");
                 return "redirect:/guest/bookings";
             }
 
-            // ✅ FIXED: Use the correct method name
-            Booking cancelledBooking = bookingService.cancelBooking(bookingId);
-            redirectAttributes.addFlashAttribute("success", "Booking cancelled successfully");
+            Booking booking = bookingOpt.get();
+
+            if (booking.isPaid()) {
+                redirectAttributes.addFlashAttribute("success", "Booking is already paid and confirmed!");
+                return "redirect:/guest/bookings";
+            }
+
+            if (booking.isPaymentExpired()) {
+                redirectAttributes.addFlashAttribute("error", "Payment has expired. Please create a new booking.");
+                return "redirect:/guest/bookings";
+            }
+
+            // Verify GCash payment
+            Booking verifiedBooking = paymentService.verifyGcashPayment(bookingId, referenceNumber);
+
+            if (verifiedBooking.isPaid()) {
+                redirectAttributes.addFlashAttribute("success",
+                        "Payment verified successfully! Your booking is now confirmed. Booking ID: " + bookingId);
+            } else {
+                redirectAttributes.addFlashAttribute("error",
+                        "Payment verification failed. Please try again or contact support.");
+            }
+
+            return "redirect:/guest/bookings";
+        } catch (Exception e) {
+            logger.error("ERROR in verifyGcashPayment: ", e);
+            redirectAttributes.addFlashAttribute("error", "Failed to verify payment: " + e.getMessage());
+            return "redirect:/guest/payment/gcash/" + bookingId;
+        }
+    }
+
+    // ✅ NEW: Check Payment Status (AJAX endpoint)
+    @GetMapping("/payment/{bookingId}/status")
+    @ResponseBody
+    public Map<String, Object> checkPaymentStatus(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long bookingId) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            if (userDetails == null) {
+                response.put("error", "Not authenticated");
+                return response;
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                response.put("error", "User not found");
+                return response;
+            }
+
+            // Verify the booking belongs to the user
+            Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
+            if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                response.put("error", "Booking not found");
+                return response;
+            }
+
+            Booking booking = bookingOpt.get();
+            response.put("paymentStatus", booking.getPaymentStatus().name());
+            response.put("bookingStatus", booking.getStatus().name());
+            response.put("isPaid", booking.isPaid());
+            response.put("isExpired", booking.isPaymentExpired());
+            response.put("expiryMinutes", booking.getPaymentExpiryMinutes());
+
+        } catch (Exception e) {
+            logger.error("ERROR in checkPaymentStatus: ", e);
+            response.put("error", e.getMessage());
+        }
+        return response;
+    }
+
+    // ✅ ENHANCED: Cancel a booking with refund
+    @PostMapping("/bookings/{bookingId}/cancel")
+    public String cancelBooking(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long bookingId,
+            @RequestParam(required = false) String cancellationReason,
+            RedirectAttributes redirectAttributes) {
+        try {
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            // Verify the booking belongs to the user
+            Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
+            if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                redirectAttributes.addFlashAttribute("error", "Booking not found or access denied");
+                return "redirect:/guest/bookings";
+            }
+
+            Booking booking = bookingOpt.get();
+
+            if (!bookingService.canCancelBooking(bookingId)) {
+                redirectAttributes.addFlashAttribute("error",
+                        "This booking cannot be cancelled or refund period has expired");
+                return "redirect:/guest/bookings";
+            }
+
+            // Cancel booking
+            Booking cancelledBooking = bookingService.cancelBooking(bookingId,
+                    cancellationReason != null ? cancellationReason : "Cancelled by user");
+
+            BigDecimal refundAmount = cancelledBooking.getRefundAmount();
+            if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+                redirectAttributes.addFlashAttribute("success",
+                        "Booking cancelled successfully. Refund of ₱" + refundAmount
+                                + " will be processed to your GCash within 3-5 business days.");
+            } else {
+                redirectAttributes.addFlashAttribute("success", "Booking cancelled successfully.");
+            }
 
             return "redirect:/guest/bookings";
         } catch (Exception e) {

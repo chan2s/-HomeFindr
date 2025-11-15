@@ -1,6 +1,7 @@
 package com.Sytem.HomeFindr.entity;
 
 import jakarta.persistence.*;
+import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -30,6 +31,10 @@ public class Property {
     @Column(name = "price_per_night", precision = 10, scale = 2)
     private BigDecimal pricePerNight;
 
+    // ✅ FIXED: Monthly price for boarding houses with proper initialization
+    @Column(name = "price_per_month", precision = 10, scale = 2)
+    private BigDecimal pricePerMonth = BigDecimal.ZERO;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "property_type")
     private PropertyType propertyType;
@@ -45,6 +50,27 @@ public class Property {
 
     @Column(name = "max_guests")
     private Integer maxGuests;
+
+    // ✅ ENHANCED: Boarding House Specific Fields
+    @Column(name = "room_count")
+    private Integer roomCount;
+
+    @Column(name = "beds_per_room")
+    private Integer bedsPerRoom;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rent_type")
+    private RentType rentType;
+
+    @Column(name = "total_capacity")
+    private Integer totalCapacity;
+
+    // ✅ NEW: Availability tracking
+    @Column(name = "available_beds")
+    private Integer availableBeds;
+
+    @Column(name = "available_rooms")
+    private Integer availableRooms;
 
     private Double latitude;
     private Double longitude;
@@ -65,7 +91,7 @@ public class Property {
 
     private String status = "ACTIVE";
 
-    // ✅ NEW: Commission rate with dynamic default
+    // ✅ Commission rate with dynamic default
     @Column(name = "commission_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal commissionRate;
 
@@ -79,10 +105,38 @@ public class Property {
     @Transient
     private List<PropertyImage> images = new ArrayList<>();
 
-    // Property Type Enum
+    // Property Type Enum - ONLY HOTEL and BOARDING_HOUSE
     public enum PropertyType {
-        HOTEL,
-        BOARDING_HOUSE
+        HOTEL("Hotel"),
+        BOARDING_HOUSE("Boarding House");
+
+        private final String displayName;
+
+        PropertyType(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+    }
+
+    // ✅ FIXED: Rent Type Enum - ADDED PER_MONTH option
+    public enum RentType {
+        PER_PERSON("Per Person"),
+        PER_ROOM("Per Room"),
+        WHOLE_PROPERTY("Whole Property"),
+        PER_MONTH("Per Month");
+
+        private final String displayName;
+
+        RentType(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
     }
 
     // Constructors
@@ -92,7 +146,7 @@ public class Property {
         this.isAvailable = true;
         this.status = "ACTIVE";
         this.reviewCount = 0;
-        // Commission rate will be set based on property type when propertyType is set
+        initializeAvailability();
     }
 
     public Property(String title, String description, String location,
@@ -105,60 +159,175 @@ public class Property {
         this.pricePerNight = pricePerNight;
         this.propertyType = propertyType;
         this.owner = owner;
-        // Set commission rate based on property type
         this.commissionRate = calculateDefaultCommissionRate();
+        initializeAvailability();
     }
 
-    // ✅ NEW: Calculate default commission rate based on property type
+    // ✅ ENHANCED: Boarding House specific constructor
+    public Property(String title, String description, String location,
+            String city, BigDecimal pricePerMonth, PropertyType propertyType,
+            Integer roomCount, Integer bedsPerRoom, RentType rentType, User owner) {
+        this(title, description, location, city, pricePerMonth, propertyType, owner);
+        this.pricePerMonth = pricePerMonth != null ? pricePerMonth : BigDecimal.ZERO;
+        this.roomCount = roomCount;
+        this.bedsPerRoom = bedsPerRoom;
+        this.rentType = rentType;
+        this.totalCapacity = calculateTotalCapacity();
+        initializeAvailability();
+    }
+
+    // ✅ NEW: Initialize availability based on property type
+    private void initializeAvailability() {
+        if (isBoardingHouseType()) {
+            this.availableBeds = this.totalCapacity != null ? this.totalCapacity : 0;
+            this.availableRooms = this.roomCount != null ? this.roomCount : 0;
+        } else {
+            this.availableBeds = this.maxGuests != null ? this.maxGuests : 0;
+            this.availableRooms = this.bedrooms != null ? this.bedrooms : 0;
+        }
+    }
+
+    // ✅ ENHANCED: Calculate total capacity based on room count and beds per room
+    public Integer calculateTotalCapacity() {
+        if (roomCount != null && bedsPerRoom != null) {
+            return roomCount * bedsPerRoom;
+        }
+        return maxGuests != null ? maxGuests : 0;
+    }
+
+    // ✅ ENHANCED: Calculate default commission rate - FIXED to 8% for all
     public BigDecimal calculateDefaultCommissionRate() {
-        if (this.propertyType != null) {
-            // Hotel types get 12.5% commission (middle of 10-15%)
-            if (isHotelType()) {
-                return new BigDecimal("12.50");
-            }
-            // Boarding House types get 7% commission
-            else if (isBoardingHouseType()) {
-                return new BigDecimal("7.00");
+        // Fixed 8% commission for all property types
+        return new BigDecimal("8.00");
+    }
+
+    // ✅ FIXED: Get appropriate price based on property type with null safety
+    public BigDecimal getAppropriatePrice() {
+        if (isBoardingHouseType()) {
+            return getPricePerMonth() != null ? getPricePerMonth() : BigDecimal.ZERO;
+        }
+        return getPricePerNight() != null ? getPricePerNight() : BigDecimal.ZERO;
+    }
+
+    // ✅ NEW: Calculate reservation fee (8% of monthly price)
+    public BigDecimal calculateReservationFee() {
+        if (isBoardingHouseType()) {
+            BigDecimal monthlyPrice = getPricePerMonth();
+            if (monthlyPrice != null && monthlyPrice.compareTo(BigDecimal.ZERO) > 0) {
+                return monthlyPrice.multiply(new BigDecimal("0.08"));
             }
         }
-        // Default commission for other property types
-        return new BigDecimal("10.00");
+        return BigDecimal.ZERO;
     }
 
-    // ✅ NEW: Check if property is a hotel type
+    // ✅ NEW: Check if property has available beds
+    public boolean hasAvailableBeds(int requestedBeds) {
+        if (!isBoardingHouseType())
+            return true;
+        return availableBeds != null && availableBeds >= requestedBeds;
+    }
+
+    // ✅ NEW: Check if property has available rooms
+    public boolean hasAvailableRooms(int requestedRooms) {
+        if (isBoardingHouseType())
+            return true;
+        return availableRooms != null && availableRooms >= requestedRooms;
+    }
+
+    // ✅ NEW: Reserve beds (for boarding houses) - automatically decrement
+    public boolean reserveBeds(int bedsToReserve) {
+        if (!hasAvailableBeds(bedsToReserve)) {
+            return false;
+        }
+        this.availableBeds -= bedsToReserve;
+        updateOverallAvailability();
+        return true;
+    }
+
+    // ✅ NEW: Release beds (for boarding houses)
+    public void releaseBeds(int bedsToRelease) {
+        this.availableBeds = Math.min((this.availableBeds != null ? this.availableBeds : 0) + bedsToRelease,
+                this.totalCapacity != null ? this.totalCapacity : 0);
+        updateOverallAvailability();
+    }
+
+    // ✅ NEW: Reserve rooms (for hotels)
+    public boolean reserveRooms(int roomsToReserve) {
+        if (!hasAvailableRooms(roomsToReserve)) {
+            return false;
+        }
+        this.availableRooms -= roomsToReserve;
+        updateOverallAvailability();
+        return true;
+    }
+
+    // ✅ NEW: Release rooms (for hotels)
+    public void releaseRooms(int roomsToRelease) {
+        this.availableRooms = Math.min((this.availableRooms != null ? this.availableRooms : 0) + roomsToRelease,
+                this.bedrooms != null ? this.bedrooms : 0);
+        updateOverallAvailability();
+    }
+
+    // ✅ NEW: Update overall availability based on current capacity
+    private void updateOverallAvailability() {
+        if (isBoardingHouseType()) {
+            this.isAvailable = this.availableBeds != null && this.availableBeds > 0;
+        } else {
+            this.isAvailable = this.availableRooms != null && this.availableRooms > 0;
+        }
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    // ✅ ENHANCED: Check if property is a hotel type
     public boolean isHotelType() {
         return this.propertyType == PropertyType.HOTEL;
     }
 
-    // ✅ NEW: Check if property is a boarding house type
+    // ✅ ENHANCED: Check if property is a boarding house type
     public boolean isBoardingHouseType() {
         return this.propertyType == PropertyType.BOARDING_HOUSE;
     }
 
-    // ✅ NEW: Get commission rate description
+    // ✅ ENHANCED: Get commission rate description - FIXED to 8%
     public String getCommissionRateDescription() {
-        if (isHotelType()) {
-            return "12.5% commission (10-15% range for hotels)";
-        } else if (isBoardingHouseType()) {
-            return "7% monthly commission for boarding houses";
-        } else {
-            return "10% standard commission";
-        }
+        return "8% reservation fee";
     }
 
-    // ✅ NEW: Mark property as booked (unavailable)
+    // ✅ ENHANCED: Get rent type description
+    public String getRentTypeDescription() {
+        if (rentType != null) {
+            return rentType.getDisplayName();
+        }
+        return "Not specified";
+    }
+
+    // ✅ ENHANCED: Get formatted capacity info
+    public String getCapacityInfo() {
+        if (isBoardingHouseType()) {
+            if (roomCount != null && bedsPerRoom != null) {
+                return roomCount + " rooms × " + bedsPerRoom + " beds each = " + totalCapacity + " total capacity ("
+                        + availableBeds + " available)";
+            }
+        }
+        if (maxGuests != null && maxGuests > 0) {
+            return "Up to " + maxGuests + " guests (" + availableRooms + " rooms available)";
+        }
+        return "Capacity not specified";
+    }
+
+    // ✅ ENHANCED: Mark property as booked (unavailable)
     public void markAsBooked() {
         this.isAvailable = false;
         this.updatedAt = LocalDateTime.now();
     }
 
-    // ✅ NEW: Mark property as available
+    // ✅ ENHANCED: Mark property as available
     public void markAsAvailable() {
         this.isAvailable = true;
         this.updatedAt = LocalDateTime.now();
     }
 
-    // ✅ NEW: Check if property is available for booking
+    // ✅ ENHANCED: Check if property is available for booking
     public boolean isAvailableForBooking() {
         return Boolean.TRUE.equals(isAvailable);
     }
@@ -221,24 +390,34 @@ public class Property {
     }
 
     public BigDecimal getPricePerNight() {
-        return pricePerNight;
+        return pricePerNight != null ? pricePerNight : BigDecimal.ZERO;
     }
 
     public void setPricePerNight(BigDecimal pricePerNight) {
         this.pricePerNight = pricePerNight;
     }
 
+    // ✅ FIXED: Monthly price getter and setter with null safety
+    public BigDecimal getPricePerMonth() {
+        return pricePerMonth != null ? pricePerMonth : BigDecimal.ZERO;
+    }
+
+    public void setPricePerMonth(BigDecimal pricePerMonth) {
+        this.pricePerMonth = pricePerMonth != null ? pricePerMonth : BigDecimal.ZERO;
+    }
+
     public PropertyType getPropertyType() {
         return propertyType;
     }
 
-    // ✅ UPDATED: Set property type and auto-set commission rate
+    // ✅ ENHANCED: Set property type and auto-set commission rate
     public void setPropertyType(PropertyType propertyType) {
         this.propertyType = propertyType;
         // Auto-set commission rate when property type is set
         if (this.commissionRate == null) {
             this.commissionRate = calculateDefaultCommissionRate();
         }
+        initializeAvailability();
     }
 
     public String getMainImageUrl() {
@@ -263,6 +442,10 @@ public class Property {
 
     public void setBedrooms(Integer bedrooms) {
         this.bedrooms = bedrooms;
+        if (!isBoardingHouseType()) {
+            this.availableRooms = bedrooms;
+            updateOverallAvailability();
+        }
     }
 
     public Integer getBathrooms() {
@@ -279,6 +462,94 @@ public class Property {
 
     public void setMaxGuests(Integer maxGuests) {
         this.maxGuests = maxGuests;
+        // Update total capacity if not a boarding house
+        if (!isBoardingHouseType() && maxGuests != null) {
+            this.totalCapacity = maxGuests;
+            this.availableBeds = maxGuests;
+        }
+    }
+
+    // ✅ ENHANCED: Room count getter and setter
+    public Integer getRoomCount() {
+        return roomCount;
+    }
+
+    public void setRoomCount(Integer roomCount) {
+        this.roomCount = roomCount;
+        this.totalCapacity = calculateTotalCapacity();
+        if (isBoardingHouseType()) {
+            this.availableRooms = roomCount;
+            this.availableBeds = this.totalCapacity;
+        }
+        updateOverallAvailability();
+    }
+
+    // ✅ ENHANCED: Beds per room getter and setter
+    public Integer getBedsPerRoom() {
+        return bedsPerRoom;
+    }
+
+    public void setBedsPerRoom(Integer bedsPerRoom) {
+        this.bedsPerRoom = bedsPerRoom;
+        this.totalCapacity = calculateTotalCapacity();
+        if (isBoardingHouseType()) {
+            this.availableBeds = this.totalCapacity;
+        }
+        updateOverallAvailability();
+    }
+
+    // ✅ ENHANCED: Rent type getter and setter
+    public RentType getRentType() {
+        return rentType;
+    }
+
+    public void setRentType(RentType rentType) {
+        this.rentType = rentType;
+    }
+
+    // ✅ ENHANCED: Total capacity getter and setter
+    public Integer getTotalCapacity() {
+        return totalCapacity != null ? totalCapacity : calculateTotalCapacity();
+    }
+
+    public void setTotalCapacity(Integer totalCapacity) {
+        this.totalCapacity = totalCapacity;
+    }
+
+    // ✅ NEW: Available beds getter and setter
+    public Integer getAvailableBeds() {
+        if (availableBeds == null) {
+            // Initialize if null
+            if (isBoardingHouseType()) {
+                availableBeds = getTotalCapacity();
+            } else {
+                availableBeds = maxGuests != null ? maxGuests : 0;
+            }
+        }
+        return availableBeds;
+    }
+
+    public void setAvailableBeds(Integer availableBeds) {
+        this.availableBeds = availableBeds;
+        updateOverallAvailability();
+    }
+
+    // ✅ NEW: Available rooms getter and setter
+    public Integer getAvailableRooms() {
+        if (availableRooms == null) {
+            // Initialize if null
+            if (isBoardingHouseType()) {
+                availableRooms = roomCount != null ? roomCount : 0;
+            } else {
+                availableRooms = bedrooms != null ? bedrooms : 0;
+            }
+        }
+        return availableRooms;
+    }
+
+    public void setAvailableRooms(Integer availableRooms) {
+        this.availableRooms = availableRooms;
+        updateOverallAvailability();
     }
 
     public Double getLatitude() {
@@ -350,7 +621,6 @@ public class Property {
         this.status = status;
     }
 
-    // ✅ NEW: Commission rate getter and setter
     public BigDecimal getCommissionRate() {
         return commissionRate;
     }
@@ -452,8 +722,8 @@ public class Property {
                 filename = filename.substring(filename.lastIndexOf("\\") + 1);
             }
 
-            // Add with /properties/ prefix for guest pages static serving
-            formattedUrls.add("/properties/" + filename);
+            // Use the correct path that matches your controller mapping
+            formattedUrls.add("/owner/properties/image/" + filename);
         }
         return formattedUrls;
     }
@@ -473,8 +743,8 @@ public class Property {
             filename = filename.substring(filename.lastIndexOf("\\") + 1);
         }
 
-        // Return path for guest pages - use /properties/ for static serving
-        return "/properties/" + filename;
+        // Use the correct path that matches your controller mapping
+        return "/owner/properties/image/" + filename;
     }
 
     // ✅ NEW: Check if property has multiple images
@@ -500,7 +770,14 @@ public class Property {
                 ", title='" + title + '\'' +
                 ", city='" + city + '\'' +
                 ", pricePerNight=" + pricePerNight +
+                ", pricePerMonth=" + pricePerMonth +
                 ", type=" + propertyType +
+                ", roomCount=" + roomCount +
+                ", bedsPerRoom=" + bedsPerRoom +
+                ", rentType=" + rentType +
+                ", totalCapacity=" + totalCapacity +
+                ", availableBeds=" + availableBeds +
+                ", availableRooms=" + availableRooms +
                 ", available=" + isAvailable +
                 ", commissionRate=" + commissionRate +
                 ", totalImages=" + getTotalImages() +
