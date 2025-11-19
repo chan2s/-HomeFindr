@@ -63,6 +63,7 @@ public class OwnerController {
             // Get booking statistics
             int totalBookings = 0;
             int pendingBookings = 0;
+            int checkedInGuests = 0;
             BigDecimal totalEarnings = BigDecimal.ZERO;
             BigDecimal totalCommission = BigDecimal.ZERO;
 
@@ -75,6 +76,10 @@ public class OwnerController {
 
                 pendingBookings += propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING)
+                        .count();
+
+                checkedInGuests += propertyBookings.stream()
+                        .filter(Booking::isCheckedIn)
                         .count();
 
                 BigDecimal propertyEarnings = propertyBookings.stream()
@@ -100,6 +105,7 @@ public class OwnerController {
             model.addAttribute("totalProperties", ownerProperties.size());
             model.addAttribute("totalBookings", totalBookings);
             model.addAttribute("pendingBookings", pendingBookings);
+            model.addAttribute("checkedInGuests", checkedInGuests);
             model.addAttribute("totalEarnings", totalEarnings);
             model.addAttribute("totalCommission", totalCommission);
             model.addAttribute("walletBalance", walletBalance);
@@ -212,6 +218,9 @@ public class OwnerController {
             long reservedCount = allBookings.stream()
                     .filter(b -> b.getStatus() == Booking.BookingStatus.RESERVED)
                     .count();
+            long checkedInCount = allBookings.stream()
+                    .filter(Booking::isCheckedIn)
+                    .count();
 
             model.addAttribute("user", currentUser);
             model.addAttribute("bookings", allBookings);
@@ -220,6 +229,7 @@ public class OwnerController {
             model.addAttribute("cancelledCount", cancelledCount);
             model.addAttribute("completedCount", completedCount);
             model.addAttribute("reservedCount", reservedCount);
+            model.addAttribute("checkedInCount", checkedInCount);
             model.addAttribute("message", "Manage your property bookings");
 
             return "owner/bookings";
@@ -229,6 +239,47 @@ public class OwnerController {
             model.addAttribute("error", "Error loading bookings");
             return "owner/bookings";
         }
+    }
+
+    // ✅ NEW: Check-in guest endpoint
+    @PostMapping("/bookings/{id}/checkin")
+    public String checkInGuest(@PathVariable Long id, Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            // Verify the booking belongs to owner's property
+            Booking booking = bookingService.getBookingById(id)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            boolean isOwnerProperty = ownerProperties.stream()
+                    .anyMatch(property -> property.getId().equals(booking.getProperty().getId()));
+
+            if (!isOwnerProperty) {
+                throw new RuntimeException("Unauthorized to manage this booking");
+            }
+
+            // Check if guest can check in
+            if (!booking.canCheckIn()) {
+                model.addAttribute("error", "Guest cannot check in at this time");
+                return "redirect:/owner/bookings";
+            }
+
+            bookingService.checkInGuest(id);
+            model.addAttribute("success", "Guest checked in successfully!");
+
+            logger.info("✅ Owner {} checked in guest for booking {}", currentUser.getEmail(), id);
+
+        } catch (Exception e) {
+            logger.error("Error checking in guest: {}", e.getMessage());
+            model.addAttribute("error", "Error checking in guest: " + e.getMessage());
+        }
+
+        return "redirect:/owner/bookings";
     }
 
     @PostMapping("/bookings/{id}/confirm")

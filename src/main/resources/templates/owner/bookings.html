@@ -354,6 +354,25 @@
             color: #3730a3;
         }
 
+        .checkin-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 8px;
+        }
+
+        .checkin-checked {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .checkin-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
         .payment-status {
             margin-top: 8px;
             padding: 4px 8px;
@@ -382,6 +401,7 @@
             display: flex;
             gap: 8px;
             margin-top: 16px;
+            flex-wrap: wrap;
         }
 
         .btn {
@@ -405,6 +425,15 @@
 
         .btn-confirm:hover {
             background: #059669;
+        }
+
+        .btn-checkin {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-checkin:hover {
+            background: #2563eb;
         }
 
         .btn-cancel {
@@ -455,6 +484,16 @@
             border-left: 3px solid #f59e0b;
             font-size: 13px;
             color: #92400e;
+        }
+
+        .checkin-info {
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: #f0fdf4;
+            border-radius: 6px;
+            border-left: 3px solid #10b981;
+            font-size: 13px;
+            color: #065f46;
         }
 
         .no-bookings {
@@ -638,8 +677,8 @@
                 <div class="stat-label">Reserved</div>
             </div>
             <div class="stat-card">
-                <div class="stat-number" th:text="${cancelledCount}">0</div>
-                <div class="stat-label">Cancelled</div>
+                <div class="stat-number" th:text="${checkedInCount}">0</div>
+                <div class="stat-label">Checked In</div>
             </div>
         </div>
 
@@ -647,7 +686,7 @@
         <div class="filter-tabs">
             <div class="filter-tab active" onclick="filterBookings('all')">
                 All Bookings
-                <span class="filter-count" th:text="${pendingCount + confirmedCount + reservedCount + cancelledCount}">0</span>
+                <span class="filter-count" th:text="${pendingCount + confirmedCount + reservedCount + cancelledCount + checkedInCount}">0</span>
             </div>
             <div class="filter-tab" onclick="filterBookings('PENDING')">
                 Pending
@@ -661,6 +700,10 @@
                 Reserved
                 <span class="filter-count" th:text="${reservedCount}">0</span>
             </div>
+            <div class="filter-tab" onclick="filterBookings('CHECKEDIN')">
+                Checked In
+                <span class="filter-count" th:text="${checkedInCount}">0</span>
+            </div>
             <div class="filter-tab" onclick="filterBookings('CANCELLED')">
                 Cancelled
                 <span class="filter-count" th:text="${cancelledCount}">0</span>
@@ -669,14 +712,16 @@
 
         <!-- Bookings List -->
         <div class="bookings-grid">
-            <div th:each="booking : ${bookings}" class="booking-card" th:attr="data-status=${booking.status}">
+            <div th:each="booking : ${bookings}" class="booking-card" 
+                 th:attr="data-status=${booking.status}, data-checkedin=${booking.checkedIn}">
                 <div class="booking-header">
                     <div class="booking-info">
                         <h3 class="property-title" th:text="${booking.property.title}">Property Title</h3>
                         <div class="guest-info">
                             <strong>Guest:</strong> <span th:text="${booking.user.fullName}">Guest Name</span> • 
+                            <span th:text="${booking.user.email}">guest@email.com</span> •
                             <span th:text="${booking.numberOfGuests}">0</span> guest(s)
-                            <th:block th:if="${booking.property.boardingHouseType}">
+                            <th:block th:if="${booking.property.isBoardingHouseType()}">
                                 • <span th:text="${booking.numberOfPersons}">0</span> person(s)
                             </th:block>
                         </div>
@@ -689,6 +734,19 @@
                         <div class="booking-price" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">
                             ₱0.00
                         </div>
+                        
+                        <!-- Check-in Status - FIXED: Handle null values -->
+                        <th:block th:if="${booking.checkedIn != null and booking.checkedIn}">
+                            <div class="checkin-status checkin-checked">
+                                <i class="fas fa-check-circle"></i> Checked In
+                                <small th:if="${booking.checkedInAt}" th:text="'on ' + ${#temporals.format(booking.checkedInAt, 'MMM dd, yyyy HH:mm')}"></small>
+                            </div>
+                        </th:block>
+                        <th:block th:if="${booking.checkedIn == null or !booking.checkedIn}">
+                            <div class="checkin-status checkin-pending">
+                                <i class="fas fa-clock"></i> Not Checked In
+                            </div>
+                        </th:block>
                         
                         <!-- Payment Status -->
                         <div th:if="${booking.paymentStatus != null}" class="payment-status" 
@@ -713,18 +771,37 @@
                                 </div>
                             </div>
                         </th:block>
+
+                        <!-- Check-in Instructions - FIXED: Handle null values -->
+                        <th:block th:if="${(booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
+                            <div class="checkin-info">
+                                <i class="fas fa-info-circle"></i>
+                                <strong>Check-in Available:</strong> Guest can check in on or after 
+                                <span th:text="${#temporals.format(booking.checkInDate, 'MMM dd, yyyy')}"></span>
+                            </div>
+                        </th:block>
                     </div>
                     
-                    <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
-                        <span th:text="${booking.status}">Status</span>
+                    <div>
+                        <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
+                            <span th:text="${booking.status}">Status</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Emergency Note for Cancellation -->
-                <th:block th:if="${booking.status.toString() == 'CONFIRMED' || booking.status.toString() == 'RESERVED'}">
+                <!-- Emergency Note for Cancellation - FIXED: Handle null values -->
+                <th:block th:if="${(booking.status.toString() == 'CONFIRMED' || booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
                     <div class="emergency-note">
                         <i class="fas fa-exclamation-triangle"></i>
                         <strong>Emergency Only:</strong> Cancelling confirmed bookings may affect your reputation and guest experience.
+                    </div>
+                </th:block>
+
+                <!-- No Cancellation Note After Check-in - FIXED: Handle null values -->
+                <th:block th:if="${booking.checkedIn != null and booking.checkedIn}">
+                    <div class="emergency-note">
+                        <i class="fas fa-ban"></i>
+                        <strong>No Cancellation:</strong> Guest has already checked in. Cancellation is no longer available.
                     </div>
                 </th:block>
 
@@ -732,25 +809,46 @@
                     <!-- PENDING Bookings - Can Confirm or Cancel -->
                     <th:block th:if="${booking.status.toString() == 'PENDING'}">
                         <form th:action="@{/owner/bookings/{id}/confirm(id=${booking.id})}" method="post" style="display: inline;">
-                            <button type="submit" class="btn btn-confirm" onclick="return confirm('Confirm this booking?')">
+                            <button type="submit" class="btn btn-confirm confirm-booking-btn" 
+                                    th:attr="data-booking-id=${booking.id}">
                                 <i class="fas fa-check"></i> Confirm
                             </button>
                         </form>
                         <form th:action="@{/owner/bookings/{id}/cancel(id=${booking.id})}" method="post" style="display: inline;">
-                            <button type="submit" class="btn btn-cancel" onclick="return confirm('Cancel this booking?')">
+                            <button type="submit" class="btn btn-cancel cancel-booking-btn" 
+                                    th:attr="data-booking-id=${booking.id}">
                                 <i class="fas fa-times"></i> Cancel
                             </button>
                         </form>
                     </th:block>
                     
-                    <!-- CONFIRMED/RESERVED Bookings - Can Only Cancel (Emergency) -->
-                    <th:block th:if="${booking.status.toString() == 'CONFIRMED' || booking.status.toString() == 'RESERVED'}">
+                    <!-- CONFIRMED/RESERVED Bookings - Can Check In or Cancel (Emergency) - FIXED: Handle null values -->
+                    <th:block th:if="${(booking.status.toString() == 'CONFIRMED' || booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
+                        <!-- Check-in Button -->
+                        <form th:action="@{/owner/bookings/{id}/checkin(id=${booking.id})}" method="post" style="display: inline;">
+                            <button type="submit" class="btn btn-checkin checkin-btn" 
+                                    th:attr="data-guest-name=${booking.user.fullName}, data-booking-id=${booking.id}">
+                                <i class="fas fa-sign-in-alt"></i> Check In
+                            </button>
+                        </form>
+                        
+                        <!-- Emergency Cancel Button -->
                         <form th:action="@{/owner/bookings/{id}/cancel(id=${booking.id})}" method="post" style="display: inline;">
-                            <button type="submit" class="btn btn-cancel" 
-                                    onclick="return confirm('⚠️ EMERGENCY CANCELLATION ONLY\n\nAre you sure you want to cancel this confirmed booking? This should only be done in emergency situations as it may:\n\n• Affect your property reputation\n• Disappoint the guest\n• Impact future bookings\n\nPlease confirm this is an emergency situation.')">
+                            <button type="submit" class="btn btn-cancel emergency-cancel-btn" 
+                                    th:attr="data-booking-id=${booking.id}">
                                 <i class="fas fa-times"></i> Emergency Cancel
                             </button>
                         </form>
+                    </th:block>
+
+                    <!-- CHECKED IN Bookings - View Only - FIXED: Handle null values -->
+                    <th:block th:if="${booking.checkedIn != null and booking.checkedIn}">
+                        <button class="btn btn-view" disabled>
+                            <i class="fas fa-user-check"></i> Guest Checked In
+                        </button>
+                        <div style="font-size: 12px; color: #6b7280; margin-top: 8px;">
+                            Checked in on: <span th:text="${#temporals.format(booking.checkedInAt, 'MMM dd, yyyy HH:mm')}"></span>
+                        </div>
                     </th:block>
                     
                     <!-- CANCELLED Bookings - View Only -->
@@ -772,7 +870,7 @@
     </div>
 
     <script>
-        // Filter bookings by status
+        // Filter bookings by status and check-in status
         function filterBookings(status) {
             const bookingCards = document.querySelectorAll('.booking-card');
             const tabs = document.querySelectorAll('.filter-tab');
@@ -783,16 +881,26 @@
             
             // Filter bookings
             bookingCards.forEach(card => {
-                if (status === 'all' || card.getAttribute('data-status') === status) {
-                    card.style.display = 'block';
+                const cardStatus = card.getAttribute('data-status');
+                const checkedIn = card.getAttribute('data-checkedin') === 'true';
+                
+                let showCard = false;
+                
+                if (status === 'all') {
+                    showCard = true;
+                } else if (status === 'CHECKEDIN') {
+                    showCard = checkedIn;
                 } else {
-                    card.style.display = 'none';
+                    showCard = cardStatus === status;
                 }
+                
+                card.style.display = showCard ? 'block' : 'none';
             });
         }
 
-        // Auto-hide messages after 5 seconds
+        // Handle form submissions with confirmation dialogs
         document.addEventListener('DOMContentLoaded', function() {
+            // Auto-hide messages after 5 seconds
             const messages = document.querySelectorAll('.message');
             messages.forEach(message => {
                 setTimeout(() => {
@@ -800,6 +908,38 @@
                     message.style.transition = 'opacity 0.5s ease';
                     setTimeout(() => message.remove(), 500);
                 }, 5000);
+            });
+
+            // Handle check-in button clicks
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('.checkin-btn')) {
+                    const button = e.target.closest('.checkin-btn');
+                    const guestName = button.getAttribute('data-guest-name');
+                    if (!confirm(`Check in guest: ${guestName}?`)) {
+                        e.preventDefault();
+                    }
+                }
+                
+                // Handle emergency cancel button clicks
+                if (e.target.closest('.emergency-cancel-btn')) {
+                    if (!confirm('⚠️ EMERGENCY CANCELLATION ONLY\n\nAre you sure you want to cancel this confirmed booking? This should only be done in emergency situations as it may:\n\n• Affect your property reputation\n• Disappoint the guest\n• Impact future bookings\n\nPlease confirm this is an emergency situation.')) {
+                        e.preventDefault();
+                    }
+                }
+                
+                // Handle regular cancel button clicks
+                if (e.target.closest('.cancel-booking-btn')) {
+                    if (!confirm('Cancel this booking?')) {
+                        e.preventDefault();
+                    }
+                }
+                
+                // Handle confirm booking button clicks
+                if (e.target.closest('.confirm-booking-btn')) {
+                    if (!confirm('Confirm this booking?')) {
+                        e.preventDefault();
+                    }
+                }
             });
         });
     </script>

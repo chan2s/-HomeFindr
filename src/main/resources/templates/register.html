@@ -23,6 +23,7 @@
             <div class="form-group">
                 <label for="email">Email</label>
                 <input type="email" id="email" name="email" placeholder="john@example.com" required>
+                <div id="emailValidation" class="email-validation"></div>
             </div>
             
             <div class="form-group">
@@ -47,7 +48,8 @@
             <input type="hidden" id="acceptAgreement" name="acceptAgreement" value="false">
             
             <button type="submit" id="submitBtn" class="btn-primary">
-                Create Account
+                <span id="submitText">Create Account</span>
+                <span id="submitSpinner" class="spinner" style="display: none;"></span>
             </button>
         </form>
 
@@ -153,15 +155,45 @@
             container.appendChild(toast);
             
             setTimeout(() => {
-                toast.style.animation = 'toastSlideIn 0.3s ease-out reverse';
-                setTimeout(() => toast.remove(), 300);
-            }, 4000);
+                if (toast.parentElement) {
+                    toast.remove();
+                }
+            }, 5000);
+        }
+
+        function setLoadingState(loading) {
+            const submitBtn = document.getElementById('submitBtn');
+            const submitText = document.getElementById('submitText');
+            const submitSpinner = document.getElementById('submitSpinner');
+            
+            if (loading) {
+                submitBtn.disabled = true;
+                submitText.textContent = 'Creating Account...';
+                submitSpinner.style.display = 'inline-block';
+                document.body.classList.add('loading');
+            } else {
+                submitBtn.disabled = false;
+                submitText.textContent = 'Create Account';
+                submitSpinner.style.display = 'none';
+                document.body.classList.remove('loading');
+            }
+        }
+
+        function validateEmailFormat(email) {
+            const emailRegex = /^[a-zA-Z0-9_+&*-]+(?:\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,7}$/;
+            return emailRegex.test(email);
+        }
+
+        function showEmailValidation(message, type = '') {
+            const validationDiv = document.getElementById('emailValidation');
+            validationDiv.textContent = message;
+            validationDiv.className = `email-validation ${type}`;
         }
 
         // Check for messages on page load
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.has('error')) {
-            showToast(urlParams.get('error') || 'Registration error. Please try again.', 'error');
+            showToast(urlParams.get('error'), 'error');
         }
         if (urlParams.has('message')) {
             showToast(urlParams.get('message'), 'success');
@@ -179,7 +211,7 @@
             const closeModal = document.getElementById('closeModal');
             const acceptAgreementField = document.getElementById('acceptAgreement');
             const licenseImageInput = document.getElementById('licenseImage');
-            const submitBtn = document.getElementById('submitBtn');
+            const emailInput = document.getElementById('email');
 
             // Real-time password match checker
             function checkPasswordMatch() {
@@ -194,93 +226,108 @@
                 passwordMatch.classList.add('show');
                 
                 if (pass === confirm) {
-                    passwordMatch.textContent = 'Passwords match';
+                    passwordMatch.textContent = '✓ Passwords match';
                     passwordMatch.classList.remove('no-match');
                     passwordMatch.classList.add('match');
                     return true;
                 } else {
-                    passwordMatch.textContent = 'Passwords do not match';
+                    passwordMatch.textContent = '✗ Passwords do not match';
                     passwordMatch.classList.remove('match');
                     passwordMatch.classList.add('no-match');
                     return false;
                 }
             }
 
+            // Basic email format validation on input
+            emailInput.addEventListener('input', function() {
+                const email = emailInput.value.trim();
+                
+                if (!email) {
+                    showEmailValidation('', '');
+                    return;
+                }
+
+                if (!validateEmailFormat(email)) {
+                    showEmailValidation('Please enter a valid email address', 'email-invalid');
+                } else {
+                    showEmailValidation('✓ Email format is valid', 'email-valid');
+                }
+            });
+
             confirmPassword.addEventListener('input', checkPasswordMatch);
             password.addEventListener('input', checkPasswordMatch);
 
-            // Function to close modal and reset form
             function closeModalAndReset() {
                 modal.style.display = 'none';
                 agreeCheckbox.checked = false;
                 acceptBtn.disabled = true;
             }
 
-            // Function to submit as guest (no license)
-            function submitAsGuest() {
-                licenseImageInput.value = '';
-                acceptAgreementField.value = 'false';
-                form.submit();
-            }
-
-            // Intercept form submission
+            // Form submission - rely on backend validation
             form.addEventListener('submit', function(e) {
                 e.preventDefault();
                 
-                // Check if passwords match
+                // Basic client-side validation only
                 if (!checkPasswordMatch()) {
-                    showToast('Passwords do not match', 'error');
+                    showToast('Passwords do not match. Please check your password confirmation.', 'error');
                     return;
                 }
-                
+
+                const email = emailInput.value.trim();
+                if (!validateEmailFormat(email)) {
+                    showToast('Please enter a valid email address.', 'error');
+                    emailInput.focus();
+                    return;
+                }
+
                 const licenseFile = licenseImageInput.files[0];
                 
-                // Check if license image was uploaded
                 if (licenseFile) {
                     modal.style.display = 'block';
                 } else {
                     acceptAgreementField.value = 'false';
+                    setLoadingState(true);
                     form.submit();
                 }
             });
 
-            // Enable/disable accept button based on checkbox
             agreeCheckbox.addEventListener('change', function() {
                 acceptBtn.disabled = !this.checked;
             });
 
-            // Accept agreement and submit as PENDING_OWNER
             acceptBtn.addEventListener('click', function() {
                 if (agreeCheckbox.checked) {
                     acceptAgreementField.value = 'true';
                     closeModalAndReset();
+                    setLoadingState(true);
                     form.submit();
                 }
             });
 
-            // Cancel registration completely
             cancelBtn.addEventListener('click', function() {
                 closeModalAndReset();
                 form.reset();
                 passwordMatch.classList.remove('show');
+                showEmailValidation('', '');
+                setLoadingState(false);
             });
 
-            // Close modal with X button
             closeModal.addEventListener('click', function() {
                 closeModalAndReset();
+                setLoadingState(false);
             });
 
-            // Close modal when clicking outside
             window.addEventListener('click', function(e) {
                 if (e.target === modal) {
                     closeModalAndReset();
+                    setLoadingState(false);
                 }
             });
 
-            // Escape key to close modal
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape' && modal.style.display === 'block') {
                     closeModalAndReset();
+                    setLoadingState(false);
                 }
             });
         });

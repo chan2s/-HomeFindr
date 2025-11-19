@@ -87,54 +87,67 @@ public class EmailValidatorService {
             Attribute attr = attrs.get("MX");
 
             if (attr != null && attr.size() > 0) {
-                logger.info("Domain {} has valid MX records", domain);
+                logger.info("✅ Domain {} has valid MX records", domain);
                 return true;
             }
         } catch (NamingException e) {
-            logger.warn("No MX records found for domain: {}", domain);
+            logger.warn("⚠️ No MX records found for domain: {} - {}", domain, e.getMessage());
         }
 
         return false;
     }
 
     /**
-     * Comprehensive email validation
+     * Comprehensive email validation with detailed logging
      */
     public ValidationResult validateEmail(String email) {
         ValidationResult result = new ValidationResult();
         result.setEmail(email);
 
+        logger.info("🔍 Starting validation for email: {}", email);
+
         // Check format
         if (!isValidFormat(email)) {
+            logger.error("❌ VALIDATION FAILED: Invalid email format for: {}", email);
             result.setValid(false);
-            result.addError("Invalid email format");
+            result.addError("Invalid email format. Please enter a valid email address.");
             return result;
         }
+        logger.info("✅ Email format is valid");
 
         // Check for test domains
         if (isTestEmail(email)) {
+            logger.error("❌ VALIDATION FAILED: Test/example domain detected: {}", email);
             result.setValid(false);
-            result.addError("Test/example email addresses are not allowed");
+            result.addError("Test/example email addresses (like test.com, example.com) are not allowed.");
             return result;
         }
+        logger.info("✅ Not a test/example domain");
 
-        // Check for disposable emails
+        // Check for disposable emails - WARNING ONLY, NOT BLOCKING
         if (isDisposableEmail(email)) {
-            result.setValid(false);
-            result.addError("Disposable/temporary email addresses are not allowed");
-            return result;
+            logger.warn("⚠️ WARNING: Disposable email detected: {} (Allowing registration but logging warning)", email);
+            result.addWarning("Note: Disposable email addresses may have limited functionality.");
+            // NOT blocking - just logging
+        } else {
+            logger.info("✅ Not a disposable email");
         }
 
-        // Check MX records (optional - can be slow)
-        // Uncomment if you want to verify domain has mail servers
-        /*
-         * if (!hasValidMXRecord(email)) {
-         * result.setValid(false);
-         * result.addError("Email domain does not have valid mail servers");
-         * return result;
-         * }
-         */
+        // MX Record check - OPTIONAL and NON-BLOCKING
+        // Only log warnings if MX records are missing, but don't block registration
+        try {
+            if (!hasValidMXRecord(email)) {
+                logger.warn("⚠️ WARNING: No MX records found for domain, but allowing registration: {}", email);
+                result.addWarning(
+                        "Email domain verification could not be completed. Please ensure your email is correct.");
+            } else {
+                logger.info("✅ MX records verified");
+            }
+        } catch (Exception e) {
+            logger.warn("⚠️ WARNING: MX check failed for {}, but allowing registration: {}", email, e.getMessage());
+        }
 
+        logger.info("✅ EMAIL VALIDATION PASSED: {}", email);
         result.setValid(true);
         return result;
     }
@@ -146,6 +159,7 @@ public class EmailValidatorService {
         private String email;
         private boolean valid;
         private List<String> errors = new ArrayList<>();
+        private List<String> warnings = new ArrayList<>();
 
         public String getEmail() {
             return email;
@@ -171,8 +185,24 @@ public class EmailValidatorService {
             this.errors.add(error);
         }
 
+        public List<String> getWarnings() {
+            return warnings;
+        }
+
+        public void addWarning(String warning) {
+            this.warnings.add(warning);
+        }
+
         public String getErrorMessage() {
             return String.join(", ", errors);
+        }
+
+        public String getWarningMessage() {
+            return String.join(", ", warnings);
+        }
+
+        public boolean hasWarnings() {
+            return !warnings.isEmpty();
         }
     }
 }

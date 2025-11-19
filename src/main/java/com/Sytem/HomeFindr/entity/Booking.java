@@ -93,6 +93,13 @@ public class Booking {
     @Column(name = "refund_amount", precision = 15, scale = 2)
     private BigDecimal refundAmount;
 
+    // ✅ NEW: Check-in tracking
+    @Column(name = "checked_in")
+    private Boolean checkedIn = false;
+
+    @Column(name = "checked_in_at")
+    private LocalDateTime checkedInAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "property_id")
     private Property property;
@@ -141,6 +148,9 @@ public class Booking {
         if (paymentReference == null) {
             paymentReference = "HF" + System.currentTimeMillis()
                     + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        }
+        if (checkedIn == null) {
+            checkedIn = false;
         }
 
         if (property != null) {
@@ -250,45 +260,108 @@ public class Booking {
         return BigDecimal.ZERO;
     }
 
+    // ✅ UPDATED: Hotel cancellation with progressive 15% penalty
     public boolean canCancelWithFullRefund() {
         if (status != BookingStatus.CONFIRMED && status != BookingStatus.PENDING && status != BookingStatus.RESERVED) {
             return false;
         }
+
+        // Free cancellation within 24 hours after booking
         LocalDateTime cancellationDeadline = createdAt.plusHours(24);
         boolean within24Hours = LocalDateTime.now().isBefore(cancellationDeadline);
-        boolean moreThan3DaysBeforeCheckin = checkInDate.isAfter(LocalDate.now().plusDays(3));
-        return within24Hours && moreThan3DaysBeforeCheckin;
+
+        // For hotels, also check if check-in hasn't happened yet
+        boolean canCancel = within24Hours && !isCheckedIn();
+
+        logger.info("🔄 Full refund check - Within 24h: {}, Checked in: {}, Can cancel: {}",
+                within24Hours, isCheckedIn(), canCancel);
+        return canCancel;
+    }
+
+    // ✅ NEW: Calculate progressive penalty for hotel cancellations
+    public BigDecimal calculateHotelCancellationPenalty() {
+        if (!isHotelBooking() || isCheckedIn()) {
+            return BigDecimal.ZERO;
+        }
+
+        LocalDate today = LocalDate.now();
+        long daysUntilCheckIn = ChronoUnit.DAYS.between(today, checkInDate);
+
+        // Free cancellation within 24 hours
+        if (canCancelWithFullRefund()) {
+            return BigDecimal.ZERO;
+        }
+
+        // Progressive penalty: 15% per day starting from 3 days before check-in
+        if (daysUntilCheckIn <= 3 && daysUntilCheckIn > 0) {
+            int penaltyDays = (int) (3 - daysUntilCheckIn) + 1; // 1, 2, or 3 days penalty
+            BigDecimal penaltyPercentage = new BigDecimal(penaltyDays * 15); // 15%, 30%, 45%
+            BigDecimal penaltyAmount = totalPrice.multiply(penaltyPercentage).divide(new BigDecimal(100));
+
+            logger.info(
+                    "💰 Hotel cancellation penalty - Days until check-in: {}, Penalty days: {}, Percentage: {}%, Amount: ₱{}",
+                    daysUntilCheckIn, penaltyDays, penaltyPercentage, penaltyAmount);
+
+            return penaltyAmount.min(totalPrice); // Cap at total price
+        }
+
+        // Same day cancellation or no show: 100% penalty (no refund)
+        if (daysUntilCheckIn <= 0 || isCheckedIn()) {
+            return totalPrice;
+        }
+
+        return BigDecimal.ZERO;
+    }
+
+    // ✅ UPDATED: Refund calculation with hotel progressive penalty
+    public BigDecimal calculateRefundAmount() {
+        if (isBoardingHouseReservation()) {
+            // Boarding house: full refund within 24 hours, no refund after
+            if (canCancelWithFullRefund()) {
+                return amountPaid;
+            } else {
+                return BigDecimal.ZERO;
+            }
+        } else {
+            // Hotel: apply progressive penalty
+            if (canCancelWithFullRefund()) {
+                return amountPaid; // Full refund within 24 hours
+            } else {
+                BigDecimal penalty = calculateHotelCancellationPenalty();
+                BigDecimal refund = amountPaid.subtract(penalty);
+
+                logger.info("🏨 Hotel refund calculation - Amount paid: ₱{}, Penalty: ₱{}, Refund: ₱{}",
+                        amountPaid, penalty, refund);
+
+                return refund.max(BigDecimal.ZERO); // Ensure non-negative
+            }
+        }
     }
 
     public boolean canCancelWithPartialRefund() {
         if (status != BookingStatus.CONFIRMED && status != BookingStatus.PENDING && status != BookingStatus.RESERVED) {
             return false;
         }
-        LocalDateTime cancellationDeadline = createdAt.plusHours(24);
-        boolean after24Hours = LocalDateTime.now().isAfter(cancellationDeadline);
-        boolean lessThan3DaysBeforeCheckin = !checkInDate.isAfter(LocalDate.now().plusDays(3));
-        boolean notSameDay = !checkInDate.isEqual(LocalDate.now());
-        return after24Hours && lessThan3DaysBeforeCheckin && notSameDay;
+
+        // For hotels, partial refund is possible with penalty
+        if (isHotelBooking()) {
+            BigDecimal refundAmount = calculateRefundAmount();
+            boolean hasPartialRefund = refundAmount.compareTo(BigDecimal.ZERO) > 0 &&
+                    refundAmount.compareTo(amountPaid) < 0;
+            logger.info("🔄 Partial refund check - Refund amount: ₱{}, Has partial: {}", refundAmount,
+                    hasPartialRefund);
+            return hasPartialRefund;
+        }
+
+        // Boarding house: no partial refund
+        return false;
     }
 
     public boolean isNoRefundScenario() {
-        return checkInDate.isEqual(LocalDate.now()) ||
+        return isCheckedIn() ||
                 status == BookingStatus.CANCELLED ||
-                paymentStatus == PaymentStatus.REFUNDED;
-    }
-
-    public BigDecimal calculateRefundAmount() {
-        if (canCancelWithFullRefund()) {
-            return amountPaid;
-        } else if (canCancelWithPartialRefund()) {
-            if (isHotelBooking()) {
-                return amountPaid.multiply(new BigDecimal("0.5"));
-            } else {
-                return BigDecimal.ZERO;
-            }
-        } else {
-            return BigDecimal.ZERO;
-        }
+                paymentStatus == PaymentStatus.REFUNDED ||
+                calculateRefundAmount().compareTo(BigDecimal.ZERO) == 0;
     }
 
     public long getNumberOfNights() {
@@ -322,6 +395,30 @@ public class Booking {
         return paymentExpiry != null && LocalDateTime.now().isAfter(paymentExpiry);
     }
 
+    // ✅ NEW: Check-in status methods
+    public boolean isCheckedIn() {
+        return Boolean.TRUE.equals(checkedIn);
+    }
+
+    public void markAsCheckedIn() {
+        this.checkedIn = true;
+        this.checkedInAt = LocalDateTime.now();
+        logger.info("✅ Marked booking {} as checked in", id);
+    }
+
+    public boolean canCheckIn() {
+        LocalDate today = LocalDate.now();
+        boolean isCheckInDate = checkInDate != null &&
+                (checkInDate.isEqual(today) || checkInDate.isBefore(today));
+        boolean canCheckIn = isActive() && isPaid() && !isCheckedIn() && isCheckInDate;
+
+        logger.info(
+                "🔑 Check-in eligibility - Active: {}, Paid: {}, Checked in: {}, Check-in date: {}, Can check in: {}",
+                isActive(), isPaid(), isCheckedIn(), isCheckInDate, canCheckIn);
+
+        return canCheckIn;
+    }
+
     public void markAsAwaitingPayment() {
         this.paymentStatus = PaymentStatus.AWAITING_PAYMENT;
         this.paymentExpiry = LocalDateTime.now().plusHours(1);
@@ -342,17 +439,41 @@ public class Booking {
         this.refundAmount = calculateRefundAmount();
     }
 
+    // CANCEL POLICY
     public String getCancellationPolicyDescription() {
         if (isHotelBooking()) {
             return "Hotel Cancellation Policy:\n" +
-                    "• Cancel within 24 hours of booking: Full refund\n" +
-                    "• Cancel less than 3 days before check-in: 50% refund\n" +
-                    "• Same day cancellation/No show: No refund";
+                    "• Free cancellation within 24 hours after booking\n" +
+                    "• Cancel 3 days before check-in: 15% penalty\n" +
+                    "• Cancel 2 days before check-in: 30% penalty\n" +
+                    "• Cancel 1 day before check-in: 45% penalty\n" +
+                    "• Same day cancellation or no show: No refund\n" +
+                    "• After check-in: No refund";
         } else {
             return "Boarding House Cancellation Policy:\n" +
                     "• Cancel within 24 hours of reservation: Full refund of reservation fee\n" +
                     "• Cancel after 24 hours: No refund of reservation fee\n" +
                     "• Monthly rent is paid directly to owner upon check-in";
+        }
+    }
+
+    // ✅ NEW: Get detailed cancellation info for display
+    public String getDetailedCancellationInfo() {
+        if (isHotelBooking()) {
+            LocalDate today = LocalDate.now();
+            long daysUntilCheckIn = ChronoUnit.DAYS.between(today, checkInDate);
+            BigDecimal penalty = calculateHotelCancellationPenalty();
+            BigDecimal refund = calculateRefundAmount();
+
+            return String.format(
+                    "Cancellation Details:\n" +
+                            "• Days until check-in: %d\n" +
+                            "• Cancellation penalty: ₱%,.2f\n" +
+                            "• Refund amount: ₱%,.2f\n" +
+                            "• Check-in status: %s",
+                    daysUntilCheckIn, penalty, refund, isCheckedIn() ? "Checked In" : "Not Checked In");
+        } else {
+            return getCancellationPolicyDescription();
         }
     }
 
@@ -449,6 +570,7 @@ public class Booking {
                 ", checkOut=" + checkOutDate +
                 ", status=" + status +
                 ", paymentStatus=" + paymentStatus +
+                ", checkedIn=" + checkedIn +
                 ", totalPrice=" + totalPrice +
                 ", monthlyPrice=" + monthlyPrice +
                 ", reservationFee=" + reservationFee +

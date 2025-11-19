@@ -344,6 +344,11 @@
             color: #333;
         }
 
+        .no-bookings p {
+            color: #9ca3af;
+            font-size: 14px;
+        }
+
         /* Filter Tabs */
         .filter-tabs {
             display: flex;
@@ -553,6 +558,53 @@
             gap: 10px;
             justify-content: flex-end;
         }
+
+        /* Check-in Status */
+        .checkin-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 8px;
+        }
+
+        .checkin-checked {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .checkin-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* Cancellation Notes */
+        .cancellation-note {
+            margin-top: 12px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            border-left: 3px solid;
+        }
+
+        .emergency-note {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #f59e0b;
+        }
+
+        .no-cancellation-note {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #ef4444;
+        }
+
+        .refund-note {
+            background: #f0fdf4;
+            color: #065f46;
+            border-color: #10b981;
+        }
     </style>
 </head>
 <body>
@@ -633,7 +685,8 @@
 
         <!-- Bookings List -->
         <div class="bookings-grid">
-            <div th:each="booking : ${bookings}" class="booking-card" th:attr="data-status=${booking.status.toString().toLowerCase()}">
+            <div th:each="booking : ${bookings}" class="booking-card" 
+                 th:attr="data-status=${booking.status.toString().toLowerCase()}, data-checkedin=${booking.checkedIn}">
                 <!-- Property Image -->
                 <img th:if="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}" 
                      th:src="@{${booking.property.mainImageUrl.startsWith('/') ? booking.property.mainImageUrl : '/properties/' + booking.property.mainImageUrl}}" 
@@ -691,6 +744,19 @@
                         <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
                             <span th:text="${booking.status}">Status</span>
                         </div>
+                        
+                        <!-- Check-in Status - FIXED: Handle null values -->
+                        <th:block th:if="${booking.checkedIn != null and booking.checkedIn}">
+                            <div class="checkin-status checkin-checked">
+                                <i class="fas fa-check-circle"></i> Checked In
+                            </div>
+                        </th:block>
+                        <th:block th:if="${booking.checkedIn == null or !booking.checkedIn}">
+                            <div class="checkin-status checkin-pending">
+                                <i class="fas fa-clock"></i> Not Checked In
+                            </div>
+                        </th:block>
+                        
                         <div class="payment-status" th:classappend="'payment-' + ${booking.paymentStatus.toString().toLowerCase()}">
                             <span th:text="${booking.paymentStatus}">Payment</span>
                         </div>
@@ -723,6 +789,28 @@
                             <i class="fas fa-tag"></i> Promotion Applied: <span th:text="${booking.appliedPromotion.title} + ' (' + ${booking.appliedPromotion.discountPercentage} + '%)'"></span>
                         </div>
                     </th:block>
+
+                    <!-- Cancellation Notes - FIXED: Handle null checkedIn values -->
+                    <th:block th:if="${(booking.status.toString() == 'CONFIRMED' || booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
+                        <div class="cancellation-note emergency-note">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <strong>Note:</strong> Cancelling confirmed bookings may incur cancellation fees.
+                        </div>
+                    </th:block>
+
+                    <th:block th:if="${booking.checkedIn != null and booking.checkedIn}">
+                        <div class="cancellation-note no-cancellation-note">
+                            <i class="fas fa-ban"></i>
+                            <strong>No Cancellation:</strong> You have already checked in. Cancellation is no longer available.
+                        </div>
+                    </th:block>
+
+                    <th:block th:if="${booking.refundAmount != null and booking.refundAmount > 0}">
+                        <div class="cancellation-note refund-note">
+                            <i class="fas fa-money-bill-wave"></i>
+                            <strong>Refund Processed:</strong> ₱<span th:text="${#numbers.formatDecimal(booking.refundAmount, 0, 'COMMA', 2, 'POINT')}"></span> has been refunded to your account.
+                        </div>
+                    </th:block>
                 </div>
 
                 <!-- Booking Actions -->
@@ -741,18 +829,22 @@
                         </form>
                     </th:block>
 
-                    <!-- Cancel Button -->
-                    <th:block th:if="${(booking.status.toString() == 'PENDING' or booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED') and booking.checkInDate.isAfter(today)}">
-                        <button type="button" class="btn btn-danger" th:onclick="|showCancelModal(${booking.id})|">
-                            <i class="fas fa-times"></i> Cancel
+                    <!-- Cancel Button with proper conditions - FIXED: Handle null checkedIn values -->
+                    <th:block th:if="${(booking.status.toString() == 'PENDING' or booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
+                        <button type="button" class="btn btn-danger cancel-booking-btn" 
+                                th:attr="data-booking-id=${booking.id}, 
+                                         data-booking-status=${booking.status.toString()},
+                                         data-is-confirmed=${(booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED') ? 'true' : 'false'}">
+                            <i class="fas fa-times"></i> 
+                            <span th:if="${booking.status.toString() == 'PENDING'}">Cancel</span>
+                            <span th:if="${booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED'}">Cancel Booking</span>
                         </button>
                     </th:block>
 
-                    <!-- View Cancellation Policy - FIXED VERSION -->
+                    <!-- View Cancellation Policy -->
                     <th:block th:if="${booking.status.toString() != 'CANCELLED' and booking.status.toString() != 'COMPLETED'}">
                         <button type="button" class="btn btn-warning policy-btn" 
-                                th:data-policy="${booking.getCancellationPolicyDescription()}"
-                                onclick="showPolicyModalFromButton(this)">
+                                th:attr="data-policy=${booking.getCancellationPolicyDescription()}">
                             <i class="fas fa-info-circle"></i> Policy
                         </button>
                     </th:block>
@@ -866,9 +958,41 @@
 
         // Modal functions
         let currentBookingId = null;
+        let currentBookingStatus = null;
+
+        // Handle cancel button clicks with proper confirmation messages
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-booking-btn')) {
+                const button = e.target.closest('.cancel-booking-btn');
+                const bookingId = button.getAttribute('data-booking-id');
+                const bookingStatus = button.getAttribute('data-booking-status');
+                const isConfirmed = button.getAttribute('data-is-confirmed') === 'true';
+                
+                currentBookingId = bookingId;
+                currentBookingStatus = bookingStatus;
+                
+                if (isConfirmed) {
+                    // Show warning for confirmed/reserved bookings
+                    if (confirm('⚠️ CANCELLATION NOTICE\n\nAre you sure you want to cancel this confirmed booking?\n\n• Cancellation fees may apply\n• Refund amount depends on cancellation policy\n• Please review the cancellation policy before proceeding\n\nDo you want to continue?')) {
+                        showCancelModal(bookingId);
+                    }
+                } else {
+                    // Simple confirmation for pending bookings
+                    if (confirm('Are you sure you want to cancel this pending booking?')) {
+                        showCancelModal(bookingId);
+                    }
+                }
+            }
+            
+            // Handle policy button clicks
+            if (e.target.closest('.policy-btn')) {
+                const button = e.target.closest('.policy-btn');
+                const policy = button.getAttribute('data-policy');
+                showPolicyModal(policy);
+            }
+        });
 
         function showCancelModal(bookingId) {
-            currentBookingId = bookingId;
             const modal = document.getElementById('cancelModal');
             const form = document.getElementById('cancelForm');
             form.action = `/guest/bookings/${bookingId}/cancel`;
@@ -880,12 +1004,7 @@
             modal.style.display = 'none';
             document.getElementById('cancellationReason').value = '';
             currentBookingId = null;
-        }
-
-        // ✅ FIXED: New function to handle policy modal from button click
-        function showPolicyModalFromButton(button) {
-            const policy = button.getAttribute('data-policy');
-            showPolicyModal(policy);
+            currentBookingStatus = null;
         }
 
         function showPolicyModal(policy) {

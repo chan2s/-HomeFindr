@@ -409,4 +409,5 @@ public class UserService {
     private Path getLicenseUploadPath() {
         return Paths.get("D:\\HomeFindr\\RegisterImageUpload\\licenses").toAbsolutePath().normalize();
     }
+
 }

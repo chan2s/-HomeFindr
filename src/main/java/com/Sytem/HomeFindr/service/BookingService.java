@@ -159,6 +159,7 @@ public class BookingService {
                     .commissionAmount(BigDecimal.ZERO)
                     .ownerEarnings(BigDecimal.ZERO)
                     .refundAmount(BigDecimal.ZERO)
+                    .checkedIn(false)
                     .createdAt(LocalDateTime.now());
 
             // ✅ FIXED: Set boarding house pricing - ALL PAYMENTS TO ADMIN
@@ -333,11 +334,37 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
 
+        logger.info("🔄 Processing cancellation for booking {} - Status: {}, Checked In: {}, Payment Status: {}",
+                bookingId, booking.getStatus(), booking.isCheckedIn(), booking.getPaymentStatus());
+
+        // ✅ ENHANCED: Comprehensive cancellation validation
         if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
             throw new RuntimeException("Booking is already cancelled");
         }
 
-        // Calculate refund amount
+        if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
+            throw new RuntimeException("Cannot cancel completed booking");
+        }
+
+        if (booking.isCheckedIn()) {
+            throw new RuntimeException("Cannot cancel booking. Guest has already checked in.");
+        }
+
+        // ✅ ENHANCED: Check if booking can be cancelled based on your policy
+        if (!canCancelBooking(bookingId)) {
+            // Get detailed validation to understand why it can't be cancelled
+            Map<String, Object> validation = validateCancellation(bookingId);
+            List<String> reasons = (List<String>) validation.get("reasons");
+            String errorMessage = "This booking cannot be cancelled. ";
+            if (!reasons.isEmpty()) {
+                errorMessage += String.join(", ", reasons);
+            } else {
+                errorMessage += "The cancellation period may have expired or the booking is not in a cancellable state.";
+            }
+            throw new RuntimeException(errorMessage);
+        }
+
+        // Calculate refund amount with progressive penalty
         BigDecimal refundAmount = booking.calculateRefundAmount();
         booking.setRefundAmount(refundAmount);
         booking.markAsCancelled(reason);
@@ -358,7 +385,13 @@ public class BookingService {
         }
 
         Booking cancelledBooking = bookingRepository.save(booking);
-        logger.info("✅ Cancelled booking: {} with refund: {}", bookingId, refundAmount);
+
+        // Log cancellation details
+        logger.info("✅ SUCCESS: Cancelled booking {} with refund: ₱{}", bookingId, refundAmount);
+        logger.info("📋 Cancellation details - Status: {}, Checked In: {}, Reason: {}",
+                booking.getStatus(), booking.isCheckedIn(), reason);
+        logger.info("📋 Cancellation policy applied: {}", booking.getDetailedCancellationInfo());
+
         return cancelledBooking;
     }
 
@@ -376,6 +409,30 @@ public class BookingService {
         } catch (Exception e) {
             logger.error("❌ Error processing refund from admin wallet: {}", e.getMessage());
         }
+    }
+
+    // ✅ NEW: Check-in guest
+    @Transactional
+    public Booking checkInGuest(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        if (!booking.canCheckIn()) {
+            throw new RuntimeException("Guest cannot check in at this time");
+        }
+
+        booking.markAsCheckedIn();
+        Booking checkedInBooking = bookingRepository.save(booking);
+
+        logger.info("✅ Guest checked in for booking: {}", bookingId);
+        return checkedInBooking;
+    }
+
+    // ✅ NEW: Get check-in status
+    public boolean isGuestCheckedIn(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return booking.isCheckedIn();
     }
 
     @Transactional
@@ -426,11 +483,157 @@ public class BookingService {
         return booking.getCancellationPolicyDescription();
     }
 
+    // ✅ ENHANCED: Cancellation eligibility with comprehensive conditions and
+    // detailed logging
     public boolean canCancelBooking(Long bookingId) {
+        try {
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            // Check all cancellation conditions based on your Booking entity logic
+            boolean isCancellableStatus = (booking.getStatus() == Booking.BookingStatus.PENDING ||
+                    booking.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                    booking.getStatus() == Booking.BookingStatus.RESERVED);
+
+            boolean isNotCheckedIn = !booking.isCheckedIn();
+            boolean canFullRefund = booking.canCancelWithFullRefund();
+            boolean canPartialRefund = booking.canCancelWithPartialRefund();
+
+            boolean canCancel = isCancellableStatus && isNotCheckedIn && (canFullRefund || canPartialRefund);
+
+            // Detailed logging for debugging
+            logger.info("🔍 CANCELLATION DEBUG for booking {}:", bookingId);
+            logger.info("   - Status: {}", booking.getStatus());
+            logger.info("   - Checked in: {}", booking.isCheckedIn());
+            logger.info("   - Is cancellable status: {}", isCancellableStatus);
+            logger.info("   - Is not checked in: {}", isNotCheckedIn);
+            logger.info("   - Can full refund: {}", canFullRefund);
+            logger.info("   - Can partial refund: {}", canPartialRefund);
+            logger.info("   - Final can cancel: {}", canCancel);
+
+            // Log detailed cancellation info
+            if (booking.isHotelBooking()) {
+                LocalDate today = LocalDate.now();
+                long daysUntilCheckIn = ChronoUnit.DAYS.between(today, booking.getCheckInDate());
+                logger.info("   - Hotel booking - Days until check-in: {}", daysUntilCheckIn);
+                logger.info("   - Created at: {}", booking.getCreatedAt());
+                logger.info("   - 24h deadline: {}", booking.getCreatedAt().plusHours(24));
+                logger.info("   - Current time: {}", LocalDateTime.now());
+                logger.info("   - Within 24h: {}", LocalDateTime.now().isBefore(booking.getCreatedAt().plusHours(24)));
+            } else {
+                logger.info("   - Boarding house booking");
+                logger.info("   - Created at: {}", booking.getCreatedAt());
+                logger.info("   - 24h deadline: {}", booking.getCreatedAt().plusHours(24));
+                logger.info("   - Current time: {}", LocalDateTime.now());
+                logger.info("   - Within 24h: {}", LocalDateTime.now().isBefore(booking.getCreatedAt().plusHours(24)));
+            }
+
+            return canCancel;
+
+        } catch (Exception e) {
+            logger.error("❌ Error checking cancellation eligibility for booking {}: {}", bookingId, e.getMessage());
+            return false;
+        }
+    }
+
+    // ✅ NEW: Enhanced cancellation validation with detailed reasons
+    public Map<String, Object> validateCancellation(Long bookingId) {
+        Map<String, Object> validation = new HashMap<>();
+        try {
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            boolean canCancel = true;
+            List<String> reasons = new java.util.ArrayList<>();
+
+            // Check all cancellation conditions
+            if (!(booking.getStatus() == Booking.BookingStatus.PENDING ||
+                    booking.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                    booking.getStatus() == Booking.BookingStatus.RESERVED)) {
+                canCancel = false;
+                reasons.add("Booking is not in a cancellable state (current status: " + booking.getStatus() + ")");
+            }
+
+            if (booking.isCheckedIn()) {
+                canCancel = false;
+                reasons.add("Guest has already checked in");
+            }
+
+            if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
+                canCancel = false;
+                reasons.add("Booking is already cancelled");
+            }
+
+            if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
+                canCancel = false;
+                reasons.add("Booking is already completed");
+            }
+
+            if (!booking.canCancelWithFullRefund() && !booking.canCancelWithPartialRefund()) {
+                canCancel = false;
+                reasons.add("Cancellation period has expired");
+
+                // Add more specific reason
+                if (booking.isHotelBooking()) {
+                    LocalDate today = LocalDate.now();
+                    long daysUntilCheckIn = ChronoUnit.DAYS.between(today, booking.getCheckInDate());
+                    reasons.add("Hotel: " + daysUntilCheckIn + " days until check-in (no refund available)");
+                } else {
+                    reasons.add("Boarding house: 24-hour free cancellation period has expired");
+                }
+            }
+
+            validation.put("canCancel", canCancel);
+            validation.put("reasons", reasons);
+            validation.put("bookingStatus", booking.getStatus());
+            validation.put("checkedIn", booking.isCheckedIn());
+            validation.put("refundAmount", booking.calculateRefundAmount());
+            validation.put("cancellationPolicy", booking.getCancellationPolicyDescription());
+            validation.put("canFullRefund", booking.canCancelWithFullRefund());
+            validation.put("canPartialRefund", booking.canCancelWithPartialRefund());
+
+            logger.info("🔍 Cancellation validation - Can cancel: {}, Reasons: {}", canCancel, reasons);
+
+        } catch (Exception e) {
+            validation.put("canCancel", false);
+            validation.put("reasons", List.of("Error validating cancellation: " + e.getMessage()));
+            logger.error("❌ Error validating cancellation: {}", e.getMessage());
+        }
+
+        return validation;
+    }
+
+    // ✅ NEW: Get detailed cancellation information
+    public Map<String, Object> getCancellationDetails(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
-        return booking.isActive() &&
-                (booking.canCancelWithFullRefund() || booking.canCancelWithPartialRefund());
+
+        Map<String, Object> details = new HashMap<>();
+        details.put("canCancel", canCancelBooking(bookingId));
+        details.put("refundAmount", booking.calculateRefundAmount());
+        details.put("cancellationPolicy", booking.getCancellationPolicyDescription());
+        details.put("detailedInfo", booking.getDetailedCancellationInfo());
+        details.put("checkedIn", booking.isCheckedIn());
+        details.put("isHotel", booking.isHotelBooking());
+        details.put("bookingStatus", booking.getStatus());
+        details.put("paymentStatus", booking.getPaymentStatus());
+        details.put("canFullRefund", booking.canCancelWithFullRefund());
+        details.put("canPartialRefund", booking.canCancelWithPartialRefund());
+
+        // Get validation details
+        Map<String, Object> validation = validateCancellation(bookingId);
+        details.put("validation", validation);
+
+        if (booking.isHotelBooking()) {
+            LocalDate today = LocalDate.now();
+            long daysUntilCheckIn = ChronoUnit.DAYS.between(today, booking.getCheckInDate());
+            BigDecimal penalty = booking.calculateHotelCancellationPenalty();
+
+            details.put("daysUntilCheckIn", daysUntilCheckIn);
+            details.put("penaltyAmount", penalty);
+        }
+
+        return details;
     }
 
     public BigDecimal getRefundAmount(Long bookingId) {

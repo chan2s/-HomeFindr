@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.util.regex.Pattern;
-import com.Sytem.HomeFindr.service.EmailValidatorService;
+
+import java.util.List;
 
 @Controller
 public class AuthController {
@@ -32,25 +32,49 @@ public class AuthController {
     private EmailService emailService;
 
     @Autowired
-    private EmailValidatorService emailValidatorService;
-
-    @Autowired
     private OwnerAgreementRepository ownerAgreementRepository;
 
-    // 👉 Show login page
+    // Simple email validation
+    private boolean isValidEmailFormat(String email) {
+        if (email == null)
+            return false;
+        String emailRegex = "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$";
+        return email.matches(emailRegex);
+    }
+
+    private boolean isDisposableDomain(String email) {
+        if (email == null || !email.contains("@"))
+            return false;
+        String domain = email.substring(email.indexOf('@') + 1).toLowerCase();
+        List<String> disposableDomains = List.of(
+                "mailinator.com", "guerrillamail.com", "10minutemail.com",
+                "tempmail.com", "throwaway.email", "temp-mail.org",
+                "yopmail.com", "fakeinbox.com", "trashmail.com");
+        return disposableDomains.contains(domain);
+    }
+
+    private boolean isTestDomain(String email) {
+        if (email == null || !email.contains("@"))
+            return false;
+        String domain = email.substring(email.indexOf('@') + 1).toLowerCase();
+        List<String> testDomains = List.of(
+                "test.com", "example.com", "example.org", "example.net",
+                "temp.com", "fake.com", "invalid.com");
+        return testDomains.contains(domain);
+    }
+
     @GetMapping("/login")
     public String showLoginPage() {
         return "login";
     }
 
-    // 👉 Show registration form
     @GetMapping("/register")
     public String showRegisterPage(Model model) {
         model.addAttribute("user", new User());
         return "register";
     }
 
-    // 👉 Handle registration form submit
+    // 👉 Handle registration form submit - WITH STRICT VALIDATION
     @PostMapping("/register")
     public String registerUser(
             @RequestParam("fullName") String fullName,
@@ -59,73 +83,93 @@ public class AuthController {
             @RequestParam(value = "licenseImage", required = false) MultipartFile licenseImage,
             @RequestParam(value = "acceptAgreement", defaultValue = "false") Boolean acceptAgreement,
             Model model) {
-        try {
-            logger.info("=== Registration request received ===");
-            logger.info("Full Name: {}", fullName);
-            logger.info("Email: {}", email);
-            logger.info("License Uploaded: {}", (licenseImage != null && !licenseImage.isEmpty()));
-            logger.info("Agreement Accepted: {}", acceptAgreement);
 
+        logger.info("=== Registration attempt ===");
+        logger.info("Email: {}", email);
+        logger.info("Full Name: {}", fullName);
+
+        try {
             // ✅ Validate full name
             if (fullName == null || fullName.trim().isEmpty()) {
                 model.addAttribute("error", "Full name is required!");
+                logger.warn("Registration failed: Empty full name");
                 return "register";
             }
 
-            // ✅ Validate email using EmailValidatorService
-            EmailValidatorService.ValidationResult emailValidation = emailValidatorService.validateEmail(email);
-            if (!emailValidation.isValid()) {
-                logger.warn("Email validation failed: {} - {}", email, emailValidation.getErrorMessage());
-                model.addAttribute("error", emailValidation.getErrorMessage());
+            String cleanEmail = email != null ? email.trim().toLowerCase() : "";
+
+            // ✅ STRICT email validation
+            if (!isValidEmailFormat(cleanEmail)) {
+                model.addAttribute("error", "Invalid email format. Please enter a valid email address.");
+                logger.warn("❌ REGISTRATION BLOCKED - Invalid email format: {}", cleanEmail);
+                return "register";
+            }
+
+            // ✅ Check for disposable emails
+            if (isDisposableDomain(cleanEmail)) {
+                model.addAttribute("error",
+                        "Disposable/temporary email addresses are not allowed. Please use a permanent email address.");
+                logger.warn("❌ REGISTRATION BLOCKED - Disposable email: {}", cleanEmail);
+                return "register";
+            }
+
+            // ✅ Check for test domains
+            if (isTestDomain(cleanEmail)) {
+                model.addAttribute("error",
+                        "Test/example email addresses are not allowed. Please use a real email address.");
+                logger.warn("❌ REGISTRATION BLOCKED - Test domain: {}", cleanEmail);
+                return "register";
+            }
+
+            // ✅ Check if email already exists
+            if (userService.emailExists(cleanEmail)) {
+                model.addAttribute("error",
+                        "An account with this email already exists. Please use a different email or login.");
+                logger.warn("❌ REGISTRATION BLOCKED - Email already exists: {}", cleanEmail);
                 return "register";
             }
 
             // ✅ Validate password strength
             if (password == null || password.length() < 6) {
                 model.addAttribute("error", "Password must be at least 6 characters long!");
+                logger.warn("Registration failed: Weak password");
                 return "register";
             }
 
             // ✅ Check: If license uploaded but agreement not accepted
             boolean hasLicense = licenseImage != null && !licenseImage.isEmpty();
             if (hasLicense && !acceptAgreement) {
-                logger.warn("License uploaded but agreement not accepted for: {}", email);
+                logger.warn("License uploaded but agreement not accepted for: {}", cleanEmail);
                 model.addAttribute("error", "You must accept the Owner Agreement to register as a property owner!");
                 return "register";
             }
 
-            // Create user object
+            // ✅ All validations passed - create user
             User user = new User();
             user.setFullName(fullName.trim());
-            user.setEmail(email.trim().toLowerCase());
+            user.setEmail(cleanEmail);
             user.setPassword(password);
 
-            // Register user
             User savedUser = userService.registerUser(user, licenseImage);
-            logger.info("User registered successfully with ID: {}", savedUser.getId());
+            logger.info("✅ User registered successfully with ID: {}", savedUser.getId());
 
-            // ✅ Create owner agreement ONLY if license uploaded AND agreement accepted
+            // ✅ Create owner agreement if applicable
             if (hasLicense && acceptAgreement) {
                 OwnerAgreement agreement = new OwnerAgreement(savedUser);
                 ownerAgreementRepository.save(agreement);
                 logger.info("Owner agreement created for PENDING_OWNER: {}", savedUser.getEmail());
-            } else if (!hasLicense) {
-                logger.info("User registered as GUEST (no license uploaded): {}", savedUser.getEmail());
             }
 
-            // Create verification token
+            // ✅ Create verification token and send email
             var token = verificationService.createVerificationToken(savedUser);
-            logger.info("Verification token created");
 
-            // Send verification email with error handling
             try {
                 emailService.sendVerificationEmail(savedUser.getEmail(), token.getToken());
-                logger.info("Verification email sent successfully to: {}", savedUser.getEmail());
+                logger.info("Verification email sent to: {}", savedUser.getEmail());
 
                 String roleMessage = hasLicense && acceptAgreement ? "property owner (pending approval)" : "guest user";
-
                 model.addAttribute("message", "Registration successful as " + roleMessage +
-                        "! Please check your email (" + savedUser.getEmail() + ") to verify your account.");
+                        "! Please check your email to verify your account.");
 
             } catch (Exception emailException) {
                 logger.error("Failed to send verification email to: {}", savedUser.getEmail(), emailException);
@@ -140,13 +184,12 @@ public class AuthController {
             model.addAttribute("error", e.getMessage());
             return "register";
         } catch (Exception e) {
-            logger.error("=== Registration failed ===", e);
+            logger.error("=== REGISTRATION FAILED ===", e);
             model.addAttribute("error", "Registration failed: " + e.getMessage());
             return "register";
         }
     }
 
-    // 👉 Handle email verification
     @GetMapping("/verify")
     public String verifyEmail(@RequestParam("token") String token, Model model) {
         boolean success = verificationService.verifyToken(token);
@@ -155,55 +198,31 @@ public class AuthController {
         return "verify_success";
     }
 
-    // 🔧 DEBUG ENDPOINTS - These will help us fix the password issue
-
-    @GetMapping("/test-password")
+    // Debug endpoint to test validation
+    @GetMapping("/test-validation")
     @ResponseBody
-    public String testPassword() {
-        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    public String testValidation() {
+        StringBuilder result = new StringBuilder();
+        result.append("<h3>Email Validation Test</h3>");
 
-        // Test the exact hash from your database
-        String storedHash = "$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTV2UiC";
-        boolean matches = encoder.matches("password", storedHash);
+        String[] testEmails = {
+                "test@gmail.com",
+                "test@mailinator.com",
+                "user@example.com",
+                "invalid-email",
+                "real@yahoo.com"
+        };
 
-        // Generate a new hash for comparison
-        String newHash = encoder.encode("password");
+        for (String email : testEmails) {
+            result.append("<p><strong>").append(email).append("</strong><br>");
+            result.append("Format: ").append(isValidEmailFormat(email)).append(" | ");
+            result.append("Disposable: ").append(isDisposableDomain(email)).append(" | ");
+            result.append("Test Domain: ").append(isTestDomain(email)).append(" | ");
+            result.append("<strong>Overall: ").append(
+                    isValidEmailFormat(email) && !isDisposableDomain(email) && !isTestDomain(email))
+                    .append("</strong></p>");
+        }
 
-        return "<h3>Password Test Results:</h3>" +
-                "Password 'password' matches stored hash: <strong>" + matches + "</strong><br>" +
-                "Stored Hash: " + storedHash + "<br>" +
-                "New generated hash: " + newHash + "<br>" +
-                "New hash matches 'password': " + encoder.matches("password", newHash);
-    }
-
-    @GetMapping("/generate-hash")
-    @ResponseBody
-    public String generateHash() {
-        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-        String rawPassword = "password";
-        String encodedPassword = encoder.encode(rawPassword);
-
-        return "<h3>Generated BCrypt Hash:</h3>" +
-                "Raw password: <strong>" + rawPassword + "</strong><br>" +
-                "BCrypt Hash: <strong style='color: blue;'>" + encodedPassword + "</strong><br>" +
-                "Verify matches: " + encoder.matches(rawPassword, encodedPassword) +
-                "<br><br><strong>Copy the blue hash above and use it in the database update!</strong>";
-    }
-
-    // Quick fix endpoint - use this hash directly
-    @GetMapping("/quick-fix-hash")
-    @ResponseBody
-    public String quickFixHash() {
-        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-
-        // This is a known working hash for "password"
-        String workingHash = "$2a$10$8S0.4xRZ.YZ2v.z8z8z8zO8z8z8z8z8z8z8z8z8z8z8z8z8z8z8z8z";
-        boolean matches = encoder.matches("password", workingHash);
-
-        return "<h3>Quick Fix - Use This Hash:</h3>" +
-                "Hash: <strong style='color: green;'>" + workingHash + "</strong><br>" +
-                "This hash matches 'password': <strong>" + matches + "</strong><br><br>" +
-                "<strong>Run this SQL:</strong><br>" +
-                "<code>UPDATE users SET password = '" + workingHash + "' WHERE email = 'admin@homefindr.com';</code>";
+        return result.toString();
     }
 }

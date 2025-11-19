@@ -800,13 +800,16 @@ public class GuestController {
         return response;
     }
 
-    // ✅ ENHANCED: Cancel a booking with refund
+    // ✅ ENHANCED: Cancel a booking with proper conditions and validation
     @PostMapping("/bookings/{bookingId}/cancel")
     public String cancelBooking(@AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long bookingId,
             @RequestParam(required = false) String cancellationReason,
             RedirectAttributes redirectAttributes) {
         try {
+            logger.info("=== GUEST CANCELLATION REQUEST ===");
+            logger.info("Booking ID: {}, Reason: {}", bookingId, cancellationReason);
+
             if (userDetails == null) {
                 return "redirect:/login";
             }
@@ -819,35 +822,77 @@ public class GuestController {
             // Verify the booking belongs to the user
             Optional<Booking> bookingOpt = bookingService.getBookingById(bookingId);
             if (bookingOpt.isEmpty() || !bookingOpt.get().getUser().getId().equals(user.getId())) {
+                logger.warn("❌ Cancellation denied - Booking not found or access denied: {}", bookingId);
                 redirectAttributes.addFlashAttribute("error", "Booking not found or access denied");
                 return "redirect:/guest/bookings";
             }
 
             Booking booking = bookingOpt.get();
+            logger.info("📋 Booking details - Status: {}, Checked In: {}, Payment Status: {}",
+                    booking.getStatus(), booking.isCheckedIn(), booking.getPaymentStatus());
 
-            if (!bookingService.canCancelBooking(bookingId)) {
+            // ✅ ENHANCED: Apply cancellation conditions same as owner side
+            if (booking.isCheckedIn()) {
+                logger.warn("❌ Cancellation denied - Guest already checked in: {}", bookingId);
                 redirectAttributes.addFlashAttribute("error",
-                        "This booking cannot be cancelled or refund period has expired");
+                        "Cannot cancel booking. Guest has already checked in.");
                 return "redirect:/guest/bookings";
             }
 
-            // Cancel booking
-            Booking cancelledBooking = bookingService.cancelBooking(bookingId,
-                    cancellationReason != null ? cancellationReason : "Cancelled by user");
-
-            BigDecimal refundAmount = cancelledBooking.getRefundAmount();
-            if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-                redirectAttributes.addFlashAttribute("success",
-                        "Booking cancelled successfully. Refund of ₱" + refundAmount
-                                + " will be processed to your GCash within 3-5 business days.");
-            } else {
-                redirectAttributes.addFlashAttribute("success", "Booking cancelled successfully.");
+            if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
+                logger.warn("❌ Cancellation denied - Booking already cancelled: {}", bookingId);
+                redirectAttributes.addFlashAttribute("error", "Booking is already cancelled.");
+                return "redirect:/guest/bookings";
             }
 
+            if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
+                logger.warn("❌ Cancellation denied - Booking already completed: {}", bookingId);
+                redirectAttributes.addFlashAttribute("error", "Cannot cancel completed booking.");
+                return "redirect:/guest/bookings";
+            }
+
+            // Check if booking can be cancelled based on status and conditions
+            if (!bookingService.canCancelBooking(bookingId)) {
+                logger.warn("❌ Cancellation denied - Booking cannot be cancelled: {}", bookingId);
+                redirectAttributes.addFlashAttribute("error",
+                        "This booking cannot be cancelled. The cancellation period may have expired or the booking is not in a cancellable state.");
+                return "redirect:/guest/bookings";
+            }
+
+            // ✅ FIXED: Cancel booking with proper reason
+            String finalCancellationReason = cancellationReason != null && !cancellationReason.trim().isEmpty()
+                    ? cancellationReason
+                    : "Cancelled by guest";
+
+            Booking cancelledBooking = bookingService.cancelBooking(bookingId, finalCancellationReason);
+
+            // ✅ FIXED: Enhanced success message with refund details
+            BigDecimal refundAmount = cancelledBooking.getRefundAmount();
+            String successMessage;
+
+            if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+                if (refundAmount.compareTo(cancelledBooking.getTotalPrice()) == 0) {
+                    successMessage = "Booking cancelled successfully. Full refund of ₱" +
+                            refundAmount + " will be processed to your GCash within 3-5 business days.";
+                } else {
+                    successMessage = "Booking cancelled successfully. Partial refund of ₱" +
+                            refundAmount + " will be processed to your GCash within 3-5 business days. " +
+                            "Cancellation fees have been applied according to our policy.";
+                }
+            } else {
+                successMessage = "Booking cancelled successfully. No refund available as per cancellation policy.";
+            }
+
+            logger.info("✅ Guest cancellation successful - Booking: {}, Refund: ₱{}",
+                    bookingId, refundAmount);
+
+            redirectAttributes.addFlashAttribute("success", successMessage);
             return "redirect:/guest/bookings";
+
         } catch (Exception e) {
-            logger.error("ERROR in cancelBooking: ", e);
-            redirectAttributes.addFlashAttribute("error", "Failed to cancel booking: " + e.getMessage());
+            logger.error("❌ ERROR in cancelBooking: {}", e.getMessage(), e);
+            redirectAttributes.addFlashAttribute("error",
+                    "Failed to cancel booking: " + e.getMessage());
             return "redirect:/guest/bookings";
         }
     }

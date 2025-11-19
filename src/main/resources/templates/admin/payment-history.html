@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment History - HomeFindr Admin</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8fafc;
+            color: #1f2937;
+        }
+
+        .admin-header {
+            background: #111827;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-nav {
+            background: #1f2937;
+            padding: 0 2rem;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            color: #d1d5db;
+            text-decoration: none;
+            padding: 1rem 0;
+            display: block;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: white;
+            border-bottom-color: #3b82f6;
+        }
+
+        .main-content {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 4px solid #3b82f6;
+        }
+
+        .stat-card.success {
+            border-left-color: #10b981;
+        }
+
+        .stat-card.warning {
+            border-left-color: #f59e0b;
+        }
+
+        .stat-card.danger {
+            border-left-color: #ef4444;
+        }
+
+        .stat-card.info {
+            border-left-color: #8b5cf6;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-change {
+            font-size: 0.875rem;
+            color: #059669;
+        }
+
+        .section {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th,
+        .table td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .table th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.875rem;
+        }
+
+        .table td {
+            font-size: 0.875rem;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-pending {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .status-completed {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-failed {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-cancelled {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+        .type-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .type-deposit {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .type-payment {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .type-refund {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .type-commission {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #6b7280;
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: #d1d5db;
+        }
+
+        .filter-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            padding: 1.5rem;
+            background: #f9fafb;
+            border-radius: 8px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-control {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.875rem;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 1rem;
+            align-items: end;
+        }
+
+        .search-input {
+            flex: 1;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .action-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-links {
+                flex-direction: column;
+                gap: 0;
+            }
+            
+            .page-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+            
+            .filter-form {
+                grid-template-columns: 1fr;
+            }
+            
+            .search-form {
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .main-content {
+                padding: 1rem;
+            }
+            
+            .admin-header {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .admin-nav {
+                padding: 0 1rem;
+            }
+            
+            .nav-links {
+                gap: 1rem;
+                overflow-x: auto;
+                padding: 0.5rem 0;
+            }
+            
+            .table {
+                font-size: 0.75rem;
+            }
+            
+            .table th,
+            .table td {
+                padding: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Admin Header -->
+    <header class="admin-header">
+        <div class="logo">
+            <h1>HomeFindr Admin</h1>
+        </div>
+        <div class="user-info">
+            <span>Admin User</span>
+            <a href="/logout" class="btn btn-danger" style="margin-left: 1rem;">Logout</a>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="admin-nav">
+        <ul class="nav-links">
+            <li><a href="/admin/dashboard">Dashboard</a></li>
+            <li><a href="/admin/users">Users</a></li>
+            <li><a href="/admin/properties">Properties</a></li>
+            <li><a href="/admin/bookings">Bookings</a></li>
+            <li><a href="/admin/earnings">Earnings</a></li>
+            <li><a href="/admin/payments" class="active">Payment History</a></li>
+            <li><a href="/admin/promotions">Promotions</a></li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i>
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <span th:text="${error}"></span>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">Payment History</h1>
+            <div class="actions">
+                <a th:href="@{/admin/payments/export(startDate=${startDate}, endDate=${endDate})}" class="btn btn-primary">
+                    <i class="fas fa-download"></i>
+                    Export to CSV
+                </a>
+            </div>
+        </div>
+
+        <!-- Statistics Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Transactions</div>
+                <div class="stat-value" th:text="${stats.totalTransactions}">0</div>
+                <div class="stat-change">Selected period</div>
+            </div>
+
+            <div class="stat-card success">
+                <div class="stat-label">Total Payments</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.totalPayments, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">Completed transactions</div>
+            </div>
+
+            <div class="stat-card info">
+                <div class="stat-label">Total Commission</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.totalCommission, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">Earnings</div>
+            </div>
+
+            <div class="stat-card warning">
+                <div class="stat-label">Total Refunds</div>
+                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(stats.totalRefunds, 0, 'COMMA', 2, 'POINT')}">₱0.00</div>
+                <div class="stat-change">Refunded amount</div>
+            </div>
+        </div>
+
+        <!-- Filters Section -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title">Filter Payments</h2>
+            </div>
+            
+            <form th:action="@{/admin/payments}" method="get" class="filter-form">
+                <div class="form-group">
+                    <label for="startDate">From Date</label>
+                    <input type="date" id="startDate" name="startDate" th:value="${startDate}" class="form-control">
+                </div>
+                
+                <div class="form-group">
+                    <label for="endDate">To Date</label>
+                    <input type="date" id="endDate" name="endDate" th:value="${endDate}" class="form-control">
+                </div>
+                
+                <div class="form-group">
+                    <label for="paymentMethod">Payment Type</label>
+                    <select id="paymentMethod" name="paymentMethod" class="form-control">
+                        <option value="">All Types</option>
+                        <option th:each="method : ${paymentMethods}" 
+                                th:value="${method}" 
+                                th:text="${method}"
+                                th:selected="${paymentMethod == method}">
+                        </option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="status">Status</label>
+                    <select id="status" name="status" class="form-control">
+                        <option value="">All Statuses</option>
+                        <option th:each="status : ${statuses}" 
+                                th:value="${status}" 
+                                th:text="${status}"
+                                th:selected="${status == status}">
+                        </option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-filter"></i>
+                        Apply Filters
+                    </button>
+                </div>
+            </form>
+
+            <!-- User Search -->
+            <form th:action="@{/admin/payments/search/user}" method="get" class="search-form">
+                <div class="form-group search-input">
+                    <label for="email">Search by User Email</label>
+                    <input type="email" id="email" name="email" placeholder="Enter user email" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn btn-secondary">
+                        <i class="fas fa-search"></i>
+                        Search User
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Transactions Table -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title">Payment Transactions</h2>
+                <div class="actions">
+                    <span class="stat-label" th:text="'Showing ' + ${transactions.size()} + ' transactions'"></span>
+                </div>
+            </div>
+
+            <div th:if="${not #lists.isEmpty(transactions)}">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Date & Time</th>
+                            <th>User</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Description</th>
+                            <th>Reference</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="transaction : ${transactions}">
+                            <td th:text="${transaction.id}">#123</td>
+                            <td th:text="${#temporals.format(transaction.createdAt, 'MMM dd, yyyy HH:mm')}">Jan 01, 2024 14:30</td>
+                            <td>
+                                <span th:if="${transaction.wallet != null && transaction.wallet.user != null}" 
+                                      th:text="${transaction.wallet.user.email}">user@example.com</span>
+                                <span th:if="${transaction.wallet == null || transaction.wallet.user == null}" 
+                                      class="status-badge status-cancelled">System</span>
+                            </td>
+                            <td>
+                                <span th:classappend="'type-badge type-' + ${#strings.toLowerCase(transaction.type)}" 
+                                      th:text="${transaction.type}">PAYMENT</span>
+                            </td>
+                            <td th:text="'₱' + ${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}">₱0.00</td>
+                            <td>
+                                <span th:classappend="'status-badge status-' + ${#strings.toLowerCase(transaction.status)}" 
+                                      th:text="${transaction.status}">COMPLETED</span>
+                            </td>
+                            <td th:text="${transaction.description}">Payment description</td>
+                            <td>
+                                <small th:text="${transaction.referenceNumber ?: 'N/A'}" style="font-family: monospace;">REF123</small>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    <a th:href="@{/admin/payments/transaction/{id}(id=${transaction.id})}" 
+                                       class="action-btn btn-primary" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <th:block th:if="${transaction.type.name() == 'PAYMENT' && transaction.status.name() == 'COMPLETED'}">
+                                        <form th:action="@{/admin/payments/transaction/{id}/refund(id=${transaction.id})}" 
+                                              method="post" style="display: inline;">
+                                            <button type="submit" class="action-btn btn-danger" title="Refund"
+                                                    onclick="return confirm('Are you sure you want to refund this transaction?')">
+                                                <i class="fas fa-undo"></i>
+                                            </button>
+                                        </form>
+                                    </th:block>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(transactions)}" class="empty-state">
+                <i class="fas fa-receipt"></i>
+                <h3>No transactions found</h3>
+                <p th:if="${searchedUser}">No payment history found for user: <strong th:text="${searchedUser.email}"></strong></p>
+                <p th:if="${!searchedUser}">No transactions match your current filters. Try adjusting your search criteria.</p>
+            </div>
+        </div>
+
+        <!-- Type Breakdown -->
+        <div class="section" th:if="${not #maps.isEmpty(stats.typeCounts)}">
+            <div class="section-header">
+                <h2 class="section-title">Transaction Type Breakdown</h2>
+            </div>
+            <div class="stats-grid">
+                <div th:each="entry : ${stats.typeCounts}" class="stat-card">
+                    <div class="stat-label" th:text="${entry.key} + ' Transactions'">Type</div>
+                    <div class="stat-value" th:text="${entry.value}">0</div>
+                    <div class="stat-change" th:text="'Count'">Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+
+            // Set default date range to last 30 days if not set
+            const startDateInput = document.getElementById('startDate');
+            const endDateInput = document.getElementById('endDate');
+            
+            if (!startDateInput.value) {
+                const thirtyDaysAgo = new Date();
+                thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+                startDateInput.value = thirtyDaysAgo.toISOString().split('T')[0];
+            }
+            
+            if (!endDateInput.value) {
+                endDateInput.value = new Date().toISOString().split('T')[0];
+            }
+        });
+    </script>
+</body>
+</html>
