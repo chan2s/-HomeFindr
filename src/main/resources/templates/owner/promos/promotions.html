@@ -398,7 +398,10 @@
                     <strong>Location:</strong> <span th:text="${property.city} + ', ' + ${property.province}">Location</span>
                 </div>
                 <div>
-                    <strong>Price per night:</strong> <span th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                    <strong>Price:</strong> <span th:text="${property.formattedPrice}">₱0</span>
+                </div>
+                <div>
+                    <strong>Type:</strong> <span th:text="${property.propertyType.displayName}">Type</span>
                 </div>
             </div>
         </div>

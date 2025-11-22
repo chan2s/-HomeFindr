@@ -227,40 +227,35 @@ public class PropertyController {
                 cleanFilename = cleanFilename.substring(cleanFilename.lastIndexOf("\\") + 1);
             }
 
-            logger.info("🔍 Looking for image: {}", cleanFilename);
+            logger.info("🔍 Looking for PROPERTY image: {}", cleanFilename);
 
-            // ✅ NEW: Try multiple locations
+            // ✅ ONLY search property image locations
             Path[] possiblePaths = {
                     Paths.get(uploadDir).resolve(cleanFilename), // Root: D:\HomeFindr\PropertyUploads\
-                    Paths.get(uploadDir).resolve("properties").resolve(cleanFilename), // properties subfolder
-                    Paths.get(uploadDir).resolve("licenses").resolve(cleanFilename) // licenses subfolder
+                    Paths.get(uploadDir).resolve("properties").resolve(cleanFilename) // properties subfolder
             };
 
             for (Path filePath : possiblePaths) {
                 filePath = filePath.normalize();
-                logger.info("  Checking: {}", filePath.toAbsolutePath());
+                logger.info("  Checking property location: {}", filePath.toAbsolutePath());
 
                 Resource resource = new UrlResource(filePath.toUri());
 
                 if (resource.exists() && resource.isReadable()) {
                     String contentType = determineContentType(cleanFilename);
-                    logger.info("✅ Found and serving image from: {} (Content-Type: {})", filePath.toAbsolutePath(),
-                            contentType);
+                    logger.info("✅ Found and serving PROPERTY image from: {} (Content-Type: {})",
+                            filePath.toAbsolutePath(), contentType);
                     return ResponseEntity.ok()
                             .contentType(MediaType.parseMediaType(contentType))
                             .body(resource);
                 }
             }
 
-            logger.warn("❌ Image not found in any location: {}", cleanFilename);
-            logger.warn("   Searched in:");
-            for (Path path : possiblePaths) {
-                logger.warn("     - {}", path.toAbsolutePath());
-            }
+            logger.warn("❌ PROPERTY image not found: {}", cleanFilename);
             return ResponseEntity.notFound().build();
 
         } catch (Exception e) {
-            logger.error("❌ Error serving image {}: {}", filename, e.getMessage());
+            logger.error("❌ Error serving PROPERTY image {}: {}", filename, e.getMessage());
             return ResponseEntity.notFound().build();
         }
     }

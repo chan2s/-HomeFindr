@@ -783,4 +783,32 @@ public class Property {
                 ", totalImages=" + getTotalImages() +
                 '}';
     }
+
+    public String getFormattedPrice() {
+        if (isBoardingHouseType()) {
+            return "₱" + String.format("%,.2f", getPricePerMonth()) + "/month";
+        } else {
+            return "₱" + String.format("%,.2f", getPricePerNight()) + "/night";
+        }
+    }
+
+    /**
+     * Check if property has promotion (you can extend this based on your promotion
+     * logic)
+     */
+    public boolean hasPromotion() {
+        // Add your promotion logic here
+        // Example: return this.promotion != null && this.promotion.isActive();
+        return false; // Placeholder
+    }
+
+    /**
+     * Get promotion description
+     */
+    public String getPromotionDescription() {
+        // Add your promotion logic here
+        // Example: return hasPromotion() ? this.promotion.getDescription() : "No
+        // promotion";
+        return "No promotion"; // Placeholder
+    }
 }

@@ -32,6 +32,43 @@ public class PropertyService {
     @Autowired
     private UserService userService;
 
+    // ✅ FIXED: Get featured properties for homepage
+    public List<Property> getFeaturedProperties() {
+        try {
+            logger.info("🔍 Getting featured properties...");
+
+            // Get all available properties
+            List<Property> featuredProperties = propertyRepository.findByIsAvailableTrue();
+            logger.info("✅ Found {} available properties", featuredProperties.size());
+
+            // ✅ SAFE: Only sorting order changes, not the property data itself
+            // Sort by rating (highest first), but include properties without ratings
+            featuredProperties.sort((p1, p2) -> {
+                Double rating1 = p1.getRating() != null ? p1.getRating() : 0.0;
+                Double rating2 = p2.getRating() != null ? p2.getRating() : 0.0;
+                return rating2.compareTo(rating1); // Descending order
+            });
+
+            // Limit to 6 properties for homepage
+            if (featuredProperties.size() > 6) {
+                featuredProperties = featuredProperties.subList(0, 6);
+            }
+
+            // ✅ SAFE: Image URLs remain untouched
+            for (Property prop : featuredProperties) {
+                logger.info("📸 Property '{}' has mainImage: {}",
+                        prop.getTitle(),
+                        prop.getMainImageUrl() != null ? "YES" : "NO");
+            }
+
+            logger.info("✅ Returning {} featured properties for homepage", featuredProperties.size());
+            return featuredProperties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting featured properties: {}", e.getMessage(), e);
+            return new ArrayList<>();
+        }
+    }
+
     // ✅ NEW: Initialize property availability for all properties
     @Transactional
     public void initializePropertyAvailability() {
@@ -48,25 +85,6 @@ public class PropertyService {
                 propertyRepository.save(property);
                 logger.info("✅ Initialized availability for property: {}", property.getId());
             }
-        }
-    }
-
-    // ✅ FIXED: Get featured properties (properties with high ratings)
-    public List<Property> getFeaturedProperties() {
-        try {
-            // ✅ FIXED: Changed method name
-            List<Property> featuredProperties = propertyRepository.findByRatingGreaterThanEqualAndIsAvailableTrue(4.0);
-
-            // Limit to 6 properties
-            if (featuredProperties.size() > 6) {
-                featuredProperties = featuredProperties.subList(0, 6);
-            }
-
-            logger.info("✅ Loaded {} featured properties", featuredProperties.size());
-            return featuredProperties;
-        } catch (Exception e) {
-            logger.error("❌ Error getting featured properties: {}", e.getMessage());
-            return new ArrayList<>();
         }
     }
 
@@ -357,12 +375,6 @@ public class PropertyService {
             Property property = propertyRepository.findById(propertyId)
                     .orElseThrow(() -> new RuntimeException("Property not found"));
 
-            // ✅ REMOVED: Booking check to break circular dependency
-            // boolean hasActiveBookings = bookingService.hasActiveBookings(propertyId);
-            // if (hasActiveBookings) {
-            // throw new RuntimeException("Cannot delete property with active bookings");
-            // }
-
             propertyRepository.delete(property);
             logger.info("✅ Deleted property: {} (ID: {})", property.getTitle(), propertyId);
             return true;
@@ -412,51 +424,6 @@ public class PropertyService {
             logger.error("❌ Error marking property as available {}: {}", propertyId, e.getMessage());
             throw e;
         }
-    }
-
-    // ✅ REMOVED: Update property availability based on active bookings (caused
-    // circular dependency)
-    // This method will be handled in BookingService instead
-
-    // ✅ FIXED: Handle image upload
-    public List<String> handleImageUpload(MultipartFile[] images) throws IOException {
-        List<String> imageUrls = new ArrayList<>();
-
-        if (images == null || images.length == 0) {
-            return imageUrls;
-        }
-
-        // Create upload directory if it doesn't exist
-        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
-            logger.info("📁 Created upload directory: {}", uploadPath);
-        }
-
-        for (MultipartFile image : images) {
-            if (!image.isEmpty()) {
-                // Generate unique filename
-                String originalFilename = image.getOriginalFilename();
-                String fileExtension = "";
-                if (originalFilename != null && originalFilename.contains(".")) {
-                    fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
-                }
-                String filename = UUID.randomUUID().toString() + fileExtension;
-
-                // Save file
-                Path filePath = uploadPath.resolve(filename);
-                Files.copy(image.getInputStream(), filePath);
-
-                // Store relative URL
-                String imageUrl = "/uploads/properties/" + filename;
-                imageUrls.add(imageUrl);
-
-                logger.info("📸 Saved image: {}", filePath);
-            }
-        }
-
-        logger.info("✅ Uploaded {} images", imageUrls.size());
-        return imageUrls;
     }
 
     // ✅ FIXED: Get available properties
@@ -653,6 +620,47 @@ public class PropertyService {
             logger.error("❌ Error getting boarding houses with capacity: {}", e.getMessage());
             return new ArrayList<>();
         }
+    }
+
+    // ✅ FIXED: Handle image upload
+    public List<String> handleImageUpload(MultipartFile[] images) throws IOException {
+        List<String> imageUrls = new ArrayList<>();
+
+        if (images == null || images.length == 0) {
+            return imageUrls;
+        }
+
+        // Create upload directory if it doesn't exist
+        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+        if (!Files.exists(uploadPath)) {
+            Files.createDirectories(uploadPath);
+            logger.info("📁 Created upload directory: {}", uploadPath);
+        }
+
+        for (MultipartFile image : images) {
+            if (!image.isEmpty()) {
+                // Generate unique filename
+                String originalFilename = image.getOriginalFilename();
+                String fileExtension = "";
+                if (originalFilename != null && originalFilename.contains(".")) {
+                    fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
+                }
+                String filename = UUID.randomUUID().toString() + fileExtension;
+
+                // Save file
+                Path filePath = uploadPath.resolve(filename);
+                Files.copy(image.getInputStream(), filePath);
+
+                // Store relative URL
+                String imageUrl = "/uploads/properties/" + filename;
+                imageUrls.add(imageUrl);
+
+                logger.info("📸 Saved image: {}", filePath);
+            }
+        }
+
+        logger.info("✅ Uploaded {} images", imageUrls.size());
+        return imageUrls;
     }
 
     private final String uploadDir = "uploads/properties";

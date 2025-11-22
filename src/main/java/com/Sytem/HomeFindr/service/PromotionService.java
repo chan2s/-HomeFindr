@@ -25,6 +25,19 @@ public class PromotionService {
     @Autowired
     private PropertyService propertyService;
 
+    // ✅ ADD THIS MISSING METHOD
+    public List<Promotion> findActivePromotionsByPropertyId(Long propertyId) {
+        try {
+            List<Promotion> promotions = promotionRepository.findByPropertyIdAndIsActiveTrue(propertyId);
+            logger.info("📊 Loaded {} active promotions for property {} using findActivePromotionsByPropertyId",
+                    promotions.size(), propertyId);
+            return promotions;
+        } catch (Exception e) {
+            logger.error("❌ Error getting active promotions for property {}: {}", propertyId, e.getMessage());
+            return List.of();
+        }
+    }
+
     // ✅ NEW: Determine property type based on property characteristics
     public Promotion.PropertyType determinePropertyType(Property property) {
         // Simple heuristic: if property has "boarding" in title or description, or has

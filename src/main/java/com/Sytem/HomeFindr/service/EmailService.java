@@ -33,7 +33,7 @@ public class EmailService {
     }
 
     /**
-
+    
      */
     public void sendApprovalEmail(String to, String ownerName) {
         String subject = "🎉 Congratulations! Your HomeFindr Owner Account is Approved";
@@ -77,6 +77,45 @@ public class EmailService {
                 + "If you have any questions, please contact our support team.\n\n"
                 + "Best regards,\n"
                 + "The HomeFindr Team";
+
+        SimpleMailMessage mail = new SimpleMailMessage();
+        mail.setTo(to);
+        mail.setSubject(subject);
+        mail.setText(message);
+
+        mailSender.send(mail);
+    }
+
+    /**
+     * NEW: Send property deactivation notification to owner
+     */
+    public void sendPropertyDeactivationEmail(String to, String ownerName, String propertyTitle,
+            String propertyType, String reason, String city, String location) {
+        String subject = "🚫 Important: Your Property Has Been Deactivated - HomeFindr";
+
+        String message = "Dear " + ownerName + ",\n\n"
+                + "We are writing to inform you that your property listing has been deactivated by our admin team.\n\n"
+                + "Property Details:\n"
+                + "• Property: " + propertyTitle + "\n"
+                + "• Type: " + propertyType + "\n"
+                + "• Location: " + city + ", " + location + "\n\n";
+
+        if (reason != null && !reason.trim().isEmpty()) {
+            message += "Reason for Deactivation:\n"
+                    + reason + "\n\n";
+        } else {
+            message += "Reason for Deactivation:\n"
+                    + "Violation of platform terms and conditions\n\n";
+        }
+
+        message += "What this means:\n"
+                + "• Your property is no longer visible to guests\n"
+                + "• No new bookings can be made for this property\n"
+                + "• Existing bookings remain unaffected\n"
+                + "• You can contact support to appeal this decision\n\n"
+                + "If you believe this was a mistake or have any questions, please contact our support team immediately.\n\n"
+                + "Best regards,\n"
+                + "HomeFindr Admin Team";
 
         SimpleMailMessage mail = new SimpleMailMessage();
         mail.setTo(to);

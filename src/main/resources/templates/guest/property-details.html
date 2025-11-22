@@ -417,342 +417,609 @@
 
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-        // Image gallery functionality
-        let currentImageIndex = 0;
-        let allImages = [];
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    
+    // Image gallery functionality
+    let currentImageIndex = 0;
+    let allImages = [];
 
-        // Initialize everything when DOM is loaded
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('🚀 DOM loaded - initializing components');
-            initializeImageGallery();
-            initializePropertyMap();
-            initializeBookingForm();
+    // Get property data from Thymeleaf
+    const propertyData = {
+        latitude: /*[[${property.latitude}]]*/ null,
+        longitude: /*[[${property.longitude}]]*/ null,
+        title: /*[[${property.title}]]*/ 'Property',
+        city: /*[[${property.city}]]*/ 'Location',
+        address: /*[[${property.address}]]*/ '',
+        pricePerNight: /*[[${property.pricePerNight}]]*/ 0,
+        pricePerMonth: /*[[${property.pricePerMonth}]]*/ 0,
+        isBoardingHouse: /*[[${property.isBoardingHouseType()}]]*/ false,
+        isHotel: /*[[${property.isHotelType()}]]*/ false,
+        availableBeds: /*[[${property.availableBeds}]]*/ 0,
+        totalCapacity: /*[[${property.totalCapacity}]]*/ 0,
+        maxGuests: /*[[${property.maxGuests}]]*/ 4
+    };
+
+    // Get active promotions from Thymeleaf
+    const activePromotions = [];
+    /*[# th:each="promo : ${activePromotions}"]*/
+    activePromotions.push({
+        id: /*[[${promo.id}]]*/ 0,
+        title: /*[[${promo.title}]]*/ '',
+        description: /*[[${promo.description}]]*/ '',
+        discountPercentage: /*[[${promo.discountPercentage}]]*/ 0,
+        startDate: /*[[${promo.startDate}]]*/ '',
+        endDate: /*[[${promo.endDate}]]*/ '',
+        isActive: /*[[${promo.isCurrentlyActive()}]]*/ false
+    });
+    /*[/]*/
+    
+    console.log('🎯 Loaded Promotions:', activePromotions);
+    
+    // Calculate the highest discount percentage from active promotions
+    function getHighestDiscount() {
+        if (!activePromotions || activePromotions.length === 0) {
+            return 0;
+        }
+        
+        const discounts = activePromotions
+            .filter(promo => promo.isActive)
+            .map(promo => promo.discountPercentage);
+        
+        return discounts.length > 0 ? Math.max(...discounts) : 0;
+    }
+    
+    // Get the promotion with the highest discount
+    function getBestPromotion() {
+        if (!activePromotions || activePromotions.length === 0) {
+            return null;
+        }
+        
+        const activePromos = activePromotions.filter(promo => promo.isActive);
+        if (activePromos.length === 0) {
+            return null;
+        }
+        
+        return activePromos.reduce((best, current) => 
+            current.discountPercentage > best.discountPercentage ? current : best
+        );
+    }
+    
+    const highestDiscount = getHighestDiscount();
+    const bestPromotion = getBestPromotion();
+    
+    console.log('💰 Highest Discount:', highestDiscount + '%');
+    console.log('🏆 Best Promotion:', bestPromotion);
+
+    // Initialize everything when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('🚀 DOM loaded - initializing components');
+        console.log('📊 Property Data:', propertyData);
+        initializeImageGallery();
+        initializePropertyMap();
+        initializeBookingForm();
+    });
+
+    function initializeImageGallery() {
+        const mainImage = document.getElementById('currentMainImage');
+        const imageElements = document.querySelectorAll('.side-image img');
+        
+        allImages = [];
+        
+        if (mainImage && mainImage.src) {
+            allImages.push(mainImage.src);
+        }
+        
+        imageElements.forEach((img, index) => {
+            if (img.src && img.src !== window.location.href) {
+                allImages.push(img.src);
+            }
         });
 
-        function initializeImageGallery() {
-            const mainImage = document.getElementById('currentMainImage');
-            const imageElements = document.querySelectorAll('.side-image img');
-            
-            allImages = [];
-            
-            if (mainImage && mainImage.src) {
-                allImages.push(mainImage.src);
-            }
-            
-            imageElements.forEach((img, index) => {
-                if (img.src && img.src !== window.location.href) {
-                    allImages.push(img.src);
-                }
-            });
+        console.log('🖼️ Loaded images:', allImages.length);
+    }
 
-            console.log('🖼️ Loaded images:', allImages.length);
+    function initializePropertyMap() {
+        const { latitude, longitude, title, city, address } = propertyData;
+
+        console.log('📍 Map Debug:', { 
+            latitude: latitude, 
+            longitude: longitude,
+            coordinatesValid: latitude && longitude && !isNaN(latitude) && !isNaN(longitude)
+        });
+
+        const mapElement = document.getElementById('property-map');
+        const placeholder = document.getElementById('mapPlaceholder');
+
+        if (!latitude || !longitude || isNaN(latitude) || isNaN(longitude)) {
+            console.log('❌ No valid coordinates available');
+            if (placeholder) {
+                placeholder.innerHTML = `
+                    <p style="margin: 0; font-size: 1.1rem;">📍 Location map not available</p>
+                    <small style="color: #999;">Property coordinates are not set.</small>
+                `;
+            }
+            return;
         }
 
-        function initializePropertyMap() {
-            const latitude = /*[[${property.latitude}]]*/ null;
-            const longitude = /*[[${property.longitude}]]*/ null;
-            const propertyTitle = /*[[${property.title}]]*/ 'Property';
-            const propertyCity = /*[[${property.city}]]*/ 'Location';
-            const propertyAddress = /*[[${property.address}]]*/ '';
+        console.log('🗺️ Initializing map with coordinates:', latitude, longitude);
+        
+        // Wait for Leaflet to be fully loaded
+        setTimeout(() => {
+            try {
+                if (!mapElement) {
+                    console.error('❌ Map container not found');
+                    return;
+                }
 
-            console.log('📍 Map Debug:', { 
-                latitude: latitude, 
-                longitude: longitude,
-                coordinatesValid: latitude && longitude && !isNaN(latitude) && !isNaN(longitude)
-            });
-
-            const mapElement = document.getElementById('property-map');
-            const placeholder = document.getElementById('mapPlaceholder');
-
-            if (!latitude || !longitude || isNaN(latitude) || isNaN(longitude)) {
-                console.log('❌ No valid coordinates available');
+                // Hide placeholder
                 if (placeholder) {
+                    placeholder.style.display = 'none';
+                }
+
+                // Check if Leaflet is loaded
+                if (typeof L === 'undefined') {
+                    throw new Error('Leaflet library not loaded. Check CDN connection.');
+                }
+
+                // Clear any existing map content
+                mapElement.innerHTML = '';
+                
+                // Initialize map
+                const map = L.map('property-map', {
+                    center: [latitude, longitude],
+                    zoom: 15,
+                    scrollWheelZoom: false
+                });
+                
+                // Add tile layer
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19
+                }).addTo(map);
+                
+                // Add marker
+                const marker = L.marker([latitude, longitude]).addTo(map);
+                
+                // Create popup content
+                let popupContent = `
+                    <div style="text-align: center; padding: 10px; min-width: 150px;">
+                        <strong style="font-size: 1.1rem; color: #333;">${title}</strong><br>
+                        <span style="color: #666;">${city}</span>`;
+                
+                if (address && address.trim() !== '') {
+                    popupContent += `<br><small style="color: #999;">${address}</small>`;
+                }
+                
+                popupContent += `</div>`;
+                
+                marker.bindPopup(popupContent).openPopup();
+
+                // Force map to recalculate size after a short delay
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+
+                console.log('✅ Map initialized successfully at:', latitude, longitude);
+
+            } catch (error) {
+                console.error('❌ Error initializing map:', error);
+                if (placeholder) {
+                    placeholder.style.display = 'block';
                     placeholder.innerHTML = `
-                        <p>Location map not available</p>
-                        <small>Property coordinates are not set.</small>
+                        <p style="margin: 0; color: #e74c3c;">❌ Error loading map</p>
+                        <small style="color: #999;">${error.message}</small>
                     `;
                 }
-                return;
             }
+        }, 300);
+    }
 
-            console.log('🗺️ Initializing map with coordinates:', latitude, longitude);
+    function initializeBookingForm() {
+        const { pricePerNight, pricePerMonth, isBoardingHouse, isHotel, maxGuests } = propertyData;
+        
+        console.log('💰 Booking Form Init:', { 
+            pricePerNight, 
+            pricePerMonth,
+            isBoardingHouse, 
+            isHotel,
+            maxGuests,
+            hasPromotions: activePromotions.length > 0,
+            discount: highestDiscount
+        });
+        
+        // Format currency helper
+        function formatCurrency(amount) {
+            return '₱' + amount.toLocaleString('en-PH', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+        
+        // Apply discount to price
+        function applyDiscount(price) {
+            if (highestDiscount > 0) {
+                const discountMultiplier = (100 - highestDiscount) / 100;
+                return price * discountMultiplier;
+            }
+            return price;
+        }
+        
+        function calculateTotal() {
+            console.log('💵 Calculating total...');
             
-            // Use setTimeout to ensure DOM is ready
-            setTimeout(() => {
-                try {
-                    if (!mapElement) {
-                        console.error('❌ Map container not found');
-                        return;
-                    }
-
-                    // Clear any existing map
-                    mapElement.innerHTML = '';
+            let originalTotal = 0;
+            let discountedTotal = 0;
+            let reservationFee = 0;
+            let nights = 0;
+            let savings = 0;
+            
+            if (isBoardingHouse) {
+                // BOARDING HOUSE CALCULATION
+                const personsSelect = document.getElementById('numberOfPersons');
+                const persons = personsSelect && personsSelect.value ? parseInt(personsSelect.value) : 0;
+                
+                console.log('🏠 Boarding House - Persons selected:', persons);
+                
+                // Update hidden reservedBeds field
+                const hiddenReservedBeds = document.getElementById('hiddenReservedBeds');
+                if (hiddenReservedBeds) {
+                    hiddenReservedBeds.value = persons;
+                }
+                
+                // Calculate with promotions
+                if (pricePerMonth > 0 && persons > 0) {
+                    originalTotal = pricePerMonth;
+                    discountedTotal = applyDiscount(pricePerMonth);
+                    savings = originalTotal - discountedTotal;
                     
-                    if (typeof L === 'undefined') {
-                        throw new Error('Leaflet library not loaded. Check CDN.');
-                    }
-
-                    // Initialize map with proper error handling
-                    const map = L.map('property-map').setView([latitude, longitude], 15);
-                    
-                    // Add tile layer with error handling
-                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                        attribution: '© OpenStreetMap contributors',
-                        maxZoom: 19
-                    }).addTo(map);
-                    
-                    // Add marker with popup
-                    const marker = L.marker([latitude, longitude]).addTo(map);
-                    
-                    // Create popup content
-                    let popupContent = `<div style="text-align: center; padding: 10px;">
-                        <strong>${propertyTitle}</strong><br>
-                        ${propertyCity}`;
-                    
-                    if (propertyAddress && propertyAddress.trim() !== '') {
-                        popupContent += `<br><small>${propertyAddress}</small>`;
-                    }
-                    
-                    popupContent += `</div>`;
-                    
-                    marker.bindPopup(popupContent).openPopup();
-
-                    console.log('✅ Map initialized successfully at:', latitude, longitude);
-
-                } catch (error) {
-                    console.error('❌ Error initializing map:', error);
-                    if (placeholder) {
-                        placeholder.innerHTML = `
-                            <p>Error loading map</p>
-                            <small>${error.message}</small>
-                        `;
+                    // Reservation fee is 8% of the discounted monthly price
+                    reservationFee = discountedTotal * 0.08;
+                }
+                
+                console.log('💰 Boarding House Calculation:', { 
+                    originalTotal,
+                    discountedTotal,
+                    savings,
+                    reservationFee,
+                    discount: highestDiscount + '%'
+                });
+                
+                // Update boarding house specific displays
+                const reservationFeeDisplay = document.getElementById('reservationFeeDisplay');
+                const totalFeeDisplay = document.getElementById('totalFeeDisplay');
+                
+                if (reservationFeeDisplay) {
+                    reservationFeeDisplay.textContent = formatCurrency(reservationFee);
+                }
+                if (totalFeeDisplay) {
+                    totalFeeDisplay.innerHTML = `<strong>${formatCurrency(reservationFee)}</strong>`;
+                }
+                
+                // Update summary section with promotion info
+                const nightsText = document.getElementById('nightsText');
+                const totalPrice = document.getElementById('totalPrice');
+                const finalPrice = document.getElementById('finalPrice');
+                
+                if (nightsText) {
+                    if (highestDiscount > 0 && bestPromotion) {
+                        nightsText.innerHTML = `1 month <span style="color: #10b981; font-weight: 600;">(${highestDiscount}% OFF - ${bestPromotion.title})</span>`;
+                    } else {
+                        nightsText.textContent = '1 month';
                     }
                 }
-            }, 500);
+                
+                if (totalPrice) {
+                    if (savings > 0) {
+                        totalPrice.innerHTML = `<span style="text-decoration: line-through; color: #999;">${formatCurrency(originalTotal * 0.08)}</span> ${formatCurrency(reservationFee)}`;
+                    } else {
+                        totalPrice.textContent = formatCurrency(reservationFee);
+                    }
+                }
+                
+                if (finalPrice) {
+                    if (savings > 0) {
+                        finalPrice.innerHTML = `${formatCurrency(reservationFee)} <span style="color: #10b981; font-size: 0.9rem;">(You save ${formatCurrency(savings * 0.08)}!)</span>`;
+                    } else {
+                        finalPrice.textContent = formatCurrency(reservationFee);
+                    }
+                }
+                
+            } else {
+                // HOTEL CALCULATION
+                const checkInInput = document.getElementById('checkInDate');
+                const checkOutInput = document.getElementById('checkOutDate');
+                const guestsSelect = document.getElementById('numberOfGuests');
+                
+                const checkInValue = checkInInput ? checkInInput.value : null;
+                const checkOutValue = checkOutInput ? checkOutInput.value : null;
+                const guests = guestsSelect && guestsSelect.value ? parseInt(guestsSelect.value) : 0;
+                
+                console.log('🏨 Hotel - Dates:', { checkInValue, checkOutValue, guests });
+                
+                if (checkInValue && checkOutValue) {
+                    const checkIn = new Date(checkInValue);
+                    const checkOut = new Date(checkOutValue);
+                    
+                    if (checkOut > checkIn) {
+                        nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+                        
+                        if (pricePerNight > 0 && guests > 0) {
+                            originalTotal = pricePerNight * nights;
+                            discountedTotal = applyDiscount(pricePerNight) * nights;
+                            savings = originalTotal - discountedTotal;
+                        }
+                        
+                        console.log('💰 Hotel Calculation:', { 
+                            pricePerNight, 
+                            nights, 
+                            guests,
+                            originalTotal,
+                            discountedTotal,
+                            savings,
+                            discount: highestDiscount + '%'
+                        });
+                    }
+                }
+                
+                // Update summary section
+                const nightsText = document.getElementById('nightsText');
+                const totalPrice = document.getElementById('totalPrice');
+                const finalPrice = document.getElementById('finalPrice');
+                
+                if (nightsText) {
+                    if (nights > 0) {
+                        let nightsStr = `${nights} night${nights !== 1 ? 's' : ''}`;
+                        if (highestDiscount > 0 && bestPromotion) {
+                            nightsStr += ` <span style="color: #10b981; font-weight: 600;">(${highestDiscount}% OFF - ${bestPromotion.title})</span>`;
+                        }
+                        nightsText.innerHTML = nightsStr;
+                    } else {
+                        nightsText.textContent = '0 nights';
+                    }
+                }
+                
+                if (totalPrice) {
+                    if (savings > 0) {
+                        totalPrice.innerHTML = `<span style="text-decoration: line-through; color: #999;">${formatCurrency(originalTotal)}</span> ${formatCurrency(discountedTotal)}`;
+                    } else {
+                        totalPrice.textContent = formatCurrency(discountedTotal);
+                    }
+                }
+                
+                if (finalPrice) {
+                    if (savings > 0) {
+                        finalPrice.innerHTML = `${formatCurrency(discountedTotal)} <span style="color: #10b981; font-size: 0.9rem;">(You save ${formatCurrency(savings)}!)</span>`;
+                    } else {
+                        finalPrice.textContent = formatCurrency(discountedTotal);
+                    }
+                }
+            }
+            
+            console.log('✅ Final Calculation:', { 
+                originalTotal, 
+                discountedTotal, 
+                savings, 
+                reservationFee, 
+                nights,
+                promotionApplied: savings > 0
+            });
         }
 
-        function initializeBookingForm() {
-            const pricePerNight = /*[[${property.pricePerNight}]]*/ 0;
-            const pricePerMonth = /*[[${property.pricePerMonth}]]*/ 0;
-            const isBoardingHouse = /*[[${property.isBoardingHouseType()}]]*/ false;
-            const isHotel = /*[[${property.isHotelType()}]]*/ false;
-            const availableBeds = /*[[${property.availableBeds}]]*/ 0;
-            const totalCapacity = /*[[${property.totalCapacity}]]*/ 0;
+        // Set up event listeners based on property type
+        if (isBoardingHouse) {
+            console.log('🏠 Setting up Boarding House listeners');
             
-            console.log('💰 Booking Form Init:', { 
-                pricePerNight, 
-                pricePerMonth,
-                isBoardingHouse, 
-                isHotel,
-                availableBeds, 
-                totalCapacity 
-            });
+            const personsSelect = document.getElementById('numberOfPersons');
             
-            function calculateTotal() {
-                let total = 0;
-                let reservationFee = 0;
+            if (personsSelect) {
+                personsSelect.addEventListener('change', function() {
+                    console.log('👥 Persons changed:', this.value);
+                    calculateTotal();
+                });
                 
-                if (isBoardingHouse) {
-                    const personsSelect = document.getElementById('numberOfPersons');
-                    const persons = personsSelect && personsSelect.value ? parseInt(personsSelect.value) : 1;
-                    
-                    // Update hidden reservedBeds field
-                    const hiddenReservedBeds = document.getElementById('hiddenReservedBeds');
-                    if (hiddenReservedBeds) {
-                        hiddenReservedBeds.value = persons;
-                    }
-                    
-                    // ✅ FIXED: Calculate reservation fee (8% of monthly price) only if price is set
-                    if (pricePerMonth > 0) {
-                        reservationFee = pricePerMonth * 0.08;
-                        total = reservationFee; // Only reservation fee is paid online
-                    }
-                    
-                    // Update boarding house specific displays
-                    const reservationFeeDisplay = document.getElementById('reservationFeeDisplay');
-                    const totalFeeDisplay = document.getElementById('totalFeeDisplay');
-                    
-                    if (reservationFeeDisplay) {
-                        reservationFeeDisplay.textContent = `₱${reservationFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                    }
-                    if (totalFeeDisplay) {
-                        totalFeeDisplay.innerHTML = `<strong>₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong>`;
-                    }
-                    
-                    document.getElementById('nightsText').textContent = '1 month';
-                    document.getElementById('totalPrice').textContent = `₱${reservationFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                    document.getElementById('finalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                } else {
-                    const checkIn = new Date(document.getElementById('checkInDate').value);
-                    const checkOut = new Date(document.getElementById('checkOutDate').value);
-                    
-                    if (checkIn && checkOut && checkOut > checkIn) {
-                        const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
-                        const guestsSelect = document.getElementById('numberOfGuests');
-                        const guests = guestsSelect && guestsSelect.value ? parseInt(guestsSelect.value) : 1;
-                        
-                        total = pricePerNight * nights;
-                        
-                        document.getElementById('nightsText').textContent = `${nights} nights`;
-                        document.getElementById('totalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                        document.getElementById('finalPrice').textContent = `₱${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                    } else {
-                        document.getElementById('nightsText').textContent = '0 nights';
-                        document.getElementById('totalPrice').textContent = '₱0.00';
-                        document.getElementById('finalPrice').textContent = '₱0.00';
-                    }
+                if (personsSelect.value) {
+                    calculateTotal();
                 }
-                
-                console.log('📊 Price Calculation:', { total, reservationFee });
-            }
-
-            // Event listeners
-            if (isBoardingHouse) {
-                // For boarding houses - persons selection only
-                const personsSelect = document.getElementById('numberOfPersons');
-                
-                if (personsSelect) {
-                    personsSelect.addEventListener('change', calculateTotal);
-                }
-                
-                // Set default calculation
-                calculateTotal();
             } else {
-                // For hotels - date and guest selection
-                document.getElementById('checkInDate').addEventListener('change', function() {
+                console.error('❌ numberOfPersons select not found');
+            }
+            
+        } else {
+            console.log('🏨 Setting up Hotel listeners');
+            
+            const checkInInput = document.getElementById('checkInDate');
+            const checkOutInput = document.getElementById('checkOutDate');
+            const guestsSelect = document.getElementById('numberOfGuests');
+            
+            if (checkInInput) {
+                checkInInput.addEventListener('change', function() {
+                    console.log('📅 Check-in changed:', this.value);
+                    
                     const checkInDate = new Date(this.value);
                     const checkOutField = document.getElementById('checkOutDate');
-                    const nextDay = new Date(checkInDate);
-                    nextDay.setDate(nextDay.getDate() + 1);
-                    checkOutField.min = nextDay.toISOString().split('T')[0];
                     
-                    if (checkOutField.value && new Date(checkOutField.value) <= checkInDate) {
-                        checkOutField.value = '';
+                    if (checkOutField) {
+                        const nextDay = new Date(checkInDate);
+                        nextDay.setDate(nextDay.getDate() + 1);
+                        checkOutField.min = nextDay.toISOString().split('T')[0];
+                        
+                        if (checkOutField.value && new Date(checkOutField.value) <= checkInDate) {
+                            checkOutField.value = '';
+                            console.log('⚠️ Check-out date cleared (was before check-in)');
+                        }
                     }
                     
                     calculateTotal();
                 });
-                
-                document.getElementById('checkOutDate').addEventListener('change', calculateTotal);
-                
-                const guestsSelect = document.getElementById('numberOfGuests');
-                if (guestsSelect) {
-                    guestsSelect.addEventListener('change', calculateTotal);
-                }
+            } else {
+                console.error('❌ checkInDate input not found');
             }
+            
+            if (checkOutInput) {
+                checkOutInput.addEventListener('change', function() {
+                    console.log('📅 Check-out changed:', this.value);
+                    calculateTotal();
+                });
+            } else {
+                console.error('❌ checkOutDate input not found');
+            }
+            
+            if (guestsSelect) {
+                guestsSelect.addEventListener('change', function() {
+                    console.log('👥 Guests changed:', this.value);
+                    calculateTotal();
+                });
+            } else {
+                console.error('❌ numberOfGuests select not found');
+            }
+        }
 
-            // Form validation before submit
-            document.getElementById('bookingForm').addEventListener('submit', function(e) {
+        // Form validation before submit
+        const bookingForm = document.getElementById('bookingForm');
+        if (bookingForm) {
+            bookingForm.addEventListener('submit', function(e) {
+                console.log('📝 Form submitted, validating...');
+                
                 if (isBoardingHouse) {
-                    const persons = document.getElementById('numberOfPersons').value;
+                    const personsSelect = document.getElementById('numberOfPersons');
+                    const persons = personsSelect ? personsSelect.value : null;
+                    
                     if (!persons || persons < 1) {
                         e.preventDefault();
                         alert('Please select number of persons');
+                        console.log('❌ Validation failed: No persons selected');
                         return false;
                     }
-                    // Additional check for boarding house price
+                    
                     if (pricePerMonth <= 0) {
                         e.preventDefault();
                         alert('This property does not have a valid price set. Please contact the property owner.');
+                        console.log('❌ Validation failed: Invalid price');
                         return false;
                     }
                 } else {
-                    const checkIn = document.getElementById('checkInDate').value;
-                    const checkOut = document.getElementById('checkOutDate').value;
-                    const guests = document.getElementById('numberOfGuests').value;
+                    const checkInInput = document.getElementById('checkInDate');
+                    const checkOutInput = document.getElementById('checkOutDate');
+                    const guestsSelect = document.getElementById('numberOfGuests');
+                    
+                    const checkIn = checkInInput ? checkInInput.value : null;
+                    const checkOut = checkOutInput ? checkOutInput.value : null;
+                    const guests = guestsSelect ? guestsSelect.value : null;
                     
                     if (!checkIn || !checkOut) {
                         e.preventDefault();
                         alert('Please select check-in and check-out dates');
+                        console.log('❌ Validation failed: Missing dates');
                         return false;
                     }
                     
                     if (!guests || guests < 1) {
                         e.preventDefault();
                         alert('Please select number of guests');
+                        console.log('❌ Validation failed: No guests selected');
+                        return false;
+                    }
+                    
+                    if (pricePerNight <= 0) {
+                        e.preventDefault();
+                        alert('This property does not have a valid price set. Please contact the property owner.');
+                        console.log('❌ Validation failed: Invalid price');
                         return false;
                     }
                 }
                 
+                if (highestDiscount > 0 && bestPromotion) {
+                    console.log('🎉 Booking with promotion:', bestPromotion.title, '-', highestDiscount + '% OFF');
+                }
+                
                 console.log('✅ Form validation passed, submitting...');
             });
-
-            calculateTotal();
+        } else {
+            console.error('❌ bookingForm not found');
         }
 
-        // Image gallery functions
-        function changeImage(direction) {
-            if (allImages.length <= 1) return;
+        // Initial calculation on page load
+        console.log('🎬 Running initial calculation...');
+        calculateTotal();
+    }
+
+    // Image gallery functions
+    function changeImage(direction) {
+        if (allImages.length <= 1) return;
+        
+        currentImageIndex = (currentImageIndex + direction + allImages.length) % allImages.length;
+        updateMainImage();
+    }
+
+    function setMainImage(index) {
+        currentImageIndex = index;
+        updateMainImage();
+    }
+
+    function updateMainImage() {
+        const mainImage = document.getElementById('currentMainImage');
+        if (mainImage && allImages[currentImageIndex]) {
+            mainImage.src = allImages[currentImageIndex];
+        }
+    }
+
+    function showAllImages() {
+        const modal = document.getElementById('imageModal');
+        const modalImage = document.getElementById('modalImage');
+        const modalImageCount = document.getElementById('modalImageCount');
+        
+        if (allImages.length > 0) {
+            modalImage.src = allImages[currentImageIndex];
+            modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
+            modal.style.display = 'flex';
             
-            currentImageIndex = (currentImageIndex + direction + allImages.length) % allImages.length;
-            updateMainImage();
+            document.addEventListener('keydown', handleKeyPress);
         }
+    }
 
-        function setMainImage(index) {
-            currentImageIndex = index;
-            updateMainImage();
+    function closeModal() {
+        const modal = document.getElementById('imageModal');
+        modal.style.display = 'none';
+        document.removeEventListener('keydown', handleKeyPress);
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === 'ArrowLeft') {
+            changeImage(-1);
+            updateModalImage();
+        } else if (event.key === 'ArrowRight') {
+            changeImage(1);
+            updateModalImage();
+        } else if (event.key === 'Escape') {
+            closeModal();
         }
+    }
 
-        function updateMainImage() {
-            const mainImage = document.getElementById('currentMainImage');
-            if (mainImage && allImages[currentImageIndex]) {
-                mainImage.src = allImages[currentImageIndex];
-            }
+    function updateModalImage() {
+        const modalImage = document.getElementById('modalImage');
+        const modalImageCount = document.getElementById('modalImageCount');
+        
+        if (modalImage && allImages[currentImageIndex]) {
+            modalImage.src = allImages[currentImageIndex];
+            modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
         }
+    }
 
-        function showAllImages() {
-            const modal = document.getElementById('imageModal');
-            const modalImage = document.getElementById('modalImage');
-            const modalImageCount = document.getElementById('modalImageCount');
-            
-            if (allImages.length > 0) {
-                modalImage.src = allImages[currentImageIndex];
-                modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
-                modal.style.display = 'flex';
-                
-                document.addEventListener('keydown', handleKeyPress);
-            }
-        }
-
-        function closeModal() {
-            const modal = document.getElementById('imageModal');
-            modal.style.display = 'none';
-            document.removeEventListener('keydown', handleKeyPress);
-        }
-
-        function handleKeyPress(event) {
-            if (event.key === 'ArrowLeft') {
-                changeImage(-1);
-                updateModalImage();
-            } else if (event.key === 'ArrowRight') {
-                changeImage(1);
-                updateModalImage();
-            } else if (event.key === 'Escape') {
-                closeModal();
-            }
-        }
-
-        function updateModalImage() {
-            const modalImage = document.getElementById('modalImage');
-            const modalImageCount = document.getElementById('modalImageCount');
-            
-            if (modalImage && allImages[currentImageIndex]) {
-                modalImage.src = allImages[currentImageIndex];
-                modalImageCount.textContent = `${currentImageIndex + 1} / ${allImages.length}`;
-            }
-        }
-
-        // Close modal when clicking outside the image
-        document.getElementById('imageModal').addEventListener('click', function(event) {
+    // Close modal when clicking outside the image
+    const imageModal = document.getElementById('imageModal');
+    if (imageModal) {
+        imageModal.addEventListener('click', function(event) {
             if (event.target === this) {
                 closeModal();
             }
         });
+    }
 
-        // Header scroll effect
-        window.addEventListener('scroll', function() {
-            const header = document.querySelector('.header');
+    // Header scroll effect
+    window.addEventListener('scroll', function() {
+        const header = document.querySelector('.header');
+        if (header) {
             if (window.scrollY > 100) {
                 header.style.background = 'rgba(255, 255, 255, 0.95)';
                 header.style.backdropFilter = 'blur(10px)';
@@ -760,19 +1027,20 @@
                 header.style.background = 'white';
                 header.style.backdropFilter = 'none';
             }
-        });
+        }
+    });
 
-        // Auto-hide alerts after 5 seconds
-        document.addEventListener('DOMContentLoaded', function() {
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(alert => {
-                setTimeout(() => {
-                    alert.style.opacity = '0';
-                    alert.style.transition = 'opacity 0.5s ease';
-                    setTimeout(() => alert.remove(), 500);
-                }, 5000);
-            });
+    // Auto-hide alerts after 5 seconds
+    setTimeout(() => {
+        const alerts = document.querySelectorAll('.alert');
+        alerts.forEach(alert => {
+            alert.style.opacity = '0';
+            alert.style.transition = 'opacity 0.5s ease';
+            setTimeout(() => alert.remove(), 500);
         });
-    </script>
+    }, 5000);
+
+    /*]]>*/
+</script>
 </body>
 </html>

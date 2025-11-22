@@ -31,18 +31,20 @@ public class SecurityConfig {
                                                                 "/", "/home",
                                                                 "/login", "/register", "/register/**", "/verify/**",
                                                                 "/css/**", "/uploads/**", "/js/**", "/images/**",
-                                                                "/webjars/**", "/ws/**", // Added WebSocket and webjars
+                                                                "/webjars/**", "/ws/**",
                                                                 "/properties/**",
                                                                 "/about", "/contact", "/featured",
-                                                                "/api/public/**")
+                                                                "/api/public/**",
+                                                                "/owner/properties/image/**", // ✅ Property images
+                                                                "/admin/pending/*/license" // ✅ FIXED: License images
+                                                                                           // (single wildcard)
+                                                )
                                                 .permitAll()
                                                 .requestMatchers("/admin/**").hasRole("ADMIN")
                                                 .requestMatchers("/owner/**").hasRole("OWNER")
                                                 .requestMatchers("/pending/**").hasRole("PENDING_OWNER")
                                                 .requestMatchers("/guest/**").hasRole("GUEST")
-                                                .requestMatchers("/messages/**", "/api/messages/**").authenticated() // Messages
-                                                                                                                     // require
-                                                                                                                     // auth
+                                                .requestMatchers("/messages/**", "/api/messages/**").authenticated()
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form
                                                 .loginPage("/login")
@@ -72,7 +74,9 @@ public class SecurityConfig {
                                 "/webjars/**",
                                 "/css/**",
                                 "/js/**",
-                                "/images/**");
+                                "/images/**",
+                                "/owner/properties/image/**", // ✅ Property images
+                                "/admin/pending/*/license"); // ✅ FIXED: License images (single wildcard)
         }
 
         @Bean
