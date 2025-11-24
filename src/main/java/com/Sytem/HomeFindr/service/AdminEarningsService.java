@@ -10,13 +10,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.time.LocalDate; // Add this line
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class AdminEarningsService {
@@ -31,6 +29,9 @@ public class AdminEarningsService {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private PropertyService propertyService;
 
     @Transactional
     public AdminEarnings createEarningsRecord(Booking booking) {
@@ -476,5 +477,203 @@ public class AdminEarningsService {
         public void setPendingPayoutCount(long pendingPayoutCount) {
             this.pendingPayoutCount = pendingPayoutCount;
         }
+    }
+
+    // ✅ NEW: For earnings graphs feature
+    public Map<String, Object> getPropertyEarningsData(Long ownerId, Long propertyId, String period) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            logger.info("📊 Loading earnings data for ownerId={}, propertyId={}, period={}", ownerId, propertyId,
+                    period);
+
+            List<AdminEarnings> earnings;
+
+            // ✅ FIX: Handle null or empty propertyId
+            if (propertyId != null && propertyId > 0) {
+                logger.info("🏠 Filtering by specific property: {}", propertyId);
+                earnings = adminEarningsRepository.findByOwnerIdAndPropertyId(ownerId, propertyId);
+            } else {
+                logger.info("🏠 Loading all properties for owner");
+                earnings = getEarningsByOwner(ownerId);
+            }
+
+            logger.info("📈 Found {} earnings records", earnings.size());
+
+            // Filter by period and group data
+            Map<String, BigDecimal> earningsByPeriod = new LinkedHashMap<>();
+            Map<String, BigDecimal> commissionByPeriod = new LinkedHashMap<>();
+
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime startDate;
+
+            switch (period.toLowerCase()) {
+                case "week":
+                    startDate = now.minusDays(7);
+                    break;
+                case "month":
+                    startDate = now.minusMonths(1);
+                    break;
+                case "year":
+                    startDate = now.minusYears(1);
+                    break;
+                default:
+                    startDate = now.minusMonths(1);
+            }
+
+            // Filter earnings by date range and group by period
+            List<AdminEarnings> filteredEarnings = earnings.stream()
+                    .filter(e -> e.getTransactionDate() != null &&
+                            e.getTransactionDate().isAfter(startDate))
+                    .collect(Collectors.toList());
+
+            logger.info("📅 Filtered to {} earnings in date range", filteredEarnings.size());
+
+            // Group by period
+            for (AdminEarnings earning : filteredEarnings) {
+                String periodKey = getPeriodKey(earning.getTransactionDate(), period);
+
+                // Only include paid earnings in total
+                if (earning.getPayoutStatus() == AdminEarnings.PayoutStatus.PAID) {
+                    BigDecimal currentEarnings = earningsByPeriod.getOrDefault(periodKey, BigDecimal.ZERO);
+                    earningsByPeriod.put(periodKey, currentEarnings.add(earning.getOwnerPayout()));
+                }
+
+                // Include all commission
+                BigDecimal currentCommission = commissionByPeriod.getOrDefault(periodKey, BigDecimal.ZERO);
+                commissionByPeriod.put(periodKey, currentCommission.add(earning.getCommissionAmount()));
+            }
+
+            // Fill in missing periods with zero
+            Map<String, BigDecimal> filledEarnings = fillMissingPeriods(earningsByPeriod, period);
+            Map<String, BigDecimal> filledCommission = fillMissingPeriods(commissionByPeriod, period);
+
+            result.put("labels", new ArrayList<>(filledEarnings.keySet()));
+            result.put("earnings", new ArrayList<>(filledEarnings.values()));
+            result.put("commission", new ArrayList<>(filledCommission.values()));
+            result.put("totalEarnings", filledEarnings.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+            result.put("totalCommission", filledCommission.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+
+            logger.info("✅ Successfully generated earnings data");
+
+        } catch (Exception e) {
+            logger.error("❌ Error generating earnings data: {}", e.getMessage(), e);
+            result.put("error", "Failed to generate earnings data: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    // ✅ NEW: For earnings graphs feature
+    public Map<String, Object> getPropertyEarningsBreakdown(Long ownerId) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            logger.info("📊 Loading property breakdown for ownerId={}", ownerId);
+
+            List<Property> properties = propertyService.getPropertiesByOwner(ownerId);
+            logger.info("🏠 Found {} properties", properties.size());
+
+            List<Map<String, Object>> propertyStats = new ArrayList<>();
+
+            for (Property property : properties) {
+                try {
+                    Map<String, Object> stats = new HashMap<>();
+                    List<AdminEarnings> propertyEarnings = adminEarningsRepository.findByOwnerIdAndPropertyId(ownerId,
+                            property.getId());
+
+                    logger.info("📈 Property '{}' has {} earnings records", property.getTitle(),
+                            propertyEarnings.size());
+
+                    BigDecimal totalEarnings = propertyEarnings.stream()
+                            .filter(e -> e.getPayoutStatus() == AdminEarnings.PayoutStatus.PAID)
+                            .map(AdminEarnings::getOwnerPayout)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    BigDecimal pendingEarnings = propertyEarnings.stream()
+                            .filter(e -> e.getPayoutStatus() == AdminEarnings.PayoutStatus.PENDING)
+                            .map(AdminEarnings::getOwnerPayout)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    BigDecimal totalCommission = propertyEarnings.stream()
+                            .map(AdminEarnings::getCommissionAmount)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    long totalBookings = propertyEarnings.size();
+
+                    stats.put("propertyId", property.getId());
+                    stats.put("propertyName", property.getTitle());
+                    stats.put("propertyType", property.getPropertyType().toString());
+                    stats.put("totalEarnings", totalEarnings);
+                    stats.put("pendingEarnings", pendingEarnings);
+                    stats.put("totalCommission", totalCommission);
+                    stats.put("totalBookings", totalBookings);
+
+                    propertyStats.add(stats);
+
+                } catch (Exception e) {
+                    logger.error("❌ Error processing property {}: {}", property.getId(), e.getMessage());
+                }
+            }
+
+            result.put("properties", propertyStats);
+            logger.info("✅ Successfully generated property breakdown");
+
+        } catch (Exception e) {
+            logger.error("❌ Error generating property breakdown: {}", e.getMessage(), e);
+            result.put("error", "Failed to generate property breakdown: " + e.getMessage());
+        }
+
+        return result;
+    }
+
+    // ✅ NEW: Helper methods for earnings graphs feature
+    private String getPeriodKey(LocalDateTime date, String period) {
+        switch (period.toLowerCase()) {
+            case "week":
+                return date.getDayOfWeek().toString().substring(0, 3);
+            case "month":
+                return "Week " + ((date.getDayOfMonth() - 1) / 7 + 1);
+            case "year":
+                return date.getMonth().toString().substring(0, 3);
+            default:
+                return date.toLocalDate().toString();
+        }
+    }
+
+    // ✅ NEW: Helper methods for earnings graphs feature
+    private Map<String, BigDecimal> fillMissingPeriods(Map<String, BigDecimal> data, String period) {
+        Map<String, BigDecimal> filled = new LinkedHashMap<>();
+        List<String> allPeriods = getAllPeriods(period);
+
+        for (String periodKey : allPeriods) {
+            filled.put(periodKey, data.getOrDefault(periodKey, BigDecimal.ZERO));
+        }
+
+        return filled;
+    }
+
+    // ✅ NEW: Helper methods for earnings graphs feature
+    private List<String> getAllPeriods(String period) {
+        List<String> periods = new ArrayList<>();
+
+        switch (period.toLowerCase()) {
+            case "week":
+                periods = Arrays.asList("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN");
+                break;
+            case "month":
+                periods = Arrays.asList("Week 1", "Week 2", "Week 3", "Week 4");
+                break;
+            case "year":
+                periods = Arrays.asList("JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC");
+                break;
+            default:
+                for (int i = 6; i >= 0; i--) {
+                    periods.add(LocalDate.now().minusDays(i).getDayOfWeek().toString().substring(0, 3));
+                }
+        }
+
+        return periods;
     }
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <link rel="stylesheet" th:href="@{/css/owner/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/owner/dashboard.css}">
     <title>Owner Dashboard - HomeFindr</title>
 </head>
 <body>
@@ -105,31 +105,100 @@
             <p>Manage your properties and track your business performance</p>
         </div>
 
-        <!-- Stats Overview -->
-        <div class="stats-overview">
-            <div class="stat-box">
-                <div class="stat-label">This Month's Earnings</div>
-                <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(totalEarnings, 0, 'COMMA', 2, 'POINT')}">₱0</div>
-                <div class="stat-change">From confirmed bookings</div>
-            </div>
+        <!-- Financial Overview -->
+        <div class="content-section">
+            <h3>Financial Overview</h3>
+            <div class="stats-overview">
+                <!-- Wallet Balance - Money you actually have -->
+                <!-- <div class="stat-box wallet-balance">
+                    <div class="stat-label">Wallet Balance</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(walletBalance, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                    <div class="stat-change">Available for withdrawal</div>
+                    <div class="stat-note">Money in your account</div>
+                </div> -->
 
-            <div class="stat-box">
-                <div class="stat-label">Active Properties</div>
-                <div class="stat-value" th:text="${totalProperties}">0</div>
-                <div class="stat-change">Total listed properties</div>
-            </div>
+                <!-- Total Earnings - All-time earnings from bookings -->
+                <div class="stat-box total-earnings">
+                    <div class="stat-label">Total Earnings</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(totalEarnings, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                    <div class="stat-change">All-time confirmed bookings</div>
+                    <!-- <div class="stat-note">Historical earnings</div> -->
+                </div>
 
-            <div class="stat-box">
-                <div class="stat-label">Total Bookings</div>
-                <div class="stat-value" th:text="${totalBookings}">0</div>
-                <div class="stat-change">All-time bookings</div>
-            </div>
+                <!-- Pending Payouts - Money waiting to be processed -->
+                <div class="stat-box pending-payouts">
+                    <div class="stat-label">Pending Payouts</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(pendingPayouts, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                    <div class="stat-change">Awaiting admin processing</div>
+                    <!-- <div class="stat-note">Will be added to wallet soon</div> -->
+                </div>
 
-            <div class="stat-box">
-                <div class="stat-label">Pending Bookings</div>
-                <div class="stat-value" th:text="${pendingBookings}">0</div>
-                <div class="stat-change" th:if="${pendingBookings > 0}">Awaiting confirmation</div>
-                <div class="stat-change" th:unless="${pendingBookings > 0}">No pending bookings</div>
+                <!-- Total Commission - Platform fees -->
+                <!-- <div class="stat-box total-commission">
+                    <div class="stat-label">Platform Commission</div>
+                    <div class="stat-value" th:text="'₱' + ${#numbers.formatDecimal(totalCommission, 0, 'COMMA', 2, 'POINT')}">₱0</div>
+                    <div class="stat-change">15% service fee</div>
+                    <div class="stat-note">Paid to platform</div>
+                </div> -->
+            </div>
+        </div>
+
+        <!-- Property & Booking Stats -->
+        <div class="content-section">
+            <h3>Property & Booking Overview</h3>
+            <div class="stats-overview">
+                <div class="stat-box">
+                    <div class="stat-label">Active Properties</div>
+                    <div class="stat-value" th:text="${totalProperties}">0</div>
+                    <div class="stat-change">Total listed properties</div>
+                </div>
+
+                <div class="stat-box">
+                    <div class="stat-label">Total Bookings</div>
+                    <div class="stat-value" th:text="${totalBookings}">0</div>
+                    <div class="stat-change">All-time bookings</div>
+                </div>
+
+                <div class="stat-box">
+                    <div class="stat-label">Pending Bookings</div>
+                    <div class="stat-value" th:text="${pendingBookings}">0</div>
+                    <div class="stat-change" th:if="${pendingBookings > 0}">Awaiting confirmation</div>
+                    <div class="stat-change" th:unless="${pendingBookings > 0}">No pending bookings</div>
+                </div>
+
+                <div class="stat-box">
+                    <div class="stat-label">Checked-in Guests</div>
+                    <div class="stat-value" th:text="${checkedInGuests}">0</div>
+                    <div class="stat-change">Currently staying</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="content-section">
+            <h3>Quick Actions</h3>
+            <div class="actions-grid">
+                <a th:href="@{/owner/properties}" class="action-card">
+                    <div class="action-icon">🏠</div>
+                    <h4>Manage Properties</h4>
+                    <p>View, edit, or add new properties</p>
+                </a>
+                <a th:href="@{/owner/bookings}" class="action-card">
+                    <div class="action-icon">📅</div>
+                    <h4>Manage Bookings</h4>
+                    <p>Confirm, cancel, or check-in guests</p>
+                </a>
+                <a th:href="@{/owner/earnings}" class="action-card">
+                    <div class="action-icon">💰</div>
+                    <h4>View Earnings</h4>
+                    <p>Detailed financial reports & payouts</p>
+                </a>
+                <a th:href="@{/messages}" class="action-card">
+                    <div class="action-icon">💬</div>
+                    <h4>Messages</h4>
+                    <p th:if="${unreadCount > 0}" th:text="'(' + ${unreadCount} + ' unread)'"></p>
+                    <p th:unless="${unreadCount > 0}">Chat with guests</p>
+                </a>
             </div>
         </div>
 

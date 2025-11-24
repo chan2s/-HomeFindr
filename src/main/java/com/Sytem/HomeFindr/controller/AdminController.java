@@ -531,7 +531,6 @@ public class AdminController {
         logger.info("Admin viewing property details for ID: {}", id);
 
         try {
-            // Use getPropertyById which exists in your PropertyService
             Property property = propertyService.getPropertyById(id);
             if (property == null) {
                 model.addAttribute("error", "Property not found with ID: " + id);
@@ -544,30 +543,33 @@ public class AdminController {
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
             long unreadCount = messageService.getUnreadMessageCount(currentUser.getId());
 
-            // Get active promotions for this property using the service method
+            // Get active promotions for this property
             List<Promotion> activePromotions = promotionService.findActivePromotionsByPropertyId(id);
 
-            // FIXED: Properly handle multiple images from comma-separated string
+            // FIXED: Use the PropertyController endpoint for images (same as guest
+            // template)
             List<String> formattedImageUrls = new ArrayList<>();
 
-            // Add main image with proper path
+            // Add main image with PropertyController endpoint
             if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
                 String mainImageUrl = property.getMainImageUrl();
-                if (!mainImageUrl.startsWith("/") && !mainImageUrl.startsWith("http")) {
-                    formattedImageUrls.add("/property-uploads/" + mainImageUrl);
+                // Use PropertyController endpoint: /owner/properties/image/{filename}
+                if (!mainImageUrl.startsWith("/owner/properties/image/") && !mainImageUrl.startsWith("http")) {
+                    formattedImageUrls.add("/owner/properties/image/" + mainImageUrl);
                 } else {
                     formattedImageUrls.add(mainImageUrl);
                 }
             }
 
-            // FIXED: Handle multiple images from comma-separated string
+            // Handle additional images from comma-separated string
             if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
                 String[] imageUrls = property.getImageUrls().split(",");
                 for (String imageUrl : imageUrls) {
                     String trimmedUrl = imageUrl.trim();
                     if (!trimmedUrl.isEmpty()) {
-                        if (!trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("http")) {
-                            formattedImageUrls.add("/property-uploads/" + trimmedUrl);
+                        // Use PropertyController endpoint for each image
+                        if (!trimmedUrl.startsWith("/owner/properties/image/") && !trimmedUrl.startsWith("http")) {
+                            formattedImageUrls.add("/owner/properties/image/" + trimmedUrl);
                         } else {
                             formattedImageUrls.add(trimmedUrl);
                         }

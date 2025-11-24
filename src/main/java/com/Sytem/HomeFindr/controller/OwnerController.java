@@ -8,7 +8,10 @@ import com.Sytem.HomeFindr.service.MessageService;
 import com.Sytem.HomeFindr.service.PropertyService;
 import com.Sytem.HomeFindr.service.UserService;
 import com.Sytem.HomeFindr.service.WalletService;
+import com.Sytem.HomeFindr.service.AdminEarningsService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
@@ -16,10 +19,13 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Controller
@@ -42,6 +48,9 @@ public class OwnerController {
 
     @Autowired
     private WalletService walletService;
+
+    @Autowired
+    private AdminEarningsService adminEarningsService;
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
@@ -66,6 +75,7 @@ public class OwnerController {
             int checkedInGuests = 0;
             BigDecimal totalEarnings = BigDecimal.ZERO;
             BigDecimal totalCommission = BigDecimal.ZERO;
+            BigDecimal pendingPayouts = BigDecimal.ZERO;
 
             // ✅ FIXED: Use proper stream collection to avoid flatMap issues
             List<Booking> allPropertyBookings = new ArrayList<>();
@@ -82,19 +92,26 @@ public class OwnerController {
                         .filter(Booking::isCheckedIn)
                         .count();
 
-                BigDecimal propertyEarnings = propertyBookings.stream()
-                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
-                                b.getStatus() == Booking.BookingStatus.COMPLETED)
-                        .map(Booking::getOwnerEarnings)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                totalEarnings = totalEarnings.add(propertyEarnings);
-
+                // ✅ FIXED: Only calculate commission (not earnings)
                 BigDecimal propertyCommission = propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
                                 b.getStatus() == Booking.BookingStatus.COMPLETED)
                         .map(Booking::getCommissionAmount)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 totalCommission = totalCommission.add(propertyCommission);
+            }
+
+            // ✅ FIXED: Get BOTH totalEarnings AND pendingPayouts from AdminEarnings
+            try {
+                var ownerPayoutStats = adminEarningsService.getOwnerPayoutStatistics(currentUser.getId());
+                totalEarnings = (BigDecimal) ownerPayoutStats.get("totalPayouts"); // ACTUAL paid out earnings
+                pendingPayouts = (BigDecimal) ownerPayoutStats.get("pendingPayouts"); // Money waiting with admin
+                logger.info("💰 Owner {} - Total Earnings (Paid): ₱{}, Pending Payouts: ₱{}",
+                        currentUser.getEmail(), totalEarnings, pendingPayouts);
+            } catch (Exception e) {
+                logger.error("❌ Error calculating earnings data: {}", e.getMessage());
+                totalEarnings = BigDecimal.ZERO;
+                pendingPayouts = BigDecimal.ZERO;
             }
 
             // Get wallet balance
@@ -106,12 +123,14 @@ public class OwnerController {
             model.addAttribute("totalBookings", totalBookings);
             model.addAttribute("pendingBookings", pendingBookings);
             model.addAttribute("checkedInGuests", checkedInGuests);
-            model.addAttribute("totalEarnings", totalEarnings);
+            model.addAttribute("totalEarnings", totalEarnings); // Now shows ACTUAL paid out earnings
             model.addAttribute("totalCommission", totalCommission);
-            model.addAttribute("walletBalance", walletBalance);
+            model.addAttribute("pendingPayouts", pendingPayouts); // Money waiting with admin
+            model.addAttribute("walletBalance", walletBalance); // Money in wallet
             model.addAttribute("message", "Welcome to your Owner Dashboard!");
 
-            logger.info("Owner {} viewing dashboard", currentUser.getEmail());
+            logger.info("Owner {} viewing dashboard - Wallet: ₱{}, Total Earnings: ₱{}, Pending Payouts: ₱{}",
+                    currentUser.getEmail(), walletBalance, totalEarnings, pendingPayouts);
             return "owner/dashboard";
 
         } catch (Exception e) {
@@ -130,21 +149,17 @@ public class OwnerController {
             User currentUser = userService.findByEmail(currentUsername)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-            // Get owner's properties and calculate earnings
+            // Get owner's properties and calculate commission
             List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
             BigDecimal totalEarnings = BigDecimal.ZERO;
             BigDecimal totalCommission = BigDecimal.ZERO;
+            BigDecimal pendingPayouts = BigDecimal.ZERO;
             int completedBookings = 0;
 
             for (Property property : ownerProperties) {
                 List<Booking> propertyBookings = bookingService.getBookingsByPropertyId(property.getId());
-                BigDecimal propertyEarnings = propertyBookings.stream()
-                        .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
-                                b.getStatus() == Booking.BookingStatus.COMPLETED)
-                        .map(Booking::getOwnerEarnings)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                totalEarnings = totalEarnings.add(propertyEarnings);
 
+                // ✅ FIXED: Only calculate commission (not earnings)
                 BigDecimal propertyCommission = propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
                                 b.getStatus() == Booking.BookingStatus.COMPLETED)
@@ -157,17 +172,29 @@ public class OwnerController {
                         .count();
             }
 
+            // ✅ FIXED: Get BOTH totalEarnings AND pendingPayouts from AdminEarnings
+            try {
+                var ownerPayoutStats = adminEarningsService.getOwnerPayoutStatistics(currentUser.getId());
+                totalEarnings = (BigDecimal) ownerPayoutStats.get("totalPayouts"); // ACTUAL paid out earnings
+                pendingPayouts = (BigDecimal) ownerPayoutStats.get("pendingPayouts"); // Money waiting with admin
+            } catch (Exception e) {
+                logger.error("❌ Error calculating earnings data: {}", e.getMessage());
+                totalEarnings = BigDecimal.ZERO;
+                pendingPayouts = BigDecimal.ZERO;
+            }
+
             // Get wallet balance and transaction history
             BigDecimal walletBalance = walletService.getWalletBalance(currentUser.getId());
             List<com.Sytem.HomeFindr.entity.Transaction> transactions = walletService
                     .getTransactionHistory(currentUser.getId());
 
             model.addAttribute("user", currentUser);
-            model.addAttribute("totalEarnings", totalEarnings);
+            model.addAttribute("totalEarnings", totalEarnings); // Now shows ACTUAL paid out earnings
             model.addAttribute("totalCommission", totalCommission);
+            model.addAttribute("pendingPayouts", pendingPayouts); // Money waiting with admin
             model.addAttribute("completedBookings", completedBookings);
             model.addAttribute("totalProperties", ownerProperties.size());
-            model.addAttribute("walletBalance", walletBalance);
+            model.addAttribute("walletBalance", walletBalance); // Money in wallet
             model.addAttribute("transactions", transactions);
             model.addAttribute("message", "View your earnings and payouts");
 
@@ -177,6 +204,68 @@ public class OwnerController {
             logger.error("Error loading earnings page: {}", e.getMessage());
             model.addAttribute("error", "Error loading earnings");
             return "owner/earnings";
+        }
+    }
+
+    // ✅ NEW: For earnings graphs feature
+    @GetMapping("/earnings/data")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getEarningsData(
+            @RequestParam(required = false) Long propertyId,
+            @RequestParam(defaultValue = "month") String period) {
+
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            logger.info("📊 API Request - /owner/earnings/data - propertyId={}, period={}", propertyId, period);
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            logger.info("✅ User authenticated: {} (ID: {})", currentUser.getEmail(), currentUser.getId());
+
+            Map<String, Object> data = adminEarningsService.getPropertyEarningsData(
+                    currentUser.getId(),
+                    propertyId,
+                    period);
+
+            logger.info("✅ Returning earnings data: {}", data.keySet());
+            return ResponseEntity.ok(data);
+
+        } catch (Exception e) {
+            logger.error("❌ Error getting earnings data: {}", e.getMessage(), e);
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", "Failed to load earnings data: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    // ✅ NEW: For earnings graphs feature
+    @GetMapping("/earnings/property-stats")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getPropertyEarningsStats() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            logger.info("📊 API Request - /owner/earnings/property-stats");
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            logger.info("✅ User authenticated: {} (ID: {})", currentUser.getEmail(), currentUser.getId());
+
+            Map<String, Object> stats = adminEarningsService.getPropertyEarningsBreakdown(currentUser.getId());
+
+            logger.info("✅ Returning property stats: {}", stats.keySet());
+            return ResponseEntity.ok(stats);
+
+        } catch (Exception e) {
+            logger.error("❌ Error getting property earnings stats: {}", e.getMessage(), e);
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", "Failed to load property statistics: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
         }
     }
 

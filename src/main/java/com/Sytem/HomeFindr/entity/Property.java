@@ -278,6 +278,25 @@ public class Property {
         this.updatedAt = LocalDateTime.now();
     }
 
+    // ✅ NEW: Mark property as fully booked regardless of remaining capacity
+    public void markAsFullyBooked() {
+        this.isAvailable = false;
+        if (this.availableBeds != null) {
+            this.availableBeds = 0;
+        }
+        if (this.availableRooms != null) {
+            this.availableRooms = 0;
+        }
+        this.updatedAt = LocalDateTime.now();
+        System.out.println("🔒 Property " + id + " marked as fully booked - Available: " + isAvailable + ", Beds: "
+                + availableBeds + ", Rooms: " + availableRooms);
+    }
+
+    // ✅ NEW: Check if property has any active bookings
+    public boolean hasActiveBookings() {
+        return !isAvailable;
+    }
+
     // ✅ ENHANCED: Check if property is a hotel type
     public boolean isHotelType() {
         return this.propertyType == PropertyType.HOTEL;

@@ -67,4 +67,9 @@ public interface AdminEarningsRepository extends JpaRepository<AdminEarnings, Lo
         @Query("SELECT ae FROM AdminEarnings ae WHERE ae.transactionDate BETWEEN :start AND :end ORDER BY ae.transactionDate DESC")
         List<AdminEarnings> findEarningsBetweenDates(@Param("start") LocalDateTime start,
                         @Param("end") LocalDateTime end);
+
+        // ✅ NEW: For earnings graphs feature
+        @Query("SELECT ae FROM AdminEarnings ae WHERE ae.ownerId = :ownerId AND ae.propertyId = :propertyId ORDER BY ae.transactionDate DESC")
+        List<AdminEarnings> findByOwnerIdAndPropertyId(@Param("ownerId") Long ownerId,
+                        @Param("propertyId") Long propertyId);
 }

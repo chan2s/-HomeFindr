@@ -198,53 +198,26 @@ public class BookingService {
                 }
             }
 
-            // Reserve property resources
-            if (property.isBoardingHouseType()) {
-                if (!property.reserveBeds(numberOfPersons)) {
-                    throw new RuntimeException("Failed to reserve beds");
-                }
-            } else {
-                if (!property.reserveRooms(reservedRooms)) {
-                    throw new RuntimeException("Failed to reserve rooms");
-                }
-            }
+            // ✅ FIXED: AUTOMATICALLY MARK PROPERTY AS FULLY BOOKED TO PREVENT DOUBLE
+            // BOOKING
+            property.markAsFullyBooked();
+            logger.info("🔒 Property {} automatically marked as fully booked to prevent double booking", propertyId);
 
             propertyService.updateProperty(property);
             Booking savedBooking = bookingRepository.save(booking);
 
-            // ✅ FIXED: Process payment to ADMIN wallet
-            processPaymentToAdminWallet(savedBooking);
+            // ✅ FIXED: DO NOT process payment here - payment happens when guest actually
+            // pays!
+            // Payment will be processed in PaymentService.verifyGcashPayment() or
+            // processManualPayment()
 
-            logger.info("✅ Created booking with ID: {} for property: {}", savedBooking.getId(), propertyId);
+            logger.info("✅ Created booking with ID: {} for property: {} - Status: AWAITING_PAYMENT",
+                    savedBooking.getId(), propertyId);
             return savedBooking;
 
         } catch (Exception e) {
             logger.error("❌ Error creating booking: {}", e.getMessage());
             throw e;
-        }
-    }
-
-    // ✅ NEW: Process payment to admin wallet
-    private void processPaymentToAdminWallet(Booking booking) {
-        try {
-            // Get admin user (you might need to adjust this based on your admin
-            // identification)
-            User admin = userService.findAdminUser(); // You'll need to implement this method
-
-            if (admin != null) {
-                BigDecimal amountToAdmin = booking.getDisplayTotalPrice();
-
-                // Add payment to admin wallet
-                walletService.addToWallet(admin.getId(), amountToAdmin,
-                        "Payment for booking #" + booking.getId() + " - " +
-                                (booking.isBoardingHouseReservation() ? "Reservation Fee" : "Hotel Booking"));
-
-                logger.info("💰 Payment of ₱{} added to admin wallet for booking {}", amountToAdmin, booking.getId());
-            } else {
-                logger.warn("⚠️ Admin user not found - payment not added to wallet");
-            }
-        } catch (Exception e) {
-            logger.error("❌ Error processing payment to admin wallet: {}", e.getMessage());
         }
     }
 
@@ -352,7 +325,6 @@ public class BookingService {
 
         // ✅ ENHANCED: Check if booking can be cancelled based on your policy
         if (!canCancelBooking(bookingId)) {
-            // Get detailed validation to understand why it can't be cancelled
             Map<String, Object> validation = validateCancellation(bookingId);
             List<String> reasons = (List<String>) validation.get("reasons");
             String errorMessage = "This booking cannot be cancelled. ";
@@ -369,7 +341,7 @@ public class BookingService {
         booking.setRefundAmount(refundAmount);
         booking.markAsCancelled(reason);
 
-        // Release property resources
+        // ✅ NEW: Release property and mark it as available again
         Property property = booking.getProperty();
         if (property.isBoardingHouseType()) {
             property.releaseBeds(
@@ -377,38 +349,42 @@ public class BookingService {
         } else {
             property.releaseRooms(booking.getReservedRooms());
         }
+        property.markAsAvailable();
         propertyService.updateProperty(property);
 
-        // ✅ FIXED: Process refund from admin wallet if needed
-        if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-            processRefundFromAdminWallet(booking, refundAmount);
+        // ✅ FIXED: Process refund from admin wallet ONLY if payment was made
+        if (refundAmount.compareTo(BigDecimal.ZERO) > 0 && booking.isPaid()) {
+            try {
+                User admin = userService.findAdminUser();
+                if (admin != null) {
+                    // Deduct refund from admin wallet
+                    walletService.deductFromWallet(admin.getId(), refundAmount,
+                            "Refund for cancelled booking #" + booking.getId());
+
+                    // Add refund to guest wallet
+                    walletService.addToWallet(booking.getUser().getId(), refundAmount,
+                            "Refund for cancelled booking #" + booking.getId());
+
+                    logger.info(
+                            "💰 Refund of ₱{} processed - Deducted from admin wallet, added to guest wallet for booking {}",
+                            refundAmount, booking.getId());
+                } else {
+                    logger.warn("⚠️ Admin user not found - refund not processed for booking {}", booking.getId());
+                }
+            } catch (Exception e) {
+                logger.error("❌ Error processing refund for booking {}: {}", booking.getId(), e.getMessage());
+                // Continue with cancellation even if wallet operations fail
+            }
         }
 
         Booking cancelledBooking = bookingRepository.save(booking);
 
-        // Log cancellation details
         logger.info("✅ SUCCESS: Cancelled booking {} with refund: ₱{}", bookingId, refundAmount);
         logger.info("📋 Cancellation details - Status: {}, Checked In: {}, Reason: {}",
                 booking.getStatus(), booking.isCheckedIn(), reason);
         logger.info("📋 Cancellation policy applied: {}", booking.getDetailedCancellationInfo());
 
         return cancelledBooking;
-    }
-
-    // ✅ NEW: Process refund from admin wallet
-    private void processRefundFromAdminWallet(Booking booking, BigDecimal refundAmount) {
-        try {
-            User admin = userService.findAdminUser();
-            if (admin != null) {
-                // Deduct from admin wallet for refund
-                walletService.deductFromWallet(admin.getId(), refundAmount,
-                        "Refund for cancelled booking #" + booking.getId());
-                logger.info("💰 Refund of ₱{} processed from admin wallet for booking {}", refundAmount,
-                        booking.getId());
-            }
-        } catch (Exception e) {
-            logger.error("❌ Error processing refund from admin wallet: {}", e.getMessage());
-        }
     }
 
     // ✅ NEW: Check-in guest
@@ -469,6 +445,7 @@ public class BookingService {
         } else {
             property.releaseRooms(booking.getReservedRooms());
         }
+        property.markAsAvailable();
         propertyService.updateProperty(property);
 
         booking.setStatus(Booking.BookingStatus.COMPLETED);
@@ -483,14 +460,11 @@ public class BookingService {
         return booking.getCancellationPolicyDescription();
     }
 
-    // ✅ ENHANCED: Cancellation eligibility with comprehensive conditions and
-    // detailed logging
     public boolean canCancelBooking(Long bookingId) {
         try {
             Booking booking = bookingRepository.findById(bookingId)
                     .orElseThrow(() -> new RuntimeException("Booking not found"));
 
-            // Check all cancellation conditions based on your Booking entity logic
             boolean isCancellableStatus = (booking.getStatus() == Booking.BookingStatus.PENDING ||
                     booking.getStatus() == Booking.BookingStatus.CONFIRMED ||
                     booking.getStatus() == Booking.BookingStatus.RESERVED);
@@ -501,7 +475,6 @@ public class BookingService {
 
             boolean canCancel = isCancellableStatus && isNotCheckedIn && (canFullRefund || canPartialRefund);
 
-            // Detailed logging for debugging
             logger.info("🔍 CANCELLATION DEBUG for booking {}:", bookingId);
             logger.info("   - Status: {}", booking.getStatus());
             logger.info("   - Checked in: {}", booking.isCheckedIn());
@@ -511,7 +484,6 @@ public class BookingService {
             logger.info("   - Can partial refund: {}", canPartialRefund);
             logger.info("   - Final can cancel: {}", canCancel);
 
-            // Log detailed cancellation info
             if (booking.isHotelBooking()) {
                 LocalDate today = LocalDate.now();
                 long daysUntilCheckIn = ChronoUnit.DAYS.between(today, booking.getCheckInDate());
@@ -536,7 +508,6 @@ public class BookingService {
         }
     }
 
-    // ✅ NEW: Enhanced cancellation validation with detailed reasons
     public Map<String, Object> validateCancellation(Long bookingId) {
         Map<String, Object> validation = new HashMap<>();
         try {
@@ -546,7 +517,6 @@ public class BookingService {
             boolean canCancel = true;
             List<String> reasons = new java.util.ArrayList<>();
 
-            // Check all cancellation conditions
             if (!(booking.getStatus() == Booking.BookingStatus.PENDING ||
                     booking.getStatus() == Booking.BookingStatus.CONFIRMED ||
                     booking.getStatus() == Booking.BookingStatus.RESERVED)) {
@@ -573,7 +543,6 @@ public class BookingService {
                 canCancel = false;
                 reasons.add("Cancellation period has expired");
 
-                // Add more specific reason
                 if (booking.isHotelBooking()) {
                     LocalDate today = LocalDate.now();
                     long daysUntilCheckIn = ChronoUnit.DAYS.between(today, booking.getCheckInDate());
@@ -603,7 +572,6 @@ public class BookingService {
         return validation;
     }
 
-    // ✅ NEW: Get detailed cancellation information
     public Map<String, Object> getCancellationDetails(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
@@ -620,7 +588,6 @@ public class BookingService {
         details.put("canFullRefund", booking.canCancelWithFullRefund());
         details.put("canPartialRefund", booking.canCancelWithPartialRefund());
 
-        // Get validation details
         Map<String, Object> validation = validateCancellation(bookingId);
         details.put("validation", validation);
 
@@ -676,8 +643,8 @@ public class BookingService {
         booking.setCommissionAmount(booking.calculateCommission());
         booking.setOwnerEarnings(booking.calculateOwnerEarnings());
 
-        // Process payment to admin wallet
-        processPaymentToAdminWallet(booking);
+        // ✅ FIXED: DO NOT process payment to wallet here
+        // Payment processing is handled by PaymentService.processManualPayment()
 
         // Auto-confirm if fully paid
         if (amount.compareTo(booking.getTotalPrice()) >= 0) {
@@ -689,7 +656,8 @@ public class BookingService {
         }
 
         Booking paidBooking = bookingRepository.save(booking);
-        logger.info("✅ Manual payment processed for booking {}: ₱{} via {}", bookingId, amount, paymentMethod);
+        logger.info("✅ Manual payment processed for booking {}: ₱{} via {} - Wallet will be updated by PaymentService",
+                bookingId, amount, paymentMethod);
         return paidBooking;
     }
 
@@ -756,6 +724,7 @@ public class BookingService {
                 } else {
                     property.releaseRooms(booking.getReservedRooms());
                 }
+                property.markAsAvailable();
                 propertyService.updateProperty(property);
 
                 logger.info("🔄 Cleaned up expired booking: {}", booking.getId());

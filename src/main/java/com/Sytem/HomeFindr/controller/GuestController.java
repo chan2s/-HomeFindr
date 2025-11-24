@@ -613,20 +613,6 @@ public class GuestController {
             Booking booking = bookingService.createBooking(user, propertyId, checkIn, checkOut,
                     numberOfGuests, reservedBeds, reservedRooms, numberOfPersons);
 
-            // ✅ FIXED: Automatically decrement available beds for boarding houses
-            if (property.isBoardingHouseType()) {
-                boolean bedsReserved = property.reserveBeds(numberOfPersons);
-                if (!bedsReserved) {
-                    redirectAttributes.addFlashAttribute("error",
-                            "Failed to reserve beds. Please try again.");
-                    return "redirect:/guest/property/" + propertyId;
-                }
-                // Save the updated property with decremented beds
-                propertyService.updateProperty(property);
-                logger.info("✅ Reserved {} beds for property {}. Remaining: {}",
-                        numberOfPersons, propertyId, property.getAvailableBeds());
-            }
-
             logger.info("✅ Booking created successfully: ID {}", booking.getId());
 
             // ✅ NEW: Show appropriate success message based on property type
@@ -639,10 +625,11 @@ public class GuestController {
                                 "Reservation fee (8% of monthly rent): ₱" + reservationFee + ". " +
                                 "Monthly rent of ₱" + monthlyPrice
                                 + " will be paid directly to the owner upon check-in. " +
+                                "Property is now marked as booked to prevent double booking. " +
                                 "Redirecting to payment...");
             } else {
                 redirectAttributes.addFlashAttribute("success",
-                        "Booking created successfully! Redirecting to payment...");
+                        "Booking created successfully! Property is now marked as booked to prevent double booking. Redirecting to payment...");
             }
 
             // Redirect to payment page

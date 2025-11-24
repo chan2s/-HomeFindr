@@ -31,7 +31,16 @@ public class WalletService {
     // ✅ NEW: Add to wallet method (alias for depositToWallet)
     @Transactional
     public Transaction addToWallet(Long userId, BigDecimal amount, String description) {
-        return depositToWallet(userId, amount, description);
+        try {
+            User user = userService.getUserById(userId).orElse(null);
+            String userRole = user != null ? user.getRole().name() : "UNKNOWN";
+            logger.info("🔍 DEBUG WALLET - Adding ₱{} to {} (ID: {}) - {}",
+                    amount, userRole, userId, description);
+            return depositToWallet(userId, amount, description);
+        } catch (Exception e) {
+            logger.error("❌ Error in addToWallet for user {}: {}", userId, e.getMessage());
+            throw new RuntimeException("Failed to add to wallet: " + e.getMessage());
+        }
     }
 
     // ✅ NEW: Deduct from wallet method (alias for withdrawFromWallet)
@@ -337,6 +346,20 @@ public class WalletService {
         } catch (Exception e) {
             logger.error("❌ Error refunding commission for booking {}: {}", booking.getId(), e.getMessage());
             throw new RuntimeException("Failed to refund commission: " + e.getMessage());
+        }
+    }
+
+    // In WalletService.java - Add this method to check for existing transactions
+    public boolean hasTransactionForBooking(Long userId, Long bookingId, Transaction.TransactionType type) {
+        try {
+            List<Transaction> transactions = getTransactionHistory(userId);
+            return transactions.stream()
+                    .anyMatch(t -> t.getBooking() != null &&
+                            t.getBooking().getId().equals(bookingId) &&
+                            t.getType() == type);
+        } catch (Exception e) {
+            logger.error("❌ Error checking transactions for booking {}: {}", bookingId, e.getMessage());
+            return false;
         }
     }
 }

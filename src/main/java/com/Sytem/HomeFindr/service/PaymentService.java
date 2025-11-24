@@ -1,6 +1,8 @@
 package com.Sytem.HomeFindr.service;
 
 import com.Sytem.HomeFindr.entity.Booking;
+import com.Sytem.HomeFindr.entity.Transaction;
+import com.Sytem.HomeFindr.entity.Wallet;
 import com.Sytem.HomeFindr.repository.BookingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -102,6 +105,7 @@ public class PaymentService {
         Booking booking = bookingOpt.get();
 
         if (booking.isPaid()) {
+            logger.info("⚠️ Booking {} is already paid, returning existing booking", bookingId);
             return booking;
         }
 
@@ -109,11 +113,10 @@ public class PaymentService {
             throw new RuntimeException("Payment time has expired. Please create a new booking.");
         }
 
-        // ✅ FIXED: Mark as paid first (this calculates commission and owner earnings)
+        // ✅ FIXED: Let markAsPaid() handle ALL amount calculations
         booking.markAsPaid();
-
-        // Set payment status and update booking
         booking.setPaymentStatus(Booking.PaymentStatus.PAID);
+        booking.setPaidAt(LocalDateTime.now());
 
         // Auto-confirm the booking based on property type
         if (booking.getProperty().isBoardingHouseType()) {
@@ -128,8 +131,21 @@ public class PaymentService {
 
         Booking savedBooking = bookingRepository.save(booking);
 
-        // ✅ FIXED: Process payment to admin wallet using correct method
+        // ✅ FIXED: Process payment to admin wallet AFTER booking is properly set up
+        logger.info("💰 Processing payment to admin wallet for booking: {}", bookingId);
         processPaymentToAdminWallet(savedBooking);
+
+        // ✅ DEBUG: Check owner wallet balance after payment
+        try {
+            var owner = userService.getUserById(savedBooking.getProperty().getOwner().getId()).orElse(null);
+            if (owner != null) {
+                BigDecimal ownerBalance = walletService.getWalletBalance(owner.getId());
+                logger.info("🔍 DEBUG OWNER BALANCE - Owner {} balance after payment: ₱{}",
+                        owner.getEmail(), ownerBalance);
+            }
+        } catch (Exception e) {
+            logger.error("❌ Error checking owner balance: {}", e.getMessage());
+        }
 
         // ✅ FIXED: Create admin earnings record for ALL payments
         try {
@@ -145,27 +161,33 @@ public class PaymentService {
         return savedBooking;
     }
 
-    // ✅ FIXED: Process payment to admin wallet using correct method
+    // ✅ FIXED: Process payment to admin wallet ONLY - NO owner payments here
     private void processPaymentToAdminWallet(Booking booking) {
         try {
             // Get admin user
             var admin = userService.findAdminUser();
 
             if (admin != null) {
-                BigDecimal amountToAdmin = booking.getAmountPaid();
+                BigDecimal amountToAdmin = booking.getAmountPaid(); // ✅ CORRECT!
 
-                // ✅ FIXED: Use addToWallet method instead of undefined method
+                // ✅ FIXED: ALWAYS process payment to admin - NO duplicate check
+                logger.info("💰 Processing payment of ₱{} to admin wallet for booking {}",
+                        amountToAdmin, booking.getId());
+
+                // ✅ FIXED: Use addToWallet method to add payment to admin wallet ONLY
                 walletService.addToWallet(admin.getId(), amountToAdmin,
                         "Payment for booking #" + booking.getId() + " - " +
                                 (booking.isBoardingHouseReservation() ? "Reservation Fee" : "Hotel Booking"));
 
-                logger.info("💰 Payment of ₱{} added to admin wallet for booking {}", amountToAdmin, booking.getId());
+                logger.info("✅ Payment of ₱{} successfully added to admin wallet for booking {}",
+                        amountToAdmin, booking.getId());
             } else {
-                logger.warn("⚠️ Admin user not found - payment not added to wallet");
+                logger.error("❌ Admin user not found - cannot process payment to admin wallet");
+                throw new RuntimeException("Admin user not found - payment processing failed");
             }
         } catch (Exception e) {
             logger.error("❌ Error processing payment to admin wallet: {}", e.getMessage());
-            // Don't fail the payment if wallet processing fails
+            throw new RuntimeException("Failed to process payment to admin: " + e.getMessage());
         }
     }
 
@@ -188,7 +210,7 @@ public class PaymentService {
         return bookingOpt.get().getPaymentStatus();
     }
 
-    // ✅ FIXED: Process manual payment with admin wallet integration
+    // ✅ FIXED: Process manual payment with admin wallet integration ONLY
     @Transactional
     public Booking processManualPayment(Long bookingId, BigDecimal amount, String paymentMethod) {
         Optional<Booking> bookingOpt = bookingRepository.findById(bookingId);
@@ -197,7 +219,8 @@ public class PaymentService {
         }
         Booking booking = bookingOpt.get();
 
-        booking.setAmountPaid(amount);
+        // ✅ FIXED: Let markAsPaid() handle ALL amount calculations
+        booking.markAsPaid();
         booking.setPaymentStatus(Booking.PaymentStatus.PAID);
         booking.setPaidAt(java.time.LocalDateTime.now());
 
@@ -210,10 +233,6 @@ public class PaymentService {
             booking.setPaymentMethod(Booking.PaymentMethod.BANK_TRANSFER);
         }
 
-        // Calculate commission and owner earnings
-        booking.setCommissionAmount(booking.calculateCommission());
-        booking.setOwnerEarnings(booking.calculateOwnerEarnings());
-
         // Auto-confirm if fully paid
         if (amount.compareTo(booking.getTotalPrice()) >= 0) {
             if (booking.getProperty().isBoardingHouseType()) {
@@ -225,7 +244,8 @@ public class PaymentService {
 
         Booking paidBooking = bookingRepository.save(booking);
 
-        // ✅ FIXED: Process payment to admin wallet for manual payments too
+        // ✅ FIXED: Process payment to admin wallet AFTER booking is saved
+        logger.info("💰 Processing manual payment to admin wallet for booking: {}", bookingId);
         processPaymentToAdminWallet(paidBooking);
 
         // Create admin earnings record
@@ -238,5 +258,23 @@ public class PaymentService {
 
         logger.info("✅ Manual payment processed for booking {}: ₱{} via {}", bookingId, amount, paymentMethod);
         return paidBooking;
+    }
+
+    // ✅ NEW: Check if payment was already processed to admin
+    public boolean isPaymentProcessedToAdmin(Booking booking) {
+        try {
+            var admin = userService.findAdminUser();
+            if (admin != null) {
+                // Check if there's a recent transaction for this booking to admin
+                // This is a simplified check - you might want to implement a more robust check
+                Wallet adminWallet = walletService.getWalletByUserId(admin.getId());
+                // For now, we'll assume payment needs to be processed
+                return false;
+            }
+            return false;
+        } catch (Exception e) {
+            logger.error("❌ Error checking if payment was processed to admin: {}", e.getMessage());
+            return false;
+        }
     }
 }

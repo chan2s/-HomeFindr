@@ -295,6 +295,11 @@
             color: #004085;
         }
 
+        .status-booked {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
         .payment-status {
             padding: 4px 8px;
             border-radius: 12px;
@@ -679,6 +684,7 @@
             <div class="filter-tab" onclick="filterBookings('pending')">Pending</div>
             <div class="filter-tab" onclick="filterBookings('confirmed')">Confirmed</div>
             <div class="filter-tab" onclick="filterBookings('reserved')">Reserved</div>
+            <div class="filter-tab" onclick="filterBookings('booked')">Booked</div>
             <div class="filter-tab" onclick="filterBookings('cancelled')">Cancelled</div>
             <div class="filter-tab" onclick="filterBookings('completed')">Completed</div>
         </div>
@@ -686,7 +692,7 @@
         <!-- Bookings List -->
         <div class="bookings-grid">
             <div th:each="booking : ${bookings}" class="booking-card" 
-                 th:attr="data-status=${booking.status.toString().toLowerCase()}, data-checkedin=${booking.checkedIn}">
+                 th:attr="data-status=${booking.property.isHotelType() ? (booking.status.toString() == 'CONFIRMED' ? 'booked' : booking.status.toString().toLowerCase()) : (booking.status.toString() == 'CONFIRMED' ? 'reserved' : booking.status.toString().toLowerCase())}, data-checkedin=${booking.checkedIn}">
                 <!-- Property Image -->
                 <img th:if="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}" 
                      th:src="@{${booking.property.mainImageUrl.startsWith('/') ? booking.property.mainImageUrl : '/properties/' + booking.property.mainImageUrl}}" 
@@ -724,7 +730,7 @@
                             <th:block th:if="${booking.property.isHotelType()}">
                                 <div class="booking-capacity">
                                     <i class="fas fa-door-closed"></i>
-                                    <span th:text="${booking.reservedRooms} + ' room(s) reserved'">0 room(s) reserved</span>
+                                    <span th:text="${booking.reservedRooms} + ' room(s) booked'">0 room(s) booked</span>
                                 </div>
                             </th:block>
                         </div>
@@ -741,8 +747,14 @@
                     </div>
                     
                     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                        <div class="booking-status" th:classappend="'status-' + ${booking.status.toString().toLowerCase()}">
-                            <span th:text="${booking.status}">Status</span>
+                        <!-- FIXED: Correct Thymeleaf expression syntax -->
+                        <div class="booking-status" 
+                             th:classappend="${(booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED') ? 'status-booked' : 
+                                            (booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED') ? 'status-reserved' : 
+                                            'status-' + booking.status.toString().toLowerCase()}">
+                            <span th:if="${booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED'}">BOOKED</span>
+                            <span th:if="${booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'}">RESERVED</span>
+                            <span th:if="${booking.status.toString() != 'CONFIRMED'}" th:text="${booking.status}">Status</span>
                         </div>
                         
                         <!-- Check-in Status - FIXED: Handle null values -->

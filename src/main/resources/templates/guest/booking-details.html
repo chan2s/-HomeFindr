@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Details - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 70px;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .logo span {
+            color: #764ba2;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 30px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: #667eea;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-logout {
+            background: transparent;
+            color: #ff4757;
+            border: 2px solid #ff4757;
+        }
+
+        .btn-logout:hover {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e84151;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #2ed573;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #ffa502;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e59400;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        /* Main Content */
+        .main-container {
+            max-width: 1200px;
+            margin: 100px auto 50px;
+            padding: 0 20px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #333;
+            font-weight: 700;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+
+        .back-link:hover {
+            color: #764ba2;
+        }
+
+        /* Alerts */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-color: #ffc107;
+            color: #856404;
+        }
+
+        /* Booking Details Layout */
+        .booking-details-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 30px;
+        }
+
+        @media (max-width: 968px) {
+            .booking-details-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Property Section */
+        .property-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f1f3f4;
+        }
+
+        .property-header {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .property-header {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .property-image {
+            width: 100%;
+            height: 150px;
+            border-radius: 10px;
+            object-fit: cover;
+        }
+
+        .property-info h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .property-type {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #e7f3ff;
+            color: #004085;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .property-address {
+            color: #666;
+            font-size: 1rem;
+            margin-bottom: 15px;
+        }
+
+        .property-features {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .feature {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Booking Info */
+        .booking-info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .info-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .info-card p {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        /* Status Badges */
+        .status-badges {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-confirmed {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-reserved {
+            background: #e7f3ff;
+            color: #004085;
+        }
+
+        .status-booked {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .payment-status {
+            background: #e7f3ff;
+            color: #004085;
+        }
+
+        .checkin-status {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .checkin-checked {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        /* Price Breakdown */
+        .price-breakdown {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        .price-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .price-row:last-child {
+            border-bottom: none;
+        }
+
+        .price-row.total {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #333;
+            border-top: 2px solid #667eea;
+            padding-top: 15px;
+        }
+
+        .price-label {
+            color: #666;
+        }
+
+        .price-value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .discount {
+            color: #28a745;
+        }
+
+        .original-price {
+            text-decoration: line-through;
+            color: #999;
+            margin-right: 10px;
+        }
+
+        /* Actions Section */
+        .actions-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            height: fit-content;
+            position: sticky;
+            top: 120px;
+        }
+
+        .actions-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .action-btn {
+            width: 100%;
+            justify-content: center;
+        }
+
+        /* Cancellation Policy */
+        .cancellation-policy {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .cancellation-policy h4 {
+            color: #856404;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .cancellation-policy p {
+            color: #856404;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        /* Contact Info */
+        .contact-info {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            margin-top: 25px;
+        }
+
+        .contact-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .contact-item i {
+            color: #667eea;
+            font-size: 1.2rem;
+        }
+
+        /* Mobile Menu */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #333;
+        }
+
+        .mobile-nav {
+            display: none;
+            position: fixed;
+            top: 70px;
+            left: 0;
+            width: 100%;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            z-index: 999;
+            padding: 20px;
+        }
+
+        .mobile-nav.active {
+            display: block;
+        }
+
+        .mobile-nav-links {
+            list-style: none;
+        }
+
+        .mobile-nav-links li {
+            margin-bottom: 15px;
+        }
+
+        .mobile-nav-links a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            display: block;
+            padding: 10px 0;
+            border-bottom: 1px solid #eaeaea;
+        }
+
+        .mobile-nav-links a.active {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1001;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .mobile-menu-btn {
+                display: block;
+            }
+
+            .page-header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .property-header {
+                grid-template-columns: 1fr;
+            }
+
+            .booking-info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .status-badges {
+                justify-content: center;
+            }
+
+            .actions-section {
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+            
+            <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}" class="active">My Bookings</a></li>
+                <li><a th:href="@{/guest/wallet}">Wallet</a></li>
+                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+
+            <button class="mobile-menu-btn" id="mobileMenuBtn">
+                <i class="fas fa-bars"></i>
+            </button>
+
+            <div class="user-menu">
+                <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
+                <a th:href="@{/logout}" class="btn btn-logout">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </nav>
+
+        <!-- Mobile Navigation -->
+        <div class="mobile-nav" id="mobileNav">
+            <ul class="mobile-nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}" class="active">My Bookings</a></li>
+                <li><a th:href="@{/guest/wallet}">Wallet</a></li>
+                <li><a th:href="@{/guest/favorites}">Favorites</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Back Link -->
+        <a th:href="@{/guest/bookings}" class="back-link">
+            <i class="fas fa-arrow-left"></i> Back to My Bookings
+        </a>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">Booking Details</h1>
+            <div class="status-badges">
+                <div class="status-badge" 
+                     th:classappend="${booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED'} ? 'status-booked' : 
+                                    ${booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'} ? 'status-reserved' : 
+                                    'status-' + booking.status.toString().toLowerCase()}">
+                    <span th:if="${booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED'}">BOOKED</span>
+                    <span th:if="${booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'}">RESERVED</span>
+                    <span th:if="${booking.status.toString() != 'CONFIRMED'}" th:text="${booking.status}">Status</span>
+                </div>
+                <div class="status-badge payment-status" th:text="${booking.paymentStatus}">Payment</div>
+                <div th:if="${booking.checkedIn != null and booking.checkedIn}" class="status-badge checkin-checked">
+                    <i class="fas fa-check-circle"></i> Checked In
+                </div>
+                <div th:if="${booking.checkedIn == null or !booking.checkedIn}" class="status-badge checkin-status">
+                    <i class="fas fa-clock"></i> Not Checked In
+                </div>
+            </div>
+        </div>
+
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle"></i> 
+            <span th:text="${success}"></span>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i> 
+            <span th:text="${error}"></span>
+        </div>
+
+        <div th:if="${warning}" class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i> 
+            <span th:text="${warning}"></span>
+        </div>
+
+        <div class="booking-details-layout">
+            <!-- Left Column - Booking Details -->
+            <div>
+                <!-- Property Information -->
+                <section class="property-section">
+                    <h2 class="section-title">Property Information</h2>
+                    <div class="property-header">
+                        <img th:if="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}" 
+                             th:src="@{${booking.property.mainImageUrl.startsWith('/') ? booking.property.mainImageUrl : '/properties/' + booking.property.mainImageUrl}}" 
+                             th:alt="${booking.property.title}" 
+                             class="property-image">
+                        <img th:unless="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}"
+                             src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                             th:alt="${booking.property.title}" 
+                             class="property-image">
+                        
+                        <div class="property-info">
+                            <h2 th:text="${booking.property.title}">Property Title</h2>
+                            <div class="property-type" th:text="${booking.property.propertyType}">Property Type</div>
+                            <p class="property-address" th:text="${booking.property.address}">Property Address</p>
+                            <div class="property-features">
+                                <div class="feature">
+                                    <i class="fas fa-users"></i>
+                                    <span th:text="${booking.property.maxCapacity} + ' guests'">0 guests</span>
+                                </div>
+                                <div th:if="${booking.property.isHotelType()}" class="feature">
+                                    <i class="fas fa-door-closed"></i>
+                                    <span th:text="${booking.property.availableRooms} + ' rooms'">0 rooms</span>
+                                </div>
+                                <div th:if="${booking.property.isBoardingHouseType()}" class="feature">
+                                    <i class="fas fa-bed"></i>
+                                    <span th:text="${booking.property.availableBeds} + ' beds'">0 beds</span>
+                                </div>
+                                <div class="feature">
+                                    <i class="fas fa-bath"></i>
+                                    <span th:text="${booking.property.bathrooms} + ' bathrooms'">0 bathrooms</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Booking Information -->
+                <section class="property-section">
+                    <h2 class="section-title">Booking Information</h2>
+                    
+                    <div class="booking-info-grid">
+                        <div class="info-card">
+                            <h3>Check-in Date</h3>
+                            <p th:text="${#temporals.format(booking.checkInDate, 'EEEE, MMMM dd, yyyy')}">Date</p>
+                        </div>
+                        <div class="info-card">
+                            <h3>Check-out Date</h3>
+                            <p th:text="${#temporals.format(booking.checkOutDate, 'EEEE, MMMM dd, yyyy')}">Date</p>
+                        </div>
+                        <div class="info-card">
+                            <h3>Number of Nights</h3>
+                            <p th:text="${booking.numberOfNights} + ' nights'">0 nights</p>
+                        </div>
+                        <div class="info-card">
+                            <h3>Number of Guests</h3>
+                            <p th:text="${booking.numberOfGuests} + ' guests'">0 guests</p>
+                        </div>
+                    </div>
+
+                    <div th:if="${booking.property.isBoardingHouseType()}" class="info-card">
+                        <h3>Reserved Beds</h3>
+                        <p th:text="${booking.reservedBeds} + ' bed(s)'">0 bed(s)</p>
+                    </div>
+
+                    <div th:if="${booking.property.isHotelType()}" class="info-card">
+                        <h3>Reserved Rooms</h3>
+                        <p th:text="${booking.reservedRooms} + ' room(s)'">0 room(s)</p>
+                    </div>
+
+                    <div th:if="${booking.paymentReference != null}" class="info-card">
+                        <h3>Payment Reference</h3>
+                        <p th:text="${booking.paymentReference}">Reference</p>
+                    </div>
+
+                    <div th:if="${booking.paidAt != null}" class="info-card">
+                        <h3>Paid At</h3>
+                        <p th:text="${#temporals.format(booking.paidAt, 'MMM dd, yyyy HH:mm')}">Date</p>
+                    </div>
+                </section>
+
+                <!-- Price Breakdown -->
+                <section class="property-section">
+                    <h2 class="section-title">Price Breakdown</h2>
+                    
+                    <div class="price-breakdown">
+                        <div th:if="${booking.appliedPromotion != null}" class="price-row">
+                            <span class="price-label">Original Price</span>
+                            <span class="price-value">
+                                <span class="original-price" 
+                                      th:with="discountFactor=${1 - (booking.appliedPromotion.discountPercentage / 100)}"
+                                      th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice / discountFactor, 0, 'COMMA', 2, 'POINT')}">
+                                    ₱0
+                                </span>
+                            </span>
+                        </div>
+                        
+                        <div th:if="${booking.appliedPromotion != null}" class="price-row">
+                            <span class="price-label">Promotion Discount</span>
+                            <span class="price-value discount" th:text="'-' + ${booking.appliedPromotion.discountPercentage} + '%'">-0%</span>
+                        </div>
+
+                        <div class="price-row">
+                            <span class="price-label" th:text="${booking.property.isBoardingHouseType() ? 'Reservation Fee' : 'Total Amount'}">
+                                Total Amount
+                            </span>
+                            <span class="price-value" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                        </div>
+
+                        <div th:if="${booking.commissionAmount != null and booking.commissionAmount > 0}" class="price-row">
+                            <span class="price-label">Commission</span>
+                            <span class="price-value" th:text="'₱' + ${#numbers.formatDecimal(booking.commissionAmount, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                        </div>
+
+                        <div th:if="${booking.ownerEarnings != null and booking.ownerEarnings > 0}" class="price-row">
+                            <span class="price-label">Owner Earnings</span>
+                            <span class="price-value" th:text="'₱' + ${#numbers.formatDecimal(booking.ownerEarnings, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                        </div>
+
+                        <div th:if="${booking.refundAmount != null and booking.refundAmount > 0}" class="price-row">
+                            <span class="price-label">Refund Amount</span>
+                            <span class="price-value" style="color: #28a745;" 
+                                  th:text="'₱' + ${#numbers.formatDecimal(booking.refundAmount, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                        </div>
+
+                        <div class="price-row total">
+                            <span class="price-label">Amount Paid</span>
+                            <span class="price-value" th:text="'₱' + ${#numbers.formatDecimal(booking.amountPaid, 0, 'COMMA', 2, 'POINT')}">₱0</span>
+                        </div>
+                    </div>
+
+                    <div th:if="${booking.appliedPromotion != null}" class="booking-promo" style="margin-top: 15px; padding: 10px; background: #f0f4ff; border-radius: 8px;">
+                        <i class="fas fa-tag"></i> 
+                        <strong>Promotion Applied:</strong> 
+                        <span th:text="${booking.appliedPromotion.title} + ' (' + ${booking.appliedPromotion.discountPercentage} + '% discount)'"></span>
+                    </div>
+                </section>
+
+                <!-- Contact Information -->
+                <section class="contact-info">
+                    <h2 class="section-title">Contact Information</h2>
+                    <div class="contact-grid">
+                        <div class="contact-item">
+                            <i class="fas fa-user"></i>
+                            <div>
+                                <strong>Property Owner</strong>
+                                <div th:text="${booking.property.owner.fullName}">Owner Name</div>
+                            </div>
+                        </div>
+                        <div class="contact-item">
+                            <i class="fas fa-envelope"></i>
+                            <div>
+                                <strong>Email</strong>
+                                <div th:text="${booking.property.owner.email}">owner@email.com</div>
+                            </div>
+                        </div>
+                        <div th:if="${booking.property.owner.phone != null}" class="contact-item">
+                            <i class="fas fa-phone"></i>
+                            <div>
+                                <strong>Phone</strong>
+                                <div th:text="${booking.property.owner.phone}">Phone Number</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column - Actions -->
+            <div class="actions-section">
+                <h2 class="section-title">Booking Actions</h2>
+                
+                <div class="actions-grid">
+                    <!-- Pay Button for Pending Payments -->
+                    <th:block th:if="${booking.paymentStatus.toString() == 'PENDING' and booking.status.toString() != 'CANCELLED'}">
+                        <form th:action="@{/guest/bookings/{id}/pay(id=${booking.id})}" method="post" style="width: 100%;">
+                            <button type="submit" class="btn btn-success action-btn">
+                                <i class="fas fa-credit-card"></i> Pay Now
+                            </button>
+                        </form>
+                    </th:block>
+
+                    <!-- Cancel Button -->
+                    <th:block th:if="${(booking.status.toString() == 'PENDING' or booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED') and (booking.checkedIn == null or !booking.checkedIn)}">
+                        <button type="button" class="btn btn-danger action-btn cancel-booking-btn" 
+                                th:attr="data-booking-id=${booking.id}">
+                            <i class="fas fa-times"></i> 
+                            <span th:if="${booking.status.toString() == 'PENDING'}">Cancel Booking</span>
+                            <span th:if="${booking.status.toString() == 'CONFIRMED' or booking.status.toString() == 'RESERVED'}">Cancel Booking</span>
+                        </button>
+                    </th:block>
+
+                    <!-- View Property -->
+                    <a th:href="@{/guest/properties/{id}(id=${booking.property.id})}" 
+                       class="btn btn-primary action-btn">
+                        <i class="fas fa-eye"></i> View Property
+                    </a>
+
+                    <!-- Contact Owner -->
+                    <a th:href="@{'mailto:' + ${booking.property.owner.email}}" 
+                       class="btn btn-secondary action-btn">
+                        <i class="fas fa-envelope"></i> Contact Owner
+                    </a>
+
+                    <!-- View Cancellation Policy -->
+                    <button type="button" class="btn btn-warning action-btn policy-btn" 
+                            th:attr="data-policy=${booking.getCancellationPolicyDescription()}">
+                        <i class="fas fa-info-circle"></i> View Policy
+                    </button>
+                </div>
+
+                <!-- Cancellation Policy Preview -->
+                <div class="cancellation-policy">
+                    <h4><i class="fas fa-exclamation-triangle"></i> Cancellation Policy</h4>
+                    <p th:text="${#strings.abbreviate(booking.getCancellationPolicyDescription(), 200)}">Policy preview...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cancel Booking Modal -->
+    <div id="cancelModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Cancel Booking</h3>
+                <button class="close-modal" onclick="closeCancelModal()">&times;</button>
+            </div>
+            <form id="cancelForm" method="post">
+                <div class="form-group">
+                    <label for="cancellationReason">Reason for cancellation (optional):</label>
+                    <textarea id="cancellationReason" name="cancellationReason" placeholder="Please provide a reason for cancellation..."></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeCancelModal()">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Confirm Cancellation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Policy Modal -->
+    <div id="policyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Cancellation Policy</h3>
+                <button class="close-modal" onclick="closePolicyModal()">&times;</button>
+            </div>
+            <div id="policyContent" style="white-space: pre-line; line-height: 1.6; max-height: 400px; overflow-y: auto;"></div>
+            <div class="modal-actions" style="margin-top: 20px;">
+                <button type="button" class="btn btn-primary" onclick="closePolicyModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Add header background on scroll
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('.header');
+            if (window.scrollY > 100) {
+                header.style.background = 'rgba(255, 255, 255, 0.95)';
+                header.style.backdropFilter = 'blur(10px)';
+            } else {
+                header.style.background = 'white';
+                header.style.backdropFilter = 'none';
+            }
+        });
+
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.opacity = '0';
+                    alert.style.transition = 'opacity 0.5s ease';
+                    setTimeout(() => alert.remove(), 500);
+                }, 5000);
+            });
+        });
+
+        // Mobile menu toggle
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const mobileNav = document.getElementById('mobileNav');
+        
+        mobileMenuBtn.addEventListener('click', function() {
+            mobileNav.classList.toggle('active');
+        });
+
+        // Close mobile menu when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.nav-container') && mobileNav.classList.contains('active')) {
+                mobileNav.classList.remove('active');
+            }
+        });
+
+        // Modal functions
+        let currentBookingId = null;
+
+        // Handle cancel button clicks
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.cancel-booking-btn')) {
+                const button = e.target.closest('.cancel-booking-btn');
+                const bookingId = button.getAttribute('data-booking-id');
+                
+                currentBookingId = bookingId;
+                
+                // Show warning for confirmed bookings
+                if (confirm('⚠️ CANCELLATION NOTICE\n\nAre you sure you want to cancel this booking?\n\n• Cancellation fees may apply\n• Refund amount depends on cancellation policy\n• Please review the cancellation policy before proceeding\n\nDo you want to continue?')) {
+                    showCancelModal(bookingId);
+                }
+            }
+            
+            // Handle policy button clicks
+            if (e.target.closest('.policy-btn')) {
+                const button = e.target.closest('.policy-btn');
+                const policy = button.getAttribute('data-policy');
+                showPolicyModal(policy);
+            }
+        });
+
+        function showCancelModal(bookingId) {
+            const modal = document.getElementById('cancelModal');
+            const form = document.getElementById('cancelForm');
+            form.action = `/guest/bookings/${bookingId}/cancel`;
+            modal.style.display = 'block';
+        }
+
+        function closeCancelModal() {
+            const modal = document.getElementById('cancelModal');
+            modal.style.display = 'none';
+            document.getElementById('cancellationReason').value = '';
+            currentBookingId = null;
+        }
+
+        function showPolicyModal(policy) {
+            const modal = document.getElementById('policyModal');
+            const content = document.getElementById('policyContent');
+            content.textContent = policy;
+            modal.style.display = 'block';
+        }
+
+        function closePolicyModal() {
+            const modal = document.getElementById('policyModal');
+            modal.style.display = 'none';
+        }
+
+        // Close modals when clicking outside
+        window.addEventListener('click', function(event) {
+            const cancelModal = document.getElementById('cancelModal');
+            const policyModal = document.getElementById('policyModal');
+            
+            if (event.target === cancelModal) {
+                closeCancelModal();
+            }
+            if (event.target === policyModal) {
+                closePolicyModal();
+            }
+        });
+
+        console.log('Booking details page loaded successfully');
+    </script>
+</body>
+</html>
