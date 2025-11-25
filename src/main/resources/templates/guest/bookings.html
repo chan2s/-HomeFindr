@@ -860,6 +860,14 @@
                             <i class="fas fa-info-circle"></i> Policy
                         </button>
                     </th:block>
+
+                    <!-- ✅ FIXED: Simple Review Button without ReviewService -->
+                    <th:block th:if="${booking.status.toString() == 'COMPLETED' and booking.checkedOut}">
+                        <a th:href="@{/guest/reviews/create/{id}(id=${booking.id})}" 
+                           class="btn btn-primary">
+                            <i class="fas fa-star"></i> Write Review
+                        </a>
+                    </th:block>
                 </div>
             </div>
         </div>

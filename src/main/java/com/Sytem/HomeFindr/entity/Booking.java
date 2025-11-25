@@ -616,4 +616,10 @@ public class Booking {
                 ", isBoardingHouse=" + isBoardingHouseReservation() +
                 '}';
     }
+
+    public boolean canUserReview() {
+        return this.status == BookingStatus.COMPLETED &&
+                this.checkedOut &&
+                this.checkedOutAt != null;
+    }
 }

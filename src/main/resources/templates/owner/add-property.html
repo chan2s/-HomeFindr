@@ -11,7 +11,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     
     <style>
-        /* Your existing CSS styles remain the same */
+        /* Your existing CSS styles remain exactly the same */
         * {
             margin: 0;
             padding: 0;
@@ -610,6 +610,14 @@
                               placeholder="Describe your property... What makes it special? What amenities are included?"
                               th:text="${description}"></textarea>
                     <div class="form-help">Be detailed about features, amenities, and what guests can expect</div>
+                </div>
+
+                <!-- Hotel Name Field - ADDED FOR HOTEL GROUPING -->
+                <div id="hotelNameField" class="form-group" style="display: none;">
+                    <label for="hotelName">Hotel Name *</label>
+                    <input type="text" id="hotelName" name="hotelName" 
+                           placeholder="e.g., Grand Manila Hotel, Seaside Resort">
+                    <div class="form-help">Enter the name of your hotel. This will group all rooms from the same hotel together.</div>
                 </div>
 
                 <!-- ENHANCED LOCATION SECTION WITH LEAFLET MAP -->
@@ -1216,6 +1224,7 @@
             const capacityDisplay = document.getElementById('capacityDisplay');
             const hotelPriceField = document.getElementById('hotelPriceField');
             const boardingHousePriceField = document.getElementById('boardingHousePriceField');
+            const hotelNameField = document.getElementById('hotelNameField');
 
             // Hide all fields first
             if (bhFields) bhFields.style.display = 'none';
@@ -1223,6 +1232,7 @@
             if (capacityDisplay) capacityDisplay.style.display = 'none';
             if (hotelPriceField) hotelPriceField.style.display = 'none';
             if (boardingHousePriceField) boardingHousePriceField.style.display = 'none';
+            if (hotelNameField) hotelNameField.style.display = 'none';
 
             // Show relevant fields based on property type
             if (propertyType === 'BOARDING_HOUSE') {
@@ -1232,6 +1242,7 @@
             } else if (propertyType === 'HOTEL') {
                 if (hotelFields) hotelFields.style.display = 'block';
                 if (hotelPriceField) hotelPriceField.style.display = 'block';
+                if (hotelNameField) hotelNameField.style.display = 'block';
             }
         }
 
@@ -1271,6 +1282,16 @@
                 e.preventDefault();
                 alert('Please select a property type');
                 return;
+            }
+
+            // Hotel name validation
+            if (propertyType === 'HOTEL') {
+                const hotelName = document.getElementById('hotelName').value;
+                if (!hotelName || hotelName.trim() === '') {
+                    e.preventDefault();
+                    alert('Please enter a hotel name');
+                    return;
+                }
             }
 
             // Price validation based on property type

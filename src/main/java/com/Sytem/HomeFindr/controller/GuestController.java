@@ -5,6 +5,7 @@ import com.Sytem.HomeFindr.entity.User;
 import com.Sytem.HomeFindr.entity.Booking;
 import com.Sytem.HomeFindr.entity.Promotion;
 import com.Sytem.HomeFindr.service.PropertyService;
+import com.Sytem.HomeFindr.service.ReviewService;
 import com.Sytem.HomeFindr.service.UserService;
 import com.Sytem.HomeFindr.service.BookingService;
 import com.Sytem.HomeFindr.service.PromotionService;
@@ -26,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +45,8 @@ public class GuestController {
 
     @Autowired
     private UserService userService;
-
+    @Autowired
+    private ReviewService reviewService;
     @Autowired
     private BookingService bookingService;
 
@@ -1008,6 +1011,76 @@ public class GuestController {
             return String.format("Found %d available properties", properties.size());
         } catch (Exception e) {
             return "Error getting properties: " + e.getMessage();
+        }
+    }
+
+    // ✅ NEW: View all rooms for a specific hotel
+    @GetMapping("/hotel/{hotelName}")
+    public String viewHotelRooms(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String hotelName,
+            Model model) {
+        try {
+            logger.info("🔍 Viewing all rooms for hotel: {}", hotelName);
+
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            model.addAttribute("user", user);
+
+            // Get all available properties for this hotel
+            List<Property> hotelProperties = propertyService.getPropertiesByHotelName(hotelName);
+            logger.info("🏨 Found {} properties for hotel: {}", hotelProperties.size(), hotelName);
+
+            // Fix image URLs for guest access - use /properties/ path
+            for (Property property : hotelProperties) {
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    // Extract just the filename (remove any path prefixes)
+                    String filename = property.getMainImageUrl();
+                    if (filename.contains("/")) {
+                        filename = filename.substring(filename.lastIndexOf("/") + 1);
+                    }
+                    if (filename.contains("\\")) {
+                        filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                    }
+                    property.setMainImageUrl("/properties/" + filename);
+                }
+
+                // Also fix all image URLs in the imageUrls field
+                if (property.getImageUrls() != null && !property.getImageUrls().isEmpty()) {
+                    String[] imageUrls = property.getImageUrls().split(",");
+                    List<String> fixedUrls = new ArrayList<>();
+                    for (String url : imageUrls) {
+                        String trimmedUrl = url.trim();
+                        if (!trimmedUrl.isEmpty()) {
+                            // Extract just the filename
+                            String filename = trimmedUrl;
+                            if (filename.contains("/")) {
+                                filename = filename.substring(filename.lastIndexOf("/") + 1);
+                            }
+                            if (filename.contains("\\")) {
+                                filename = filename.substring(filename.lastIndexOf("\\") + 1);
+                            }
+                            fixedUrls.add("/properties/" + filename);
+                        }
+                    }
+                    property.setImageUrls(String.join(",", fixedUrls));
+                }
+            }
+
+            model.addAttribute("hotelName", hotelName);
+            model.addAttribute("properties", hotelProperties);
+            model.addAttribute("propertiesCount", hotelProperties.size());
+
+            return "guest/hotel-rooms";
+        } catch (Exception e) {
+            logger.error("❌ ERROR in viewHotelRooms for hotel {}: ", hotelName, e);
+            return "redirect:/guest/search?error=Unable to load hotel rooms";
         }
     }
 }

@@ -21,12 +21,15 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(fileUrlPath);
 
-        // For property images
+        // For property images - serve from both root and properties subfolder
         String propertyFileUrlPath = "file:" + propertyUploadDir.replace("\\", "/") + "/";
-        registry.addResourceHandler("/property-uploads/**")
-                .addResourceLocations(propertyFileUrlPath);
+        registry.addResourceHandler("/properties/**")
+                .addResourceLocations(
+                        propertyFileUrlPath,
+                        propertyFileUrlPath + "properties/");
 
         System.out.println("Serving registration files from: " + fileUrlPath);
         System.out.println("Serving property files from: " + propertyFileUrlPath);
+        System.out.println("Also serving property files from: " + propertyFileUrlPath + "properties/");
     }
 }

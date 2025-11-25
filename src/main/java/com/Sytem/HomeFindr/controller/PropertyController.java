@@ -403,6 +403,7 @@ public class PropertyController {
             @RequestParam(required = false) Integer bathrooms,
             @RequestParam(required = false) Integer maxGuests,
             @RequestParam("images") MultipartFile[] images,
+            @RequestParam(required = false) String hotelName, // ADD THIS LINE
             Principal principal,
             RedirectAttributes redirectAttributes) {
 
@@ -412,6 +413,7 @@ public class PropertyController {
         logger.info("Received property type: {}", propertyType);
         logger.info("Received room count: {}, beds per room: {}, rent type: {}", roomCount, bedsPerRoom, rentType);
         logger.info("Received {} images", images != null ? images.length : 0);
+        logger.info("Received hotel name: {}", hotelName); // ADD THIS LINE
 
         try {
             // ✅ FIXED: Enhanced image validation and processing
@@ -433,7 +435,7 @@ public class PropertyController {
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                                     pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
                                     bedrooms, bathrooms,
-                                    maxGuests, latitude, longitude);
+                                    maxGuests, latitude, longitude, hotelName);
                             return "redirect:/owner/properties/add";
                         }
 
@@ -445,7 +447,7 @@ public class PropertyController {
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                                     pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
                                     bedrooms, bathrooms,
-                                    maxGuests, latitude, longitude);
+                                    maxGuests, latitude, longitude, hotelName);
                             return "redirect:/owner/properties/add";
                         }
 
@@ -462,7 +464,7 @@ public class PropertyController {
                     preserveFormData(redirectAttributes, title, description, address, city, location, province,
                             pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
                             bathrooms,
-                            maxGuests, latitude, longitude);
+                            maxGuests, latitude, longitude, hotelName);
                     return "redirect:/owner/properties/add";
                 }
 
@@ -503,7 +505,7 @@ public class PropertyController {
                             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                                     pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType,
                                     bedrooms, bathrooms,
-                                    maxGuests, latitude, longitude);
+                                    maxGuests, latitude, longitude, hotelName);
                             return "redirect:/owner/properties/add";
                         }
                     }
@@ -515,7 +517,7 @@ public class PropertyController {
                     preserveFormData(redirectAttributes, title, description, address, city, location, province,
                             pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
                             bathrooms,
-                            maxGuests, latitude, longitude);
+                            maxGuests, latitude, longitude, hotelName);
                     return "redirect:/owner/properties/add";
                 }
             } else {
@@ -523,7 +525,7 @@ public class PropertyController {
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
                         pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
                         bathrooms, maxGuests,
-                        latitude, longitude);
+                        latitude, longitude, hotelName);
                 return "redirect:/owner/properties/add";
             }
 
@@ -642,7 +644,7 @@ public class PropertyController {
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
                         pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
                         bathrooms, maxGuests,
-                        latitude, longitude);
+                        latitude, longitude, hotelName);
                 return "redirect:/owner/properties/add";
             } catch (IllegalArgumentException e) {
                 logger.error("❌ Price validation failed: {}", e.getMessage());
@@ -650,7 +652,7 @@ public class PropertyController {
                 preserveFormData(redirectAttributes, title, description, address, city, location, province,
                         pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms,
                         bathrooms, maxGuests,
-                        latitude, longitude);
+                        latitude, longitude, hotelName);
                 return "redirect:/owner/properties/add";
             }
 
@@ -670,6 +672,12 @@ public class PropertyController {
 
             // Set property type
             property.setPropertyType(parsedPropertyType);
+
+            // ADD THIS SECTION - Set hotel name for hotel properties
+            if (parsedPropertyType == Property.PropertyType.HOTEL && hotelName != null && !hotelName.trim().isEmpty()) {
+                property.setHotelName(hotelName.trim());
+                logger.info("🏨 Set hotel name: {}", hotelName);
+            }
 
             // ✅ NEW: Set boarding house specific fields
             if (parsedPropertyType == Property.PropertyType.BOARDING_HOUSE) {
@@ -725,7 +733,7 @@ public class PropertyController {
             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                     pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms, bathrooms,
                     maxGuests,
-                    latitude, longitude);
+                    latitude, longitude, hotelName);
             return "redirect:/owner/properties/add";
 
         } catch (Exception e) {
@@ -734,7 +742,7 @@ public class PropertyController {
             preserveFormData(redirectAttributes, title, description, address, city, location, province,
                     pricePerNight, pricePerMonth, propertyType, roomCount, bedsPerRoom, rentType, bedrooms, bathrooms,
                     maxGuests,
-                    latitude, longitude);
+                    latitude, longitude, hotelName);
             return "redirect:/owner/properties/add";
         }
     }
@@ -1124,7 +1132,8 @@ public class PropertyController {
             String title, String description, String address,
             String city, String location, String province, String pricePerNight,
             String pricePerMonth, String propertyType, Integer roomCount, Integer bedsPerRoom, String rentType,
-            Integer bedrooms, Integer bathrooms, Integer maxGuests, Double latitude, Double longitude) {
+            Integer bedrooms, Integer bathrooms, Integer maxGuests, Double latitude, Double longitude,
+            String hotelName) {
 
         redirectAttributes.addAttribute("title", title);
         redirectAttributes.addAttribute("description", description);
@@ -1138,7 +1147,7 @@ public class PropertyController {
         redirectAttributes.addAttribute("roomCount", roomCount);
         redirectAttributes.addAttribute("bedsPerRoom", bedsPerRoom);
         redirectAttributes.addAttribute("rentType", rentType);
-
+        redirectAttributes.addAttribute("hotelName", hotelName);
         if (bedrooms != null)
             redirectAttributes.addAttribute("bedrooms", bedrooms);
         if (bathrooms != null)

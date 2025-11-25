@@ -19,13 +19,13 @@
             --text-light: #ffffff;
             --text-dark: #1f2937;
             --text-muted: #6b7280;
-            --bg-main: #f4f6f9;
+            --bg-main: #f8fafc;
             --card-bg: #ffffff;
             --border: #e5e7eb;
             --success: #22c55e;
             --warning: #f59e0b;
             --danger: #ef4444;
-            --nav-bg: #1e2139;
+            --nav-bg: #ffffff;
         }
 
         body {
@@ -36,20 +36,23 @@
         /* Top Navigation */
         .top-nav {
             background: var(--nav-bg);
-            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-            position: sticky;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            position: fixed;
             top: 0;
+            left: 0;
+            right: 0;
             z-index: 1000;
+            height: 70px;
         }
 
         .nav-container {
-            max-width: 1600px;
+            max-width: 1400px;
             margin: 0 auto;
             padding: 0 32px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 70px;
+            height: 100%;
         }
 
         .nav-left {
@@ -61,27 +64,27 @@
         .logo-section {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
         }
 
         .logo-img {
             width: 42px;
             height: 42px;
             object-fit: contain;
-            border-radius: 8px;
+            border-radius: 10px;
         }
 
         .logo-text {
-            color: var(--text-light);
+            color: var(--text-dark);
             font-size: 22px;
-            font-weight: 600;
-            letter-spacing: -0.3px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
         }
 
         .nav-menu {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .nav-link {
@@ -89,23 +92,23 @@
             align-items: center;
             gap: 10px;
             padding: 10px 18px;
-            border-radius: 8px;
-            color: rgba(255,255,255,0.7);
+            border-radius: 10px;
+            color: var(--text-muted);
             text-decoration: none;
-            font-size: 14.5px;
-            font-weight: 500;
-            transition: all 0.15s;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
             position: relative;
         }
 
         .nav-link:hover {
-            background: rgba(255,255,255,0.1);
-            color: var(--text-light);
+            background: #f1f5f9;
+            color: var(--text-dark);
         }
 
         .nav-link.active {
             background: var(--primary);
-            color: var(--text-light);
+            color: white;
         }
 
         .nav-link i {
@@ -115,18 +118,23 @@
         .nav-badge {
             background: var(--danger);
             color: white;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 10px;
-            min-width: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 7px;
+            border-radius: 12px;
+            min-width: 18px;
             text-align: center;
+        }
+
+        .nav-link.active .nav-badge {
+            background: rgba(255,255,255,0.9);
+            color: var(--primary);
         }
 
         .nav-right {
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 16px;
         }
 
         .user-profile {
@@ -134,9 +142,9 @@
             align-items: center;
             gap: 12px;
             padding: 8px 14px;
-            background: rgba(255,255,255,0.08);
             border-radius: 10px;
-            border: 1px solid rgba(255,255,255,0.1);
+            border: 1px solid var(--border);
+            background: white;
         }
 
         .user-avatar {
@@ -155,113 +163,115 @@
         .user-details .name {
             font-size: 14px;
             font-weight: 600;
-            color: var(--text-light);
+            color: var(--text-dark);
         }
 
         .user-details .role {
             font-size: 12px;
-            color: rgba(255,255,255,0.6);
+            color: var(--text-muted);
         }
 
         .logout-btn {
-            background: rgba(255,255,255,0.08);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: var(--text-light);
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--text-dark);
             padding: 10px 18px;
-            border-radius: 8px;
+            border-radius: 10px;
             cursor: pointer;
-            font-weight: 500;
+            font-weight: 600;
             font-size: 14px;
             display: flex;
             align-items: center;
             gap: 8px;
-            transition: all 0.15s;
+            transition: all 0.2s;
         }
 
         .logout-btn:hover {
             background: var(--danger);
             border-color: var(--danger);
+            color: white;
         }
 
-        /* Mobile Menu Toggle */
         .mobile-menu-btn {
             display: none;
-            background: rgba(255,255,255,0.08);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: var(--text-light);
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--text-dark);
             padding: 10px;
             border-radius: 8px;
             cursor: pointer;
-            font-size: 20px;
+            font-size: 18px;
         }
 
         /* Main Content */
         .main-content {
-            max-width: 1600px;
-            margin: 0 auto;
+            margin-left: 260px;
+            margin-top: 72px;
             padding: 32px;
+            min-height: calc(100vh - 72px);
         }
 
         .page-header {
             margin-bottom: 32px;
+            display: none;
         }
 
         .page-header h1 {
-            font-size: 28px;
+            font-size: 32px;
             font-weight: 700;
             color: var(--text-dark);
-            margin-bottom: 4px;
+            margin-bottom: 8px;
         }
 
         .page-subtitle {
             color: var(--text-muted);
-            font-size: 14px;
+            font-size: 15px;
         }
 
         /* Stats Grid */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 22px;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
             margin-bottom: 32px;
         }
 
         .stat-card {
             background: var(--card-bg);
             border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 22px 24px;
-            transition: all 0.2s;
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.3s;
         }
 
         .stat-card:hover {
-            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            transform: translateY(-4px);
+            border-color: transparent;
         }
 
         .stat-top {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            margin-bottom: 16px;
+            margin-bottom: 20px;
         }
 
         .stat-label {
-            font-size: 13px;
-            font-weight: 500;
+            font-size: 14px;
+            font-weight: 600;
             color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.2px;
         }
 
         .stat-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 10px;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 19px;
+            font-size: 20px;
         }
 
         .stat-icon.pending {
@@ -285,10 +295,10 @@
         }
 
         .stat-value {
-            font-size: 34px;
+            font-size: 36px;
             font-weight: 700;
             color: var(--text-dark);
-            margin-bottom: 6px;
+            margin-bottom: 8px;
             line-height: 1;
         }
 
@@ -306,13 +316,13 @@
         }
 
         .stat-trend i {
-            font-size: 11px;
+            font-size: 10px;
         }
 
         /* Alerts */
         .alert {
-            padding: 14px 18px;
-            border-radius: 10px;
+            padding: 16px 20px;
+            border-radius: 12px;
             margin-bottom: 24px;
             display: flex;
             align-items: center;
@@ -337,22 +347,24 @@
         .content-card {
             background: var(--card-bg);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: 16px;
             overflow: hidden;
             margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
         }
 
         .card-header {
-            padding: 20px 26px;
+            padding: 24px 28px;
             border-bottom: 1px solid var(--border);
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: #fafbfc;
         }
 
         .card-title {
-            font-size: 18px;
-            font-weight: 600;
+            font-size: 20px;
+            font-weight: 700;
             color: var(--text-dark);
         }
 
@@ -360,11 +372,14 @@
             color: var(--primary);
             text-decoration: none;
             font-size: 14px;
-            font-weight: 500;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .view-link:hover {
-            text-decoration: underline;
+            color: var(--primary-dark);
         }
 
         /* Table */
@@ -382,27 +397,22 @@
         }
 
         th {
-            padding: 14px 26px;
+            padding: 16px 28px;
             text-align: left;
             font-weight: 600;
-            font-size: 12px;
+            font-size: 13px;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 0.4px;
-            border-bottom: 1px solid var(--border);
+            letter-spacing: 0.5px;
         }
 
         td {
-            padding: 18px 26px;
-            border-bottom: 1px solid #f3f4f6;
-        }
-
-        tbody tr:last-child td {
-            border-bottom: none;
+            padding: 20px 28px;
+            border-top: 1px solid #f3f4f6;
         }
 
         tbody tr {
-            transition: background 0.12s;
+            transition: background 0.15s;
         }
 
         tbody tr:hover {
@@ -412,32 +422,32 @@
         .user-cell {
             display: flex;
             align-items: center;
-            gap: 13px;
+            gap: 14px;
         }
 
         .user-avatar-sm {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
             font-weight: 600;
-            font-size: 14px;
+            font-size: 15px;
             flex-shrink: 0;
         }
 
         .user-info {
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 4px;
         }
 
         .user-name {
             font-weight: 600;
-            font-size: 14px;
+            font-size: 15px;
             color: var(--text-dark);
         }
 
@@ -449,17 +459,15 @@
         .badge {
             display: inline-flex;
             align-items: center;
-            padding: 6px 13px;
-            border-radius: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
             font-size: 12px;
             font-weight: 600;
-            border: 1px solid;
         }
 
         .badge-pending {
             background: #fffbeb;
             color: #d97706;
-            border-color: #fef3c7;
         }
 
         .license-link {
@@ -469,11 +477,11 @@
             font-size: 14px;
             display: inline-flex;
             align-items: center;
-            gap: 7px;
+            gap: 8px;
         }
 
         .license-link:hover {
-            text-decoration: underline;
+            color: var(--primary-dark);
         }
 
         .actions {
@@ -483,94 +491,88 @@
         }
 
         .btn {
-            padding: 8px 14px;
-            border: 1px solid;
-            border-radius: 6px;
+            padding: 9px 16px;
+            border: none;
+            border-radius: 8px;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.15s;
+            transition: all 0.2s;
             display: inline-flex;
             align-items: center;
             gap: 6px;
         }
 
         .btn-approve {
-            background: #f0fdf4;
-            color: #16a34a;
-            border-color: #bbf7d0;
+            background: #22c55e;
+            color: white;
         }
 
         .btn-approve:hover {
-            background: #dcfce7;
-            border-color: #86efac;
+            background: #16a34a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
         }
 
         .btn-reject {
-            background: #fffbeb;
-            color: #d97706;
-            border-color: #fef3c7;
+            background: #f59e0b;
+            color: white;
         }
 
         .btn-reject:hover {
-            background: #fef3c7;
-            border-color: #fde68a;
+            background: #d97706;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
         }
 
         .btn-delete {
-            background: #fef2f2;
-            color: #dc2626;
-            border-color: #fecaca;
+            background: #ef4444;
+            color: white;
         }
 
         .btn-delete:hover {
-            background: #fee2e2;
-            border-color: #fca5a5;
+            background: #dc2626;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
         }
 
         /* Empty State */
         .empty-state {
             text-align: center;
-            padding: 52px 24px;
+            padding: 64px 24px;
         }
 
         .empty-icon {
-            font-size: 54px;
+            font-size: 64px;
             color: #d1d5db;
-            margin-bottom: 16px;
+            margin-bottom: 20px;
         }
 
         .empty-state h3 {
-            font-size: 18px;
+            font-size: 20px;
+            font-weight: 600;
             color: var(--text-dark);
-            margin-bottom: 6px;
+            margin-bottom: 8px;
         }
 
         .empty-state p {
             color: var(--text-muted);
-            font-size: 14px;
+            font-size: 15px;
         }
 
         /* Responsive Design */
         @media (max-width: 1024px) {
-            .nav-container {
-                padding: 0 20px;
+            .sidebar {
+                width: 240px;
             }
 
-            .nav-menu {
-                gap: 4px;
-            }
-
-            .nav-link span {
-                display: none;
-            }
-
-            .nav-link {
-                padding: 10px 14px;
+            .top-bar {
+                left: 240px;
             }
 
             .main-content {
-                padding: 24px 20px;
+                margin-left: 240px;
+                padding: 24px;
             }
         }
 
@@ -579,34 +581,32 @@
                 display: block;
             }
 
-            .nav-left {
-                gap: 20px;
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
             }
 
-            .nav-menu {
-                position: absolute;
-                top: 70px;
+            .sidebar.active {
+                transform: translateX(0);
+            }
+
+            .top-bar {
                 left: 0;
-                right: 0;
-                background: var(--nav-bg);
-                flex-direction: column;
-                padding: 16px;
-                gap: 8px;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                padding: 0 60px 0 16px;
+            }
+
+            .page-title-bar h2 {
+                font-size: 18px;
+            }
+
+            .page-title-bar p {
                 display: none;
             }
 
-            .nav-menu.active {
-                display: flex;
-            }
-
-            .nav-link {
-                width: 100%;
-                justify-content: flex-start;
-            }
-
-            .nav-link span {
-                display: inline;
+            .main-content {
+                margin-left: 0;
+                margin-top: 72px;
+                padding: 20px 16px;
             }
 
             .user-profile {
@@ -617,20 +617,16 @@
                 display: none;
             }
 
-            .main-content {
-                padding: 20px 16px;
+            .logout-btn {
+                padding: 10px;
             }
 
             .stats-grid {
                 grid-template-columns: 1fr;
             }
 
-            .page-header h1 {
-                font-size: 24px;
-            }
-
             th, td {
-                padding: 12px 16px;
+                padding: 14px 16px;
                 font-size: 13px;
             }
 
@@ -654,77 +650,93 @@
                 height: 36px;
             }
 
-            .nav-container {
-                height: 60px;
+            .top-bar {
+                padding: 0 50px 0 16px;
+            }
+
+            .page-title-bar h2 {
+                font-size: 16px;
+            }
+
+            .main-content {
+                padding: 16px;
             }
         }
     </style>
 </head>
 <body>
-    <!-- Top Navigation -->
-    <nav class="top-nav">
-        <div class="nav-container">
-            <div class="nav-left">
-                <div class="logo-section">
-                    <img src="/img/HomeFindr_Logo.jpg" alt="HomeFindr" class="logo-img">
-                    <span class="logo-text">HomeFindr</span>
-                </div>
-                
-                <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
-                    <i class="fas fa-bars"></i>
-                </button>
-                
-                <div class="nav-menu" id="navMenu">
-                    <a th:href="@{/admin/dashboard}" class="nav-link active">
-                        <i class="fas fa-th-large"></i>
-                        <span>Dashboard</span>
-                    </a>
-                    <a th:href="@{/messages}" class="nav-link">
-                        <i class="fas fa-comment-dots"></i>
-                        <span>Messages</span>
-                        <span th:if="${unreadCount > 0}" class="nav-badge" th:text="${unreadCount}"></span>
-                    </a>
-                    <a th:href="@{/admin/pending}" class="nav-link">
-                        <i class="fas fa-clock"></i>
-                        <span>Pending</span>
-                        <span th:if="${#lists.size(pendingOwners) > 0}" class="nav-badge" th:text="${#lists.size(pendingOwners)}"></span>
-                    </a>
-                    <a th:href="@{/admin/users}" class="nav-link">
-                        <i class="fas fa-users"></i>
-                        <span>Users</span>
-                    </a>
-                    <a th:href="@{/admin/properties}" class="nav-link">
-                        <i class="fas fa-building"></i>
-                        <span>Properties</span>
-                    </a>
-                    <a th:href="@{/admin/earnings}" class="nav-link">
-                        <i class="fas fa-chart-line"></i>
-                        <span>Earnings</span>
-                    </a>
-                    <a th:href="@{/admin/payments}" class="nav-link">
-                        <i class="fas fa-credit-card"></i>
-                        <span>Payments</span>
-                    </a>
-                </div>
-            </div>
-            
-            <div class="nav-right">
-                <div class="user-profile">
-                    <div class="user-avatar">AD</div>
-                    <div class="user-details">
-                        <div class="name">Admin</div>
-                        <div class="role">Administrator</div>
-                    </div>
-                </div>
-                <form action="/logout" method="post" style="margin: 0;">
-                    <button type="submit" class="logout-btn">
-                        <i class="fas fa-sign-out-alt"></i>
-                        <span>Logout</span>
-                    </button>
-                </form>
-            </div>
+    <!-- Mobile Menu Button -->
+    <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
+        <i class="fas fa-bars"></i>
+    </button>
+
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleMobileMenu()"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="logo-section">
+            <img src="/img/HomeFindr_Logo.jpg" alt="HomeFindr" class="logo-img">
+            <span class="logo-text">HomeFindr</span>
         </div>
-    </nav>
+        
+        <nav class="nav-menu">
+            <a th:href="@{/admin/dashboard}" class="nav-link active">
+                <i class="fas fa-th-large"></i>
+                <span>Dashboard</span>
+            </a>
+            <a th:href="@{/messages}" class="nav-link">
+                <i class="fas fa-comment-dots"></i>
+                <span>Messages</span>
+                <span th:if="${unreadCount > 0}" class="nav-badge" th:text="${unreadCount}"></span>
+            </a>
+            <a th:href="@{/admin/pending}" class="nav-link">
+                <i class="fas fa-clock"></i>
+                <span>Pending</span>
+                <span th:if="${#lists.size(pendingOwners) > 0}" class="nav-badge" th:text="${#lists.size(pendingOwners)}"></span>
+            </a>
+            <a th:href="@{/admin/users}" class="nav-link">
+                <i class="fas fa-users"></i>
+                <span>Users</span>
+            </a>
+            <a th:href="@{/admin/properties}" class="nav-link">
+                <i class="fas fa-building"></i>
+                <span>Properties</span>
+            </a>
+            <a th:href="@{/admin/earnings}" class="nav-link">
+                <i class="fas fa-chart-line"></i>
+                <span>Earnings</span>
+            </a>
+            <a th:href="@{/admin/payments}" class="nav-link">
+                <i class="fas fa-credit-card"></i>
+                <span>Payments</span>
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Top Bar -->
+    <header class="top-bar">
+        <div class="page-title-bar">
+            <h2>Dashboard Overview</h2>
+            <p>Monitor and manage platform activities</p>
+        </div>
+        
+        <div class="top-bar-right">
+            <div class="user-profile">
+                <div class="user-avatar">AD</div>
+                <div class="user-details">
+                    <div class="name">Admin</div>
+                    <div class="role">Administrator</div>
+                </div>
+            </div>
+            <form action="/logout" method="post" style="margin: 0;">
+                <button type="submit" class="logout-btn">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </button>
+            </form>
+        </div>
+    </header>
 
     <!-- Main Content -->
     <div class="main-content">
@@ -807,7 +819,10 @@
         <div class="content-card">
             <div class="card-header">
                 <h2 class="card-title">Owner Applications</h2>
-                <a th:href="@{/admin/pending}" class="view-link">View all</a>
+                <a th:href="@{/admin/pending}" class="view-link">
+                    View all
+                    <i class="fas fa-arrow-right"></i>
+                </a>
             </div>
             
             <div th:if="${#lists.isEmpty(pendingOwners)}" class="empty-state">
@@ -897,19 +912,11 @@
     <script>
         // Mobile menu toggle
         function toggleMobileMenu() {
-            const menu = document.getElementById('navMenu');
-            menu.classList.toggle('active');
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
         }
-
-        // Close mobile menu when clicking outside
-        document.addEventListener('click', function(event) {
-            const menu = document.getElementById('navMenu');
-            const menuBtn = document.querySelector('.mobile-menu-btn');
-            
-            if (menu && !menu.contains(event.target) && !menuBtn.contains(event.target)) {
-                menu.classList.remove('active');
-            }
-        });
 
         // WebSocket initialization
         document.addEventListener('DOMContentLoaded', function() {

@@ -350,6 +350,21 @@
             font-size: 0.9rem;
         }
 
+        /* NEW: Hotel Name Styling */
+        .hotel-name {
+            font-size: 0.9rem;
+            color: #3498db;
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hotel-name i {
+            color: #e67e22;
+        }
+
         .view-details {
             display: block;
             text-align: center;
@@ -578,7 +593,8 @@
             
             <div class="properties-grid">
                 <!-- Dynamic properties from backend -->
-                <div class="property-card" th:each="property : ${properties}" data-category="hotel">
+                <div class="property-card" th:each="property : ${properties}" 
+                     th:attr="data-category=${property.propertyType?.name() == 'HOTEL' ? 'hotel' : 'bh'}">
                     <div style="position: relative;">
                         <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
                              th:src="@{${property.mainImageUrl}}" 
@@ -591,17 +607,36 @@
                         <span th:if="${propertyPromos?.get(property.id)}" class="promo-badge">Promo Available!</span>
                     </div>
                     <div class="property-info">
+                        <!-- NEW: Hotel Name Display -->
+                        <div th:if="${property.hotelName != null and not #strings.isEmpty(property.hotelName)}" 
+                             class="hotel-name">
+                            <i class="fas fa-hotel"></i>
+                            <span th:text="${property.hotelName}">Hotel Name</span>
+                        </div>
+                        
                         <div class="property-header">
                             <h3 class="property-title" th:text="${property.title}">Property Title</h3>
-                            <div class="property-price" th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">₱0/night</div>
+                            <div class="property-price" 
+                                 th:if="${property.pricePerNight != null and property.pricePerNight > 0}"
+                                 th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">
+                                ₱0/night
+                            </div>
+                            <div class="property-price" 
+                                 th:unless="${property.pricePerNight != null and property.pricePerNight > 0}"
+                                 style="color: #666; font-size: 1rem;">
+                                Contact for price
+                            </div>
                         </div>
                         <div class="property-meta">
-                            <div class="property-category">Hotel</div>
+                            <div class="property-category" 
+                                 th:text="${property.propertyType?.name() == 'HOTEL' ? 'Hotel' : 'Boarding House'}">
+                                Property Type
+                            </div>
                         </div>
                         <div class="property-location">
-                            <span th:if="${property.province != null}" 
+                            <span th:if="${property.province != null and not #strings.isEmpty(property.province)}" 
                                   th:text="${property.city} + ', ' + ${property.province}">Location</span>
-                            <span th:unless="${property.province != null}" 
+                            <span th:unless="${property.province != null and not #strings.isEmpty(property.province)}" 
                                   th:text="${property.city}">Location</span>
                         </div>
                         <a th:href="@{/guest/property/{id}(id=${property.id})}" class="view-details">View Details</a>

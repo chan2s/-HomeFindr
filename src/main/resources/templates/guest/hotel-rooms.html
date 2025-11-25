@@ -6,6 +6,124 @@
     <title th:text="${hotelName} + ' - All Rooms - HomeFindr'">Hotel Rooms - HomeFindr</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/guest/property-details.css}">
+    <style>
+        /* Carousel Styles */
+        .property-carousel {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .carousel-track {
+            display: flex;
+            transition: transform 0.3s ease;
+            height: 100%;
+            width: 100%;
+        }
+
+        .carousel-slide {
+            min-width: 100%;
+            height: 100%;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .carousel-slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .carousel-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            z-index: 10;
+            transition: background 0.3s ease;
+        }
+
+        .carousel-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .carousel-btn.prev {
+            left: 8px;
+        }
+
+        .carousel-btn.next {
+            right: 8px;
+        }
+
+        .carousel-indicators {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 5px;
+            z-index: 10;
+        }
+
+        .carousel-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            border: none;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .carousel-indicator.active {
+            background: white;
+        }
+
+        .carousel-image-count {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            z-index: 10;
+        }
+
+        /* Property Card Adjustments */
+        .property-card {
+            position: relative;
+        }
+
+        .property-image-placeholder {
+            width: 100%;
+            height: 200px;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px 8px 0 0;
+            color: #666;
+        }
+
+        .property-image-placeholder i {
+            font-size: 2rem;
+        }
+    </style>
 </head>
 <body>
     <!-- Header -->
@@ -45,15 +163,50 @@
         <!-- Rooms Grid -->
         <div class="properties-grid" th:if="${not #lists.isEmpty(properties)}">
             <div class="property-card" th:each="property : ${properties}">
-                <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
-                    th:src="@{${property.mainImageUrl}}" 
-                    th:alt="${property.title}" 
-                    class="property-image"
-                    onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
-                <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
-                    src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
-                    th:alt="${property.title}" 
-                    class="property-image">
+                <!-- Image Carousel -->
+                <div th:if="${property.imageUrls != null and not #strings.isEmpty(property.imageUrls)}" 
+                     class="property-carousel" th:id="'carousel-' + ${property.id}">
+                    <div class="carousel-track" th:id="'track-' + ${property.id}">
+                        <div th:each="imageUrl, iter : ${property.imageUrlsAsList}" 
+                             class="carousel-slide" th:data-index="${iter.index}">
+                            <img th:src="@{${imageUrl.trim()}}" 
+                                 th:alt="${property.title + ' - Image ' + (iter.index + 1)}"
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="image-fallback" style="display: none; width: 100%; height: 100%; background: #f5f5f5; display: flex; align-items: center; justify-content: center; color: #666;">
+                                <i class="fas fa-image"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Navigation Buttons - FIXED: Removed th:onclick and use data attributes -->
+                    <button class="carousel-btn prev" data-property-id="${property.id}">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <button class="carousel-btn next" data-property-id="${property.id}">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                    
+                    <!-- Image Counter -->
+                    <div class="carousel-image-count">
+                        <span th:id="'counter-' + ${property.id}">1</span>/<span th:text="${property.imageUrlsAsList.size()}"></span>
+                    </div>
+                    
+                    <!-- Indicators - FIXED: Removed th:onclick and use data attributes -->
+                    <div class="carousel-indicators" th:id="'indicators-' + ${property.id}">
+                        <button th:each="imageUrl, iter : ${property.imageUrlsAsList}"
+                                class="carousel-indicator"
+                                th:classappend="${iter.index == 0} ? 'active' : ''"
+                                data-property-id="${property.id}"
+                                data-slide-index="${iter.index}">
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fallback for properties with no images -->
+                <div th:unless="${property.imageUrls != null and not #strings.isEmpty(property.imageUrls)}" 
+                     class="property-image-placeholder">
+                    <i class="fas fa-image"></i>
+                </div>
                 
                 <div class="property-card-info">
                     <h3 class="property-card-title" th:text="${property.title}">Room Title</h3>
@@ -84,5 +237,146 @@
             <a th:href="@{/guest/search}" class="btn btn-primary">Browse Other Hotels</a>
         </div>
     </div>
+
+    <!-- Carousel JavaScript -->
+    <script>
+        // Store current slide index for each carousel
+        const carouselStates = new Map();
+
+        function initializeCarousel(propertyId, totalSlides) {
+            console.log(`Initializing carousel for property ${propertyId} with ${totalSlides} slides`);
+            carouselStates.set(propertyId, {
+                currentIndex: 0,
+                totalSlides: totalSlides
+            });
+            updateCarousel(propertyId);
+        }
+
+        function prevSlide(propertyId) {
+            console.log(`Previous slide for property ${propertyId}`);
+            const state = carouselStates.get(propertyId);
+            if (!state) {
+                console.log(`No state found for property ${propertyId}`);
+                return;
+            }
+
+            state.currentIndex = (state.currentIndex - 1 + state.totalSlides) % state.totalSlides;
+            console.log(`New index: ${state.currentIndex}`);
+            updateCarousel(propertyId);
+        }
+
+        function nextSlide(propertyId) {
+            console.log(`Next slide for property ${propertyId}`);
+            const state = carouselStates.get(propertyId);
+            if (!state) {
+                console.log(`No state found for property ${propertyId}`);
+                return;
+            }
+
+            state.currentIndex = (state.currentIndex + 1) % state.totalSlides;
+            console.log(`New index: ${state.currentIndex}`);
+            updateCarousel(propertyId);
+        }
+
+        function goToSlide(propertyId, index) {
+            console.log(`Go to slide ${index} for property ${propertyId}`);
+            const state = carouselStates.get(propertyId);
+            if (!state) return;
+
+            state.currentIndex = index;
+            updateCarousel(propertyId);
+        }
+
+        function updateCarousel(propertyId) {
+            const state = carouselStates.get(propertyId);
+            if (!state) {
+                console.log(`No state found for updateCarousel: ${propertyId}`);
+                return;
+            }
+
+            const carousel = document.getElementById(`carousel-${propertyId}`);
+            if (!carousel) {
+                console.log(`Carousel not found: carousel-${propertyId}`);
+                return;
+            }
+
+            const track = document.getElementById(`track-${propertyId}`);
+            if (!track) {
+                console.log(`Track not found: track-${propertyId}`);
+                return;
+            }
+
+            const counter = document.getElementById(`counter-${propertyId}`);
+            const indicators = carousel.querySelectorAll('.carousel-indicator');
+
+            console.log(`Updating carousel ${propertyId} to index ${state.currentIndex}`);
+
+            // Update track position
+            track.style.transform = `translateX(-${state.currentIndex * 100}%)`;
+            console.log(`Transform applied: translateX(-${state.currentIndex * 100}%)`);
+
+            // Update counter
+            if (counter) {
+                counter.textContent = state.currentIndex + 1;
+            }
+
+            // Update indicators
+            indicators.forEach((indicator, index) => {
+                if (indicator) {
+                    indicator.classList.toggle('active', index === state.currentIndex);
+                }
+            });
+        }
+
+        // Event delegation for carousel buttons
+        document.addEventListener('click', function(e) {
+            // Handle prev/next buttons
+            if (e.target.closest('.carousel-btn.prev')) {
+                const button = e.target.closest('.carousel-btn.prev');
+                const propertyId = button.getAttribute('data-property-id');
+                if (propertyId) {
+                    prevSlide(propertyId);
+                }
+            }
+            
+            if (e.target.closest('.carousel-btn.next')) {
+                const button = e.target.closest('.carousel-btn.next');
+                const propertyId = button.getAttribute('data-property-id');
+                if (propertyId) {
+                    nextSlide(propertyId);
+                }
+            }
+            
+            // Handle indicator buttons
+            if (e.target.closest('.carousel-indicator')) {
+                const indicator = e.target.closest('.carousel-indicator');
+                const propertyId = indicator.getAttribute('data-property-id');
+                const slideIndex = parseInt(indicator.getAttribute('data-slide-index'));
+                
+                if (propertyId && !isNaN(slideIndex)) {
+                    goToSlide(propertyId, slideIndex);
+                }
+            }
+        });
+
+        // Initialize all carousels on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded, initializing carousels...');
+            const carousels = document.querySelectorAll('.property-carousel');
+            console.log(`Found ${carousels.length} carousels`);
+            
+            carousels.forEach(carousel => {
+                const propertyId = carousel.id.replace('carousel-', '');
+                const slides = carousel.querySelectorAll('.carousel-slide');
+                const totalSlides = slides.length;
+                
+                console.log(`Carousel ${propertyId} has ${totalSlides} slides`);
+                
+                if (totalSlides > 0) {
+                    initializeCarousel(propertyId, totalSlides);
+                }
+            });
+        });
+    </script>
 </body>
 </html>
