@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class BookingService {
@@ -44,7 +45,7 @@ public class BookingService {
     @Autowired
     private WalletService walletService;
 
-    // ✅ FIXED: Improved availability check for boarding houses
+    // FIXED: Improved availability check for boarding houses
     public boolean isPropertyAvailable(Long propertyId, LocalDate checkInDate, LocalDate checkOutDate,
             int reservedBeds, int numberOfPersons) {
         try {
@@ -54,7 +55,7 @@ public class BookingService {
                 return false;
             }
 
-            // ✅ FIXED: For boarding houses, only check bed availability
+            // FIXED: For boarding houses, only check bed availability
             if (property.isBoardingHouseType()) {
                 int currentlyAvailableBeds = property.getAvailableBeds() != null ? property.getAvailableBeds() : 0;
                 boolean hasEnoughBeds = currentlyAvailableBeds >= numberOfPersons;
@@ -99,7 +100,7 @@ public class BookingService {
                 throw new RuntimeException("Property is not available for booking");
             }
 
-            // ✅ FIXED: Skip date validation for boarding houses
+            // FIXED: Skip date validation for boarding houses
             if (!property.isBoardingHouseType()) {
                 // Only validate dates for hotels
                 if (checkIn.isBefore(LocalDate.now())) {
@@ -110,7 +111,7 @@ public class BookingService {
                 }
             }
 
-            // ✅ FIXED: Check availability - boarding houses won't fail on overlapping dates
+            // FIXED: Check availability - boarding houses won't fail on overlapping dates
             boolean isAvailable = isPropertyAvailable(propertyId, checkIn, checkOut, reservedBeds, numberOfPersons);
             if (!isAvailable) {
                 if (property.isBoardingHouseType()) {
@@ -160,9 +161,10 @@ public class BookingService {
                     .ownerEarnings(BigDecimal.ZERO)
                     .refundAmount(BigDecimal.ZERO)
                     .checkedIn(false)
+                    .checkedOut(false)
                     .createdAt(LocalDateTime.now());
 
-            // ✅ FIXED: Set boarding house pricing - ALL PAYMENTS TO ADMIN
+            // FIXED: Set boarding house pricing - ALL PAYMENTS TO ADMIN
             if (property.isBoardingHouseType()) {
                 BigDecimal monthlyPrice = property.getPricePerMonth() != null ? property.getPricePerMonth()
                         : BigDecimal.ZERO;
@@ -198,7 +200,7 @@ public class BookingService {
                 }
             }
 
-            // ✅ FIXED: AUTOMATICALLY MARK PROPERTY AS FULLY BOOKED TO PREVENT DOUBLE
+            // FIXED: AUTOMATICALLY MARK PROPERTY AS FULLY BOOKED TO PREVENT DOUBLE
             // BOOKING
             property.markAsFullyBooked();
             logger.info("🔒 Property {} automatically marked as fully booked to prevent double booking", propertyId);
@@ -206,7 +208,7 @@ public class BookingService {
             propertyService.updateProperty(property);
             Booking savedBooking = bookingRepository.save(booking);
 
-            // ✅ FIXED: DO NOT process payment here - payment happens when guest actually
+            // FIXED: DO NOT process payment here - payment happens when guest actually
             // pays!
             // Payment will be processed in PaymentService.verifyGcashPayment() or
             // processManualPayment()
@@ -310,7 +312,7 @@ public class BookingService {
         logger.info("🔄 Processing cancellation for booking {} - Status: {}, Checked In: {}, Payment Status: {}",
                 bookingId, booking.getStatus(), booking.isCheckedIn(), booking.getPaymentStatus());
 
-        // ✅ ENHANCED: Comprehensive cancellation validation
+        // ENHANCED: Comprehensive cancellation validation
         if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
             throw new RuntimeException("Booking is already cancelled");
         }
@@ -323,7 +325,7 @@ public class BookingService {
             throw new RuntimeException("Cannot cancel booking. Guest has already checked in.");
         }
 
-        // ✅ ENHANCED: Check if booking can be cancelled based on your policy
+        // ENHANCED: Check if booking can be cancelled based on your policy
         if (!canCancelBooking(bookingId)) {
             Map<String, Object> validation = validateCancellation(bookingId);
             List<String> reasons = (List<String>) validation.get("reasons");
@@ -341,7 +343,7 @@ public class BookingService {
         booking.setRefundAmount(refundAmount);
         booking.markAsCancelled(reason);
 
-        // ✅ NEW: Release property and mark it as available again
+        // NEW: Release property and mark it as available again
         Property property = booking.getProperty();
         if (property.isBoardingHouseType()) {
             property.releaseBeds(
@@ -352,7 +354,7 @@ public class BookingService {
         property.markAsAvailable();
         propertyService.updateProperty(property);
 
-        // ✅ FIXED: Process refund from admin wallet ONLY if payment was made
+        // FIXED: Process refund from admin wallet ONLY if payment was made
         if (refundAmount.compareTo(BigDecimal.ZERO) > 0 && booking.isPaid()) {
             try {
                 User admin = userService.findAdminUser();
@@ -387,7 +389,7 @@ public class BookingService {
         return cancelledBooking;
     }
 
-    // ✅ NEW: Check-in guest
+    // NEW: Check-in guest
     @Transactional
     public Booking checkInGuest(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
@@ -404,11 +406,61 @@ public class BookingService {
         return checkedInBooking;
     }
 
-    // ✅ NEW: Get check-in status
+    // ✅ NEW: Check-out guest
+    @Transactional
+    public Booking checkOutGuest(Long bookingId, String checkoutNotes) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        if (!booking.canCheckOut()) {
+            throw new RuntimeException("Guest cannot check out at this time");
+        }
+
+        booking.markAsCheckedOut(checkoutNotes);
+
+        // Release property resources upon checkout
+        Property property = booking.getProperty();
+        if (property.isBoardingHouseType()) {
+            property.releaseBeds(
+                    booking.getNumberOfPersons() != null ? booking.getNumberOfPersons() : booking.getReservedBeds());
+        } else {
+            property.releaseRooms(booking.getReservedRooms());
+        }
+        property.markAsAvailable();
+        propertyService.updateProperty(property);
+
+        // Mark booking as completed
+        booking.setStatus(Booking.BookingStatus.COMPLETED);
+
+        Booking checkedOutBooking = bookingRepository.save(booking);
+
+        logger.info("✅ Guest checked out for booking: {} with notes: {}", bookingId, checkoutNotes);
+        return checkedOutBooking;
+    }
+
+    // NEW: Get check-in status
     public boolean isGuestCheckedIn(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
         return booking.isCheckedIn();
+    }
+
+    // ✅ NEW: Get check-out status
+    public boolean isGuestCheckedOut(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return booking.isCheckedOut();
+    }
+
+    // ✅ NEW: Get bookings that are checked in but not checked out (ready for
+    // checkout)
+    public List<Booking> getBookingsReadyForCheckout(Long ownerId) {
+        List<Booking> allBookings = getBookingsByOwnerId(ownerId);
+        return allBookings.stream()
+                .filter(booking -> booking.isCheckedIn() && !booking.isCheckedOut() &&
+                        (booking.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                                booking.getStatus() == Booking.BookingStatus.RESERVED))
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -643,7 +695,7 @@ public class BookingService {
         booking.setCommissionAmount(booking.calculateCommission());
         booking.setOwnerEarnings(booking.calculateOwnerEarnings());
 
-        // ✅ FIXED: DO NOT process payment to wallet here
+        // FIXED: DO NOT process payment to wallet here
         // Payment processing is handled by PaymentService.processManualPayment()
 
         // Auto-confirm if fully paid
@@ -689,6 +741,19 @@ public class BookingService {
                 .filter(b -> b.getStatus() == Booking.BookingStatus.CANCELLED)
                 .count();
 
+        // ✅ NEW: Checkout statistics
+        long checkedInBookings = userBookings.stream()
+                .filter(Booking::isCheckedIn)
+                .count();
+
+        long checkedOutBookings = userBookings.stream()
+                .filter(Booking::isCheckedOut)
+                .count();
+
+        long readyForCheckout = userBookings.stream()
+                .filter(b -> b.isCheckedIn() && !b.isCheckedOut())
+                .count();
+
         BigDecimal totalSpent = userBookings.stream()
                 .filter(b -> b.getPaymentStatus() == Booking.PaymentStatus.PAID)
                 .map(Booking::getTotalPrice)
@@ -699,6 +764,9 @@ public class BookingService {
         stats.put("currentBookings", currentBookings);
         stats.put("completedBookings", completedBookings);
         stats.put("cancelledBookings", cancelledBookings);
+        stats.put("checkedInBookings", checkedInBookings);
+        stats.put("checkedOutBookings", checkedOutBookings);
+        stats.put("readyForCheckout", readyForCheckout);
         stats.put("totalSpent", totalSpent);
 
         return stats;

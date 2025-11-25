@@ -93,12 +93,22 @@ public class Booking {
     @Column(name = "refund_amount", precision = 15, scale = 2)
     private BigDecimal refundAmount;
 
-    // ✅ NEW: Check-in tracking
+    // Check-in tracking
     @Column(name = "checked_in")
     private Boolean checkedIn = false;
 
     @Column(name = "checked_in_at")
     private LocalDateTime checkedInAt;
+
+    // ✅ NEW: Check-out tracking
+    @Column(name = "checked_out")
+    private Boolean checkedOut = false;
+
+    @Column(name = "checked_out_at")
+    private LocalDateTime checkedOutAt;
+
+    @Column(name = "checkout_notes")
+    private String checkoutNotes;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "property_id")
@@ -152,6 +162,10 @@ public class Booking {
         if (checkedIn == null) {
             checkedIn = false;
         }
+        // ✅ NEW: Initialize checkedOut
+        if (checkedOut == null) {
+            checkedOut = false;
+        }
 
         if (property != null) {
             if (property.isBoardingHouseType()) {
@@ -204,7 +218,7 @@ public class Booking {
         }
     }
 
-    // ✅ FIXED: All payments go to ADMIN only
+    // FIXED: All payments go to ADMIN only
     public void markAsPaid() {
         this.paymentStatus = PaymentStatus.PAID;
         this.paidAt = LocalDateTime.now();
@@ -229,7 +243,7 @@ public class Booking {
                 amountPaid, commissionAmount, ownerEarnings);
     }
 
-    // ✅ FIXED: Commission calculation - ALL COMMISSION GOES TO ADMIN
+    // FIXED: Commission calculation - ALL COMMISSION GOES TO ADMIN
     public BigDecimal calculateCommission() {
         if (isHotelBooking()) {
             // 12.5% commission for hotels
@@ -240,7 +254,7 @@ public class Booking {
         }
     }
 
-    // ✅ FIXED: Owner earnings - ONLY FOR HOTELS, ZERO FOR BOARDING HOUSES
+    // FIXED: Owner earnings - ONLY FOR HOTELS, ZERO FOR BOARDING HOUSES
     public BigDecimal calculateOwnerEarnings() {
         if (isHotelBooking()) {
             // For hotels: admin owes owner 87.5% (total - commission)
@@ -252,7 +266,7 @@ public class Booking {
         }
     }
 
-    // ✅ FIXED: Reservation fee calculation
+    // FIXED: Reservation fee calculation
     public BigDecimal calculateReservationFee() {
         if (isBoardingHouseReservation() && monthlyPrice != null) {
             return monthlyPrice.multiply(new BigDecimal("0.08"));
@@ -260,7 +274,7 @@ public class Booking {
         return BigDecimal.ZERO;
     }
 
-    // ✅ UPDATED: Hotel cancellation with progressive 15% penalty
+    // UPDATED: Hotel cancellation with progressive 15% penalty
     public boolean canCancelWithFullRefund() {
         if (status != BookingStatus.CONFIRMED && status != BookingStatus.PENDING && status != BookingStatus.RESERVED) {
             return false;
@@ -278,7 +292,7 @@ public class Booking {
         return canCancel;
     }
 
-    // ✅ NEW: Calculate progressive penalty for hotel cancellations
+    // NEW: Calculate progressive penalty for hotel cancellations
     public BigDecimal calculateHotelCancellationPenalty() {
         if (!isHotelBooking() || isCheckedIn()) {
             return BigDecimal.ZERO;
@@ -313,7 +327,7 @@ public class Booking {
         return BigDecimal.ZERO;
     }
 
-    // ✅ UPDATED: Refund calculation with hotel progressive penalty
+    // UPDATED: Refund calculation with hotel progressive penalty
     public BigDecimal calculateRefundAmount() {
         if (isBoardingHouseReservation()) {
             // Boarding house: full refund within 24 hours, no refund after
@@ -395,7 +409,7 @@ public class Booking {
         return paymentExpiry != null && LocalDateTime.now().isAfter(paymentExpiry);
     }
 
-    // ✅ NEW: Check-in status methods
+    // Check-in status methods
     public boolean isCheckedIn() {
         return Boolean.TRUE.equals(checkedIn);
     }
@@ -404,6 +418,28 @@ public class Booking {
         this.checkedIn = true;
         this.checkedInAt = LocalDateTime.now();
         logger.info("✅ Marked booking {} as checked in", id);
+    }
+
+    // ✅ NEW: Check-out status methods
+    public boolean isCheckedOut() {
+        return Boolean.TRUE.equals(checkedOut);
+    }
+
+    public void markAsCheckedOut(String notes) {
+        this.checkedOut = true;
+        this.checkedOutAt = LocalDateTime.now();
+        this.checkoutNotes = notes;
+        logger.info("✅ Marked booking {} as checked out", id);
+    }
+
+    public boolean canCheckOut() {
+        boolean canCheckOut = isCheckedIn() && !isCheckedOut() &&
+                (status == BookingStatus.CONFIRMED || status == BookingStatus.RESERVED);
+
+        logger.info("🔑 Check-out eligibility - Checked in: {}, Checked out: {}, Status: {}, Can check out: {}",
+                isCheckedIn(), isCheckedOut(), status, canCheckOut);
+
+        return canCheckOut;
     }
 
     public boolean canCheckIn() {
@@ -457,7 +493,7 @@ public class Booking {
         }
     }
 
-    // ✅ NEW: Get detailed cancellation info for display
+    // NEW: Get detailed cancellation info for display
     public String getDetailedCancellationInfo() {
         if (isHotelBooking()) {
             LocalDate today = LocalDate.now();
@@ -477,7 +513,7 @@ public class Booking {
         }
     }
 
-    // ✅ FIXED: Updated payment confirmation message
+    // FIXED: Updated payment confirmation message
     public String getPaymentConfirmationMessage() {
         if (isBoardingHouseReservation()) {
             return String.format(
@@ -571,6 +607,7 @@ public class Booking {
                 ", status=" + status +
                 ", paymentStatus=" + paymentStatus +
                 ", checkedIn=" + checkedIn +
+                ", checkedOut=" + checkedOut +
                 ", totalPrice=" + totalPrice +
                 ", monthlyPrice=" + monthlyPrice +
                 ", reservationFee=" + reservationFee +
