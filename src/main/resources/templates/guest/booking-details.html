@@ -715,15 +715,19 @@
         <div class="page-header">
             <h1 class="page-title">Booking Details</h1>
             <div class="status-badges">
-                <div class="status-badge" 
-                     th:classappend="${booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED'} ? 'status-booked' : 
-                                    ${booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'} ? 'status-reserved' : 
-                                    'status-' + booking.status.toString().toLowerCase()}">
-                    <span th:if="${booking.property.isHotelType() and booking.status.toString() == 'CONFIRMED'}">BOOKED</span>
-                    <span th:if="${booking.property.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'}">RESERVED</span>
-                    <span th:if="${booking.status.toString() != 'CONFIRMED'}" th:text="${booking.status}">Status</span>
-                </div>
+                <!-- Status Badge -->
+                <div th:if="${booking.property?.isHotelType() and booking.status.toString() == 'CONFIRMED'}" 
+                     class="status-badge status-booked">BOOKED</div>
+                <div th:if="${booking.property?.isBoardingHouseType() and booking.status.toString() == 'CONFIRMED'}" 
+                     class="status-badge status-reserved">RESERVED</div>
+                <div th:if="${booking.status.toString() != 'CONFIRMED'}" 
+                     th:classappend="'status-badge status-' + ${#strings.toLowerCase(booking.status.toString())}"
+                     th:text="${booking.status}">Status</div>
+                
+                <!-- Payment Status -->
                 <div class="status-badge payment-status" th:text="${booking.paymentStatus}">Payment</div>
+                
+                <!-- Check-in Status -->
                 <div th:if="${booking.checkedIn != null and booking.checkedIn}" class="status-badge checkin-checked">
                     <i class="fas fa-check-circle"></i> Checked In
                 </div>
@@ -756,35 +760,35 @@
                 <section class="property-section">
                     <h2 class="section-title">Property Information</h2>
                     <div class="property-header">
-                        <img th:if="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}" 
-                             th:src="@{${booking.property.mainImageUrl.startsWith('/') ? booking.property.mainImageUrl : '/properties/' + booking.property.mainImageUrl}}" 
-                             th:alt="${booking.property.title}" 
+                        <img th:if="${booking.property?.mainImageUrl != null and booking.property?.mainImageUrl != ''}" 
+                             th:src="@{${booking.property?.mainImageUrl.startsWith('/') ? booking.property?.mainImageUrl : '/properties/' + booking.property?.mainImageUrl}}" 
+                             th:alt="${booking.property?.title}" 
                              class="property-image">
-                        <img th:unless="${booking.property.mainImageUrl != null and booking.property.mainImageUrl != ''}"
+                        <img th:unless="${booking.property?.mainImageUrl != null and booking.property?.mainImageUrl != ''}"
                              src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
-                             th:alt="${booking.property.title}" 
+                             th:alt="${booking.property?.title}" 
                              class="property-image">
                         
                         <div class="property-info">
-                            <h2 th:text="${booking.property.title}">Property Title</h2>
-                            <div class="property-type" th:text="${booking.property.propertyType}">Property Type</div>
-                            <p class="property-address" th:text="${booking.property.address}">Property Address</p>
+                            <h2 th:text="${booking.property?.title}">Property Title</h2>
+                            <div class="property-type" th:text="${booking.property?.propertyType}">Property Type</div>
+                            <p class="property-address" th:text="${booking.property?.address}">Property Address</p>
                             <div class="property-features">
                                 <div class="feature">
                                     <i class="fas fa-users"></i>
-                                    <span th:text="${booking.property.maxCapacity} + ' guests'">0 guests</span>
+                                   <span th:text="${booking.property?.maxGuests} + ' guests'">0 guests</span>
                                 </div>
-                                <div th:if="${booking.property.isHotelType()}" class="feature">
+                                <div th:if="${booking.property?.isHotelType()}" class="feature">
                                     <i class="fas fa-door-closed"></i>
-                                    <span th:text="${booking.property.availableRooms} + ' rooms'">0 rooms</span>
+                                    <span th:text="${booking.property?.availableRooms} + ' rooms'">0 rooms</span>
                                 </div>
-                                <div th:if="${booking.property.isBoardingHouseType()}" class="feature">
+                                <div th:if="${booking.property?.isBoardingHouseType()}" class="feature">
                                     <i class="fas fa-bed"></i>
-                                    <span th:text="${booking.property.availableBeds} + ' beds'">0 beds</span>
+                                    <span th:text="${booking.property?.availableBeds} + ' beds'">0 beds</span>
                                 </div>
                                 <div class="feature">
                                     <i class="fas fa-bath"></i>
-                                    <span th:text="${booking.property.bathrooms} + ' bathrooms'">0 bathrooms</span>
+                                    <span th:text="${booking.property?.bathrooms} + ' bathrooms'">0 bathrooms</span>
                                 </div>
                             </div>
                         </div>
@@ -814,12 +818,12 @@
                         </div>
                     </div>
 
-                    <div th:if="${booking.property.isBoardingHouseType()}" class="info-card">
+                    <div th:if="${booking.property?.isBoardingHouseType()}" class="info-card">
                         <h3>Reserved Beds</h3>
                         <p th:text="${booking.reservedBeds} + ' bed(s)'">0 bed(s)</p>
                     </div>
 
-                    <div th:if="${booking.property.isHotelType()}" class="info-card">
+                    <div th:if="${booking.property?.isHotelType()}" class="info-card">
                         <h3>Reserved Rooms</h3>
                         <p th:text="${booking.reservedRooms} + ' room(s)'">0 room(s)</p>
                     </div>
@@ -857,7 +861,7 @@
                         </div>
 
                         <div class="price-row">
-                            <span class="price-label" th:text="${booking.property.isBoardingHouseType() ? 'Reservation Fee' : 'Total Amount'}">
+                            <span class="price-label" th:text="${booking.property?.isBoardingHouseType() ? 'Reservation Fee' : 'Total Amount'}">
                                 Total Amount
                             </span>
                             <span class="price-value" th:text="'₱' + ${#numbers.formatDecimal(booking.totalPrice, 0, 'COMMA', 2, 'POINT')}">₱0</span>
@@ -900,21 +904,21 @@
                             <i class="fas fa-user"></i>
                             <div>
                                 <strong>Property Owner</strong>
-                                <div th:text="${booking.property.owner.fullName}">Owner Name</div>
+                                <div th:text="${booking.property?.owner?.fullName}">Owner Name</div>
                             </div>
                         </div>
                         <div class="contact-item">
                             <i class="fas fa-envelope"></i>
                             <div>
                                 <strong>Email</strong>
-                                <div th:text="${booking.property.owner.email}">owner@email.com</div>
+                                <div th:text="${booking.property?.owner?.email}">owner@email.com</div>
                             </div>
                         </div>
-                        <div th:if="${booking.property.owner.phone != null}" class="contact-item">
+                        <div th:if="${booking.property?.owner?.phone != null}" class="contact-item">
                             <i class="fas fa-phone"></i>
                             <div>
                                 <strong>Phone</strong>
-                                <div th:text="${booking.property.owner.phone}">Phone Number</div>
+                                <div th:text="${booking.property?.owner?.phone}">Phone Number</div>
                             </div>
                         </div>
                     </div>
@@ -946,13 +950,13 @@
                     </th:block>
 
                     <!-- View Property -->
-                    <a th:href="@{/guest/properties/{id}(id=${booking.property.id})}" 
+                    <a th:href="@{/guest/properties/{id}(id=${booking.property?.id})}" 
                        class="btn btn-primary action-btn">
                         <i class="fas fa-eye"></i> View Property
                     </a>
 
                     <!-- Contact Owner -->
-                    <a th:href="@{'mailto:' + ${booking.property.owner.email}}" 
+                    <a th:href="@{'mailto:' + ${booking.property?.owner?.email}}" 
                        class="btn btn-secondary action-btn">
                         <i class="fas fa-envelope"></i> Contact Owner
                     </a>

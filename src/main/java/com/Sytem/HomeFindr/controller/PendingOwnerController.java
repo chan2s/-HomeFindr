@@ -97,7 +97,8 @@ public class PendingOwnerController {
             }
 
             // Use the upload directory from your properties
-            Path imagePath = Paths.get("D:\\HomeFindr\\RegisterImageUpload").resolve(currentUser.getLicenseImage());
+            Path imagePath = Paths.get("D:\\HomeFindr\\RegisterImageUpload\\licenses")
+                    .resolve(currentUser.getLicenseImage());
 
             if (!Files.exists(imagePath)) {
                 logger.warn("License image file not found: {}", imagePath);

@@ -6,135 +6,489 @@
     <title>Pending Approval - HomeFindr</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <style>
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
         }
+
+        body {
+            background: #f8fafc;
+            min-height: 100vh;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .navbar {
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 1rem 0;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #1e293b;
+            text-decoration: none;
+        }
+
+        /* Main Content */
+        .main-content {
+            max-width: 800px;
+            margin: 100px auto 40px;
+            padding: 0 2rem;
+        }
+
+        /* Hero Section */
+        .hero {
+            text-align: center;
+            padding: 3rem 0;
+        }
+
+        .hero-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 1rem;
+        }
+
+        .hero-subtitle {
+            font-size: 1.25rem;
+            color: #64748b;
+            margin-bottom: 2rem;
+        }
+
+        /* Status Card */
         .status-card {
             background: white;
-            border: 2px solid #ffc107;
-            border-radius: 10px;
-            padding: 30px;
-            margin: 20px 0;
-            text-align: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            border-left: 4px solid #f59e0b;
         }
-        .status-icon {
-            font-size: 48px;
-            margin-bottom: 20px;
-        }
-        .status-message {
-            background: #fff3cd;
-            color: #856404;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 20px 0;
-            border-left: 4px solid #ffc107;
-        }
-        .user-info {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            margin: 20px 0;
-        }
-        .actions {
+
+        .status-header {
             display: flex;
-            gap: 15px;
-            justify-content: center;
-            margin-top: 30px;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
         }
+
+        .status-icon {
+            font-size: 2rem;
+            background: #fef3c7;
+            padding: 0.75rem;
+            border-radius: 12px;
+        }
+
+        .status-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .status-description {
+            color: #64748b;
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+        }
+
+        /* User Info Section */
+        .info-section {
+            background: white;
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .info-label {
+            font-size: 0.875rem;
+            color: #64748b;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .info-value {
+            font-size: 1rem;
+            color: #1e293b;
+            font-weight: 600;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .badge-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .badge-danger {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .badge-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        /* Actions Section */
+        .actions-section {
+            background: white;
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            text-align: center;
+        }
+
+        .actions-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+        }
+
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
         .btn {
-            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem 1.5rem;
             border: none;
-            border-radius: 5px;
-            cursor: pointer;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
             text-decoration: none;
-            display: inline-block;
-            font-size: 16px;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
+            cursor: pointer;
         }
+
         .btn-primary {
-            background: #007bff;
+            background: #3b82f6;
             color: white;
         }
-        .btn-warning {
-            background: #ffc107;
-            color: black;
-        }
-        .btn:hover {
-            opacity: 0.9;
+
+        .btn-primary:hover {
+            background: #2563eb;
             transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-outline {
+            background: white;
+            color: #3b82f6;
+            border: 2px solid #3b82f6;
+        }
+
+        .btn-outline:hover {
+            background: #3b82f6;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        /* Help Section */
+        .help-section {
+            background: white;
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin: 2rem 0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+        }
+
+        .help-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .help-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .help-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 12px;
+        }
+
+        .help-icon {
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .help-content h4 {
+            color: #1e293b;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .help-content p {
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+
+        /* Alerts */
+        .alert {
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin: 1.5rem 0;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: #64748b;
+            font-size: 0.875rem;
+            border-top: 1px solid #e2e8f0;
+            margin-top: 3rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                margin: 80px auto 20px;
+                padding: 0 1rem;
+            }
+
+            .hero-title {
+                font-size: 2rem;
+            }
+
+            .hero-subtitle {
+                font-size: 1.125rem;
+            }
+
+            .status-card,
+            .info-section,
+            .actions-section,
+            .help-section {
+                padding: 1.5rem;
+            }
+
+            .info-grid,
+            .help-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <div style="text-align: center; margin-bottom: 30px;">
-            <h1>🏠 HomeFindr - Owner Registration</h1>
-            <p>Your owner account is pending approval</p>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="#" class="logo">
+                🏠 HomeFindr
+            </a>
         </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="hero-icon">⏳</div>
+            <h1 class="hero-title">Your Application is Under Review</h1>
+            <p class="hero-subtitle">We're currently reviewing your owner registration. You'll hear from us soon.</p>
+        </section>
 
         <!-- Success/Error Messages -->
-        <div th:if="${success}" style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <div th:if="${success}" class="alert alert-success">
             ✅ <span th:text="${success}"></span>
         </div>
-        <div th:if="${error}" style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <div th:if="${error}" class="alert alert-error">
             ❌ <span th:text="${error}"></span>
         </div>
 
         <!-- Status Card -->
-        <div class="status-card">
-            <div class="status-icon">⏳</div>
-            <h2>Account Pending Approval</h2>
-            <p>Your owner registration is currently under review by our admin team.</p>
-            
-            <div class="status-message">
-                <strong th:text="${message}">Wait for the admin to confirm your account</strong>
+        <section class="status-card">
+            <div class="status-header">
+                <div class="status-icon">⏳</div>
+                <h2 class="status-title">Application Status</h2>
             </div>
-
-            <p>We'll notify you once your account has been approved. This process usually takes 24-48 hours.</p>
-        </div>
+            <p class="status-description" th:text="${message}">
+                Your owner registration is currently being reviewed by our admin team.
+            </p>
+            <p style="color: #64748b; font-size: 1rem;">
+                Typical approval time: 24-48 hours
+            </p>
+        </section>
 
         <!-- User Information -->
-      <!-- Add this to the user info section -->
-            <div class="user-info">
-                <h3>👤 Your Information</h3>
-                <p><strong>Full Name:</strong> <span th:text="${user.fullName}"></span></p>
-                <p><strong>Email:</strong> <span th:text="${user.email}"></span></p>
-                <p><strong>Status:</strong> <span style="color: #ffc107;">⏳ PENDING_OWNER</span></p>
-                <p><strong>License Uploaded:</strong> 
-                    <span th:if="${user.licenseImage}" style="color: #28a745;">✅ Yes</span>
-                    <span th:unless="${user.licenseImage}" style="color: #dc3545;">❌ No</span>
-                </p>
-                <p><strong>Agreement Accepted:</strong> 
-                    <span style="color: #28a745;">✅ Yes</span>
-                </p>
-                <p><strong>Commission Rate:</strong> <span style="color: #007bff;">15%</span></p>
-                <p><strong>Payout Period:</strong> <span>14 days after check-in</span></p>
+        <section class="info-section">
+            <h2 class="section-title">👤 Application Details</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">Full Name</span>
+                    <span class="info-value" th:text="${user.fullName}"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Email Address</span>
+                    <span class="info-value" th:text="${user.email}"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Account Status</span>
+                    <span class="badge badge-pending">Pending Approval</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">License Document</span>
+                    <span th:if="${user.licenseImage}" class="badge badge-success">Uploaded</span>
+                    <span th:unless="${user.licenseImage}" class="badge badge-danger">Required</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Commission Rate</span>
+                    <span class="badge badge-info">15%</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Payout Period</span>
+                    <span class="info-value">14 days after check-in</span>
+                </div>
             </div>
-        
-        <!-- Action Buttons -->
-        <div class="actions">
-            <a th:href="@{/pending/license}" class="btn btn-warning">
-                📄 View/Update License
-            </a>
-            <a th:href="@{/logout}" class="btn btn-primary">
-                🚪 Logout
-            </a>
-        </div>
+        </section>
+
+        <!-- Actions -->
+        <section class="actions-section">
+            <h2 class="actions-title">Next Steps</h2>
+            <div class="actions-grid">
+                <a th:href="@{/pending/license}" class="btn btn-primary">
+                    📄 Update License
+                </a>
+                <a th:href="@{/logout}" class="btn btn-outline">
+                    🚪 Logout
+                </a>
+            </div>
+        </section>
 
         <!-- Help Section -->
-        <div style="margin-top: 40px; padding: 20px; background: #e7f3ff; border-radius: 8px;">
-            <h4>💡 Need Help?</h4>
-            <p>If you need to update your license document or have any questions, please:</p>
-            <ul>
-                <li>Use the "View/Update License" button above to manage your license document</li>
-                <li>Contact support if you need to make other changes to your application</li>
-                <li>Check back here for status updates on your approval</li>
-            </ul>
-        </div>
-    </div>
+        <section class="help-section">
+            <h2 class="help-title">💡 Need Assistance?</h2>
+            <div class="help-grid">
+                <div class="help-item">
+                    <div class="help-icon">📝</div>
+                    <div class="help-content">
+                        <h4>Update Documents</h4>
+                        <p>Need to update your license or other documents? Use the update license button above.</p>
+                    </div>
+                </div>
+                <div class="help-item">
+                    <div class="help-icon">⏰</div>
+                    <div class="help-content">
+                        <h4>Processing Time</h4>
+                        <p>Approval typically takes 24-48 hours. We'll notify you once your application is reviewed.</p>
+                    </div>
+                </div>
+                <div class="help-item">
+                    <div class="help-icon">📞</div>
+                    <div class="help-content">
+                        <h4>Contact Support</h4>
+                        <p>Have questions? Our support team is here to help you with any issues.</p>
+                    </div>
+                </div>
+                <div class="help-item">
+                    <div class="help-icon">🔄</div>
+                    <div class="help-content">
+                        <h4>Check Status</h4>
+                        <p>This page will update automatically once your application status changes.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>© 2024 HomeFindr. All rights reserved.</p>
+        </footer>
+    </main>
 </body>
 </html>

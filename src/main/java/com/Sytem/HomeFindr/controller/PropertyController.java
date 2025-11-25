@@ -13,6 +13,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.stream.Collectors;
-
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+// import org.springframework.security.core.userdetails.UserDetails;
 import java.security.Principal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -1147,6 +1149,58 @@ public class PropertyController {
             redirectAttributes.addAttribute("latitude", latitude);
         if (longitude != null)
             redirectAttributes.addAttribute("longitude", longitude);
+    }
+
+    // In PropertyController.java - ADD ONLY THIS METHOD
+    @GetMapping("/hotel/{hotelName}")
+    public String viewHotelRooms(@AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String hotelName,
+            Model model) {
+        try {
+            logger.info("🔍 Viewing all rooms for hotel: {}", hotelName);
+
+            if (userDetails == null) {
+                return "redirect:/login";
+            }
+
+            User user = getUserFromUserDetails(userDetails);
+            if (user == null) {
+                return "redirect:/login?error=user_not_found";
+            }
+
+            model.addAttribute("user", user);
+
+            // Get all available properties for this hotel
+            List<Property> hotelProperties = propertyService.getPropertiesByHotelName(hotelName);
+            logger.info("🏨 Found {} properties for hotel: {}", hotelProperties.size(), hotelName);
+
+            // Fix image URLs
+            for (Property property : hotelProperties) {
+                if (property.getMainImageUrl() != null && !property.getMainImageUrl().isEmpty()) {
+                    if (!property.getMainImageUrl().startsWith("/owner/properties/image/")) {
+                        property.setMainImageUrl("/owner/properties/image/" + property.getMainImageUrl());
+                    }
+                }
+            }
+
+            model.addAttribute("hotelName", hotelName);
+            model.addAttribute("properties", hotelProperties);
+            model.addAttribute("propertiesCount", hotelProperties.size());
+
+            return "guest/hotel-rooms";
+        } catch (Exception e) {
+            logger.error("❌ ERROR in viewHotelRooms for hotel {}: ", hotelName, e);
+            return "redirect:/guest/search?error=Unable to load hotel rooms";
+        }
+    }
+
+    // Helper method to get User from UserDetails (add if not exists)
+    private User getUserFromUserDetails(UserDetails userDetails) {
+        if (userDetails == null) {
+            return null;
+        }
+        Optional<User> userOptional = userService.findByEmail(userDetails.getUsername());
+        return userOptional.orElse(null);
     }
 
     @GetMapping("/test")

@@ -87,11 +87,9 @@ public class OwnerController {
                 pendingBookings += propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING)
                         .count();
-
                 checkedInGuests += propertyBookings.stream()
-                        .filter(Booking::isCheckedIn)
+                        .filter(b -> b.isCheckedIn() && !b.isCheckedOut())
                         .count();
-
                 // ✅ FIXED: Only calculate commission (not earnings)
                 BigDecimal propertyCommission = propertyBookings.stream()
                         .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
@@ -366,6 +364,49 @@ public class OwnerController {
         } catch (Exception e) {
             logger.error("Error checking in guest: {}", e.getMessage());
             model.addAttribute("error", "Error checking in guest: " + e.getMessage());
+        }
+
+        return "redirect:/owner/bookings";
+    }
+
+    // ✅ FIXED: Check-out guest endpoint - supports both GET and POST
+    @RequestMapping(value = "/bookings/{id}/checkout", method = { RequestMethod.GET, RequestMethod.POST })
+    public String checkOutGuest(@PathVariable Long id,
+            @RequestParam(required = false) String checkoutNotes,
+            Model model) {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+
+            User currentUser = userService.findByEmail(currentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+            // Verify the booking belongs to owner's property
+            Booking booking = bookingService.getBookingById(id)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            List<Property> ownerProperties = propertyService.getPropertiesByOwner(currentUser.getId());
+            boolean isOwnerProperty = ownerProperties.stream()
+                    .anyMatch(property -> property.getId().equals(booking.getProperty().getId()));
+
+            if (!isOwnerProperty) {
+                throw new RuntimeException("Unauthorized to manage this booking");
+            }
+
+            // Check if guest can check out
+            if (!booking.canCheckOut()) {
+                model.addAttribute("error", "Guest cannot check out at this time");
+                return "redirect:/owner/bookings";
+            }
+
+            bookingService.checkOutGuest(id, checkoutNotes);
+            model.addAttribute("success", "Guest checked out successfully!");
+
+            logger.info("✅ Owner {} checked out guest for booking {}", currentUser.getEmail(), id);
+
+        } catch (Exception e) {
+            logger.error("Error checking out guest: {}", e.getMessage());
+            model.addAttribute("error", "Error checking out guest: " + e.getMessage());
         }
 
         return "redirect:/owner/bookings";

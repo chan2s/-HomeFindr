@@ -663,5 +663,17 @@ public class PropertyService {
         return imageUrls;
     }
 
+    // In PropertyService.java - ADD ONLY THIS METHOD
+    public List<Property> getPropertiesByHotelName(String hotelName) {
+        try {
+            List<Property> properties = propertyRepository.findByHotelNameAndAvailable(hotelName);
+            logger.info("✅ Found {} available properties for hotel: {}", properties.size(), hotelName);
+            return properties;
+        } catch (Exception e) {
+            logger.error("❌ Error getting properties for hotel {}: {}", hotelName, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
     private final String uploadDir = "uploads/properties";
 }

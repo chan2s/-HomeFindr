@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${hotelName} + ' - All Rooms - HomeFindr'">Hotel Rooms - HomeFindr</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/guest/property-details.css}">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav-container">
+            <a th:href="@{/guest/dashboard}" class="logo">Home<span>Findr</span></a>
+            
+            <ul class="nav-links">
+                <li><a th:href="@{/guest/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/guest/search}">Find Stays</a></li>
+                <li><a th:href="@{/guest/bookings}">My Bookings</a></li>
+                <li><a th:href="@{/guest/profile}">Profile</a></li>
+            </ul>
+
+            <div class="user-menu">
+                <div class="user-avatar" th:text="${#strings.substring(user.fullName, 0, 1)}"></div>
+                <a th:href="@{/logout}" class="btn btn-logout">Logout</a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Breadcrumb -->
+        <div class="breadcrumb">
+            <a th:href="@{/guest/dashboard}">Dashboard</a> &gt; 
+            <a th:href="@{/guest/search}">Find Stays</a> &gt; 
+            <span th:text="${hotelName}">Hotel Rooms</span>
+        </div>
+
+        <!-- Hotel Header -->
+        <div class="hotel-header">
+            <h1 class="hotel-title" th:text="${hotelName}">Hotel Name</h1>
+            <p class="hotel-subtitle" th:text="${propertiesCount} + ' available rooms'">0 available rooms</p>
+        </div>
+
+        <!-- Rooms Grid -->
+        <div class="properties-grid" th:if="${not #lists.isEmpty(properties)}">
+            <div class="property-card" th:each="property : ${properties}">
+                <img th:if="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                    th:src="@{${property.mainImageUrl}}" 
+                    th:alt="${property.title}" 
+                    class="property-image"
+                    onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                <img th:unless="${property.mainImageUrl != null and property.mainImageUrl != ''}"
+                    src="https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                    th:alt="${property.title}" 
+                    class="property-image">
+                
+                <div class="property-card-info">
+                    <h3 class="property-card-title" th:text="${property.title}">Room Title</h3>
+                    <div class="property-card-location">
+                        <span th:text="${property.city}">Location</span>
+                    </div>
+                    <div class="property-features">
+                        <span th:if="${property.bedrooms != null}" th:text="${property.bedrooms} + ' beds'">2 beds</span>
+                        <span th:if="${property.bathrooms != null}" th:text="${property.bathrooms} + ' baths'">2 baths</span>
+                        <span th:if="${property.maxGuests != null}" th:text="${property.maxGuests} + ' guests'">4 guests</span>
+                    </div>
+                    <div class="property-card-price">
+                        <span th:if="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                              th:text="'₱' + ${#numbers.formatDecimal(property.pricePerNight, 0, 'COMMA', 2, 'POINT')} + '/night'">₱0.00/night</span>
+                        <span th:unless="${property.pricePerNight != null and property.pricePerNight > 0}" 
+                              style="color: #666;">Price not set</span>
+                    </div>
+                    <a th:href="@{/guest/property/{id}(id=${property.id})}" class="view-details">View Room Details</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- No Rooms Message -->
+        <div th:if="${#lists.isEmpty(properties)}" class="no-rooms-message">
+            <i class="fas fa-door-closed" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+            <h3>No rooms available</h3>
+            <p>There are no available rooms for this hotel at the moment.</p>
+            <a th:href="@{/guest/search}" class="btn btn-primary">Browse Other Hotels</a>
+        </div>
+    </div>
+</body>
+</html>

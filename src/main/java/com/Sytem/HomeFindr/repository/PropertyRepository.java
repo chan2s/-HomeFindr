@@ -97,4 +97,7 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
         // ✅ NEW: Find properties by city (for similar properties)
         @Query("SELECT p FROM Property p WHERE p.city = :city AND p.isAvailable = true")
         List<Property> findByCity(@Param("city") String city);
+
+        @Query("SELECT p FROM Property p WHERE p.hotelName = :hotelName AND p.isAvailable = true")
+        List<Property> findByHotelNameAndAvailable(@Param("hotelName") String hotelName);
 }

@@ -55,6 +55,19 @@
 
         <!-- Property Header -->
         <div class="property-header">
+                    <div th:if="${property.hotelName != null and not property.hotelName.isEmpty()}" class="hotel-name-section">
+                            <div class="hotel-info">
+                                <i class="fas fa-hotel"></i>
+                                <div class="hotel-details">
+                                    <span class="hotel-label">Hotel</span>
+                                    <a th:href="@{/guest/hotel/{hotelName}(hotelName=${property.hotelName})}" 
+                                    class="hotel-link" th:text="${property.hotelName}">
+                                        Hotel Name
+                                    </a>
+                                    <small class="view-all-rooms">View all rooms in this hotel</small>
+                                </div>
+                            </div>
+                        </div>
             <h1 class="property-title" th:text="${property.title}">Property Title</h1>
             <div class="property-location">
                 <span th:if="${property.province != null}" 

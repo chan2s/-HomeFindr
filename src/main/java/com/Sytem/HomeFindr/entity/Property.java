@@ -320,6 +320,18 @@ public class Property {
         return "Not specified";
     }
 
+    @Column(name = "hotel_name")
+    private String hotelName;
+
+    // ADD THESE GETTERS AND SETTERS (put them with other getters/setters)
+    public String getHotelName() {
+        return hotelName;
+    }
+
+    public void setHotelName(String hotelName) {
+        this.hotelName = hotelName;
+    }
+
     // ✅ ENHANCED: Get formatted capacity info
     public String getCapacityInfo() {
         if (isBoardingHouseType()) {
